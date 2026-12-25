@@ -6,16 +6,36 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 
 ## Status
 
-Planning is done and building starts next. Nothing runs yet.
+The first server step is built: it takes a voice clip, sends it to Saaras V4 and
+returns the text. It hasn't been tried with a real Sarvam key yet. Choosing the
+action, saving sets, spoken replies and the app come next.
 
-## Planned Sarvam products
+## Run the server
 
-| Product | Job in Inko |
-|---|---|
-| Saaras | Turns speech into text |
-| Sarvam 105B | Understands the request and picks the action |
-| Bulbul | Speaks the reply |
-| Voice Agents | The in-app buddy call when you skip a workout |
+Needs Node.js 22.19 or newer and a Sarvam API key.
+
+1. `npm install`
+2. Copy `apps/api/.env.example` to `apps/api/.env` and add your key.
+3. `npm run dev:api`
+4. In a second terminal, send a clip of up to 30 seconds:
+
+```bash
+curl -F "id=$(uuidgen)" -F "audio=@clip.m4a;type=audio/mp4" http://localhost:8787/v1/commands
+```
+
+`npm run check` runs the type check and tests. It needs no key.
+
+Don't put the server online yet. It has no login or daily limits, so anyone with
+the link could spend the credits.
+
+## Sarvam products
+
+| Product | Job in Inko | Status |
+|---|---|---|
+| Saaras V4 | Turns speech into text | [Code written](apps/api/src/sarvam/saaras.ts), not yet tried with a real key |
+| Sarvam 105B | Understands the request and picks the action | Planned |
+| Bulbul | Speaks the reply | Planned |
+| Voice Agents | The in-app buddy call when you skip a workout | Planned |
 
 ## App screens
 

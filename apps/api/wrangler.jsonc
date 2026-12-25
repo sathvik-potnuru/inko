@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inko-api",
+  "main": "src/index.ts",
+  // Fixes Cloudflare's behaviour to this date, so their updates can't surprise us.
+  "compatibility_date": "2026-12-01"
+}
