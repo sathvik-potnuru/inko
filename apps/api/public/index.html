@@ -29,6 +29,11 @@
   li b { display: block; }
   li.bad span { color: var(--red); }
   li span { color: var(--soft); overflow-wrap: anywhere; }
+  form { display: flex; gap: 8px; margin-top: 20px; }
+  form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--soft); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+  form button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font: inherit; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: default; }
+  #action span { white-space: pre-line; }
   audio { width: 100%; margin-top: 8px; }
   #text { font-size: 22px; font-weight: 600; color: var(--ink); }
 </style>
@@ -42,10 +47,16 @@
   <p class="hint" id="hint">Try “Bench 60 kilo, 8 reps ho gaye”</p>
   <label class="file">Or choose an audio file<input id="file" type="file" accept="audio/*"></label>
 
+  <form id="typed">
+    <input id="words" aria-label="Type a sentence" placeholder="Or type a sentence" maxlength="500" autocomplete="off" required>
+    <button id="go">Send</button>
+  </form>
+
   <ol aria-live="polite">
     <li id="clip"><b>1. Your clip</b><span>Not recorded yet</span><audio id="player" controls hidden></audio></li>
     <li id="server"><b>2. Inko server</b><span>Waiting for a clip</span></li>
     <li id="saaras"><b>3. Saaras V4 hears</b><span>Waiting for a clip</span></li>
+    <li id="action"><b>4. Sarvam 105B understands</b><span>Waiting for your words</span></li>
   </ol>
 </main>
 
@@ -58,65 +69,133 @@ const PROBLEMS = {
   no_speech: "No speech heard. Phir se bolo.",
   too_long: "That clip is too long. Keep it under 30 seconds.",
   sarvam_busy: "Sarvam didn't answer. Try again in a moment.",
+  not_understood: "Samajh nahi aaya. Try saying it another way.",
   voice_unavailable: "No working Sarvam key. Check apps/api/.env and your credits, then restart the server.",
 };
 
-/** Updates one of the three steps. textContent keeps speech from running as HTML. */
+const QUESTIONS = {
+  off_topic: "That isn't about training, so nothing to do.",
+  unclear: "Not sure what to do. Try saying it another way.",
+  which_exercise: "Which exercise?",
+  how_many: "How many?",
+  check_number: "That number looks wrong. Please say it again.",
+};
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const nameOf = (id) => id.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+const details = ({ reps, weight_kg }) =>
+  [weight_kg !== null && `${weight_kg} kg`, reps !== null && plural(reps, "rep")].filter(Boolean);
+
+/** Puts one action into plain words. The real replies will come from the server. */
+function describe(action) {
+  switch (action.type) {
+    case "log_sets":
+      return action.groups
+        .map((group) => {
+          const start = action.mode === "add" ? "Add" : "Make today's total";
+          return [`${start} ${plural(group.sets, "set")} of ${nameOf(action.exercise_id)}`, ...details(group)].join(", ");
+        })
+        .join("\n");
+    case "fix_last": {
+      const changes = [
+        action.exercise_id && nameOf(action.exercise_id),
+        action.sets !== null && plural(action.sets, "set"),
+        ...details(action),
+      ].filter(Boolean);
+      return `Change the last ${action.which === "all" ? "entry" : "set"} to ${changes.join(", ")}`;
+    }
+    case "undo_last":
+      return "Undo the last entry";
+    case "set_goal":
+      return action.kind === "week_days"
+        ? `Goal: gym ${plural(action.target, "day")} a week`
+        : `Goal: ${plural(action.target, "set")} of ${nameOf(action.exercise_id)} today`;
+    case "get_summary":
+      return action.period === "today" ? "Summarise today" : "Summarise this week";
+  }
+}
+
+/** Updates one of the steps. textContent keeps speech from running as HTML. */
 function show(step, text, bad = false) {
   $(step).querySelector("span").textContent = text;
   $(step).classList.toggle("bad", bad);
 }
 
-/** Sends one clip to the server and shows how far it got. */
-async function send(audio) {
-  $("mic").disabled = true;
-  $("file").disabled = true;
+/** Locks the inputs while a command runs, so two can't overlap. */
+function setBusy(busy) {
+  for (const id of ["mic", "file", "words", "go"]) $(id).disabled = busy;
+}
+
+/**
+ * Sends one command and shows how far it got.
+ * @param {{ audio?: Blob, text?: string }} command a recording or a typed sentence
+ */
+async function send({ audio, text }) {
+  setBusy(true);
   URL.revokeObjectURL($("player").src);
-  $("player").src = URL.createObjectURL(audio);
-  $("player").hidden = false;
-  show("clip", `${Math.max(1, Math.round(audio.size / 1024))} KB, ${audio.type || "unknown type"}`);
+  $("player").hidden = !audio;
+  if (audio) {
+    $("player").src = URL.createObjectURL(audio);
+    show("clip", `${Math.max(1, Math.round(audio.size / 1024))} KB, ${audio.type || "unknown type"}`);
+  } else {
+    show("clip", "Typed, so there is no clip");
+  }
   $("hint").textContent = "Tap to speak again";
   show("server", "Sending…");
-  show("saaras", "Waiting for the server");
+  show("saaras", audio ? "Waiting for the server" : "Not needed for typed text");
+  show("action", "Waiting for your words");
   $("saaras").querySelector("span").id = "";
 
   try {
     const form = new FormData();
     form.append("id", crypto.randomUUID());
-    form.append("audio", audio, "clip");
+    if (audio) form.append("audio", audio, "clip");
+    else form.append("text", text);
     const response = await fetch("/v1/commands", { method: "POST", body: form });
     const result = await response.json();
-    show("server", "Clip received");
-    if (response.ok) {
+    show("server", "Received");
+
+    if (audio && result.transcript) {
       show("saaras", result.transcript);
       $("saaras").querySelector("span").id = "text";
-      $("hint").textContent = `${result.lang ?? "Language not detected"}, ${(result.timings_ms.stt / 1000).toFixed(1)} s`;
+    }
+    if (response.ok) {
+      const { stt, llm } = result.timings_ms;
+      show("action", result.question ? QUESTIONS[result.question] : result.actions.map(describe).join("\n"));
+      $("hint").textContent = `${result.lang ?? (audio ? "Language not detected" : "Typed")}, ${((stt + llm) / 1000).toFixed(1)} s`;
     } else {
-      show("saaras", PROBLEMS[result.error?.code] ?? "Something went wrong. Try again.", true);
+      // With no words back, hearing failed. Otherwise understanding did.
+      const failedStep = audio && !result.transcript ? "saaras" : "action";
+      show(failedStep, PROBLEMS[result.error?.code] ?? "Something went wrong. Try again.", true);
     }
   } catch {
     show("server", "Can't reach the server. Is npm run dev:api running?", true);
     show("saaras", "Not reached");
   } finally {
-    $("mic").disabled = false;
-    $("file").disabled = false;
+    setBusy(false);
   }
 }
+
+$("typed").onsubmit = (event) => {
+  event.preventDefault();
+  const text = $("words").value.trim();
+  if (text) send({ text });
+};
 
 let recorder = null;
 
 $("mic").onclick = async () => {
   if (recorder) return recorder.stop();
-  $("mic").disabled = true; // Stops a double tap from starting two recordings.
+  setBusy(true); // Stops a double tap from starting two recordings.
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
     $("hint").textContent = "The microphone is blocked. Allow it in the browser, or choose a file.";
+    setBusy(false);
     return;
-  } finally {
-    $("mic").disabled = false;
   }
+  $("mic").disabled = false; // Only Stop works while recording.
 
   const parts = [];
   recorder = new MediaRecorder(stream);
@@ -135,7 +214,7 @@ $("mic").onclick = async () => {
     recorder = null;
     $("mic").textContent = "Speak";
     $("mic").classList.remove("on");
-    send(new Blob(parts, { type }));
+    send({ audio: new Blob(parts, { type }) });
   };
   recorder.start();
   $("mic").textContent = "Stop";
@@ -145,7 +224,7 @@ $("mic").onclick = async () => {
 $("file").onchange = () => {
   const [file] = $("file").files;
   $("file").value = ""; // Lets the same file be chosen again.
-  if (file) send(file);
+  if (file) send({ audio: file });
 };
 </script>
 </body>

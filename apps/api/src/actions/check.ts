@@ -1,0 +1,170 @@
+import type { Action, Question, SetGroup } from "@inko/shared";
+import { numbersSaid } from "./numbers";
+import type { RawAction } from "./tools";
+
+/**
+ * The rule behind this file: the model suggests, our code decides.
+ *
+ * A wrong weight that is saved silently is Inko's worst mistake, because the
+ * person may never notice. So a number passes only if it was in the sentence.
+ */
+
+type RawGroup = Extract<RawAction, { type: "log_sets" }>["groups"][number];
+
+const KG_PER_LB = 0.45359237;
+const LIMITS = { sets: 20, reps: 200, weightKg: 600, goalSets: 50, goalDays: 7 };
+
+/** Thrown inside this file to stop early. `checkActions` turns it into a result. */
+class NeedsAnswer extends Error {
+  constructor(readonly question: Question) {
+    super(question);
+  }
+}
+
+export type CheckResult =
+  | { actions: Action[]; question: null }
+  | { actions: []; question: Question };
+
+/**
+ * Checks everything the model chose for one sentence.
+ *
+ * It is all or nothing: if one action needs an answer, none are returned. One
+ * sentence is one command, so half of it should never be saved.
+ *
+ * @param raw what the model chose
+ * @param sentence what the person said, used to check the numbers
+ * @param lastExerciseId the exercise of the last entry, if there is one
+ */
+export function checkActions(
+  raw: RawAction[],
+  sentence: string,
+  lastExerciseId: string | null = null,
+): CheckResult {
+  const said = numbersSaid(sentence);
+  const allGroups = raw.flatMap((action) => (action.type === "log_sets" ? action.groups : []));
+  try {
+    return { actions: raw.map((action) => checkOne(action, said, allGroups, lastExerciseId)), question: null };
+  } catch (error) {
+    if (error instanceof NeedsAnswer) return { actions: [], question: error.question };
+    throw error;
+  }
+}
+
+function checkOne(
+  raw: RawAction,
+  said: number[],
+  allGroups: RawGroup[],
+  lastExerciseId: string | null,
+): Action {
+  switch (raw.type) {
+    case "ask_user":
+      throw new NeedsAnswer(raw.reason);
+    case "undo_last":
+    case "get_summary":
+      return raw;
+    case "log_sets":
+      return {
+        type: raw.type,
+        exercise_id: knownExercise(raw.exercise_id),
+        mode: raw.mode,
+        groups: withoutMadeUpSets(raw.groups, said, allGroups).map(
+          (group): SetGroup => ({
+            // "Bench 60 kilo, 8 reps" means one set, although nobody says "one".
+            sets: group.sets === 1 ? 1 : required(group.sets, said, LIMITS.sets),
+            reps: optional(group.reps, said, LIMITS.reps),
+            weight_kg: weightInKg(group.weight, group.unit, said),
+          }),
+        ),
+      };
+    case "fix_last": {
+      const fix = {
+        // The model often repeats the current exercise. That isn't a change.
+        exercise_id:
+          raw.exercise_id === null || raw.exercise_id === lastExerciseId
+            ? null
+            : knownExercise(raw.exercise_id),
+        sets: optional(raw.sets, said, LIMITS.sets),
+        reps: optional(raw.reps, said, LIMITS.reps),
+        weight_kg: weightInKg(raw.weight, raw.unit, said),
+      };
+      // Nothing left to change means we didn't really understand the fix.
+      if (Object.values(fix).every((value) => value === null)) throw new NeedsAnswer("unclear");
+      return { type: raw.type, which: raw.which, ...fix };
+    }
+    case "set_goal":
+      if (raw.kind === "week_days") {
+        const target = required(raw.target, said, LIMITS.goalDays);
+        return { type: raw.type, kind: raw.kind, exercise_id: null, target };
+      }
+      return {
+        type: raw.type,
+        kind: raw.kind,
+        exercise_id: knownExercise(raw.exercise_id),
+        target: required(raw.target, said, LIMITS.goalSets),
+      };
+  }
+}
+
+/**
+ * Makes sure the model didn't add sets of its own.
+ *
+ * First it joins equal single sets, because "3 sets" sometimes comes back as
+ * three groups of one set. After that, each group must have a number of its own
+ * from the sentence. In "60 kilo, 10, 8" the 10 and the 8 each stand for a set.
+ * A third group that reuses the 8 stands for nothing, so Inko asks.
+ *
+ * Numbers are counted over the whole sentence, because the model sometimes
+ * gives one exercise a set that belongs to another. A single group is always
+ * fine: "bench aur squats, dono 8 reps" says 8 once but means both.
+ */
+function withoutMadeUpSets(groups: RawGroup[], said: number[], allGroups: RawGroup[]): RawGroup[] {
+  const first = groups[0];
+  if (!first || groups.length === 1) return groups;
+
+  const allSame = groups.every(
+    (g) => g.sets === 1 && g.reps === first.reps && g.weight === first.weight,
+  );
+  if (allSame && said.includes(groups.length)) return [{ ...first, sets: groups.length }];
+
+  const hasOwn = (group: RawGroup, key: "reps" | "weight") => {
+    const value = group[key];
+    if (value === null) return false;
+    const timesUsed = allGroups.filter((g) => g[key] === value).length;
+    return timesUsed <= said.filter((n) => n === value).length;
+  };
+  if (!groups.every((g) => hasOwn(g, "reps") || hasOwn(g, "weight"))) {
+    throw new NeedsAnswer("how_many");
+  }
+  return groups;
+}
+
+function knownExercise(id: string | null): string {
+  if (id === null || id === "unclear") throw new NeedsAnswer("which_exercise");
+  return id;
+}
+
+/** A number we can't do without, such as a goal. Asks if it wasn't said. */
+function required(value: number, said: number[], max: number): number {
+  if (!said.includes(value)) throw new NeedsAnswer("how_many");
+  if (value < 1 || value > max) throw new NeedsAnswer("check_number");
+  return value;
+}
+
+/** A number that may be missing. If it wasn't said, it is dropped, not guessed. */
+function optional(value: number | null, said: number[], max: number): number | null {
+  if (value === null || !said.includes(value)) return null;
+  if (value < 1 || value > max) throw new NeedsAnswer("check_number");
+  return value;
+}
+
+function weightInKg(
+  weight: number | null,
+  unit: "kg" | "lb" | null,
+  said: number[],
+): number | null {
+  if (weight === null || !said.includes(weight)) return null;
+  // Two decimals, because that is what the database column will hold.
+  const kg = unit === "lb" ? Math.round(weight * KG_PER_LB * 100) / 100 : weight;
+  if (kg < 0 || kg > LIMITS.weightKg) throw new NeedsAnswer("check_number");
+  return kg;
+}

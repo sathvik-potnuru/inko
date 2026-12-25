@@ -12,6 +12,7 @@
   "scripts": {
     "dev:api": "npm run dev -w @inko/api",
     "test": "npm run test -w @inko/api",
+    "eval": "npm run eval -w @inko/api",
     "typecheck": "tsc --noEmit -p apps/api",
     "check": "npm run typecheck && npm test"
   },

@@ -6,10 +6,17 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 
 ## Status
 
-The first server step is built: it takes a voice clip, sends it to Saaras V4 and
-returns the text. It works with the real API on computer-generated Hindi and
-English clips, in about 0.4 seconds. Choosing the action, saving sets, spoken
-replies and the app come next.
+The server can hear and understand one command. It takes a voice clip or typed
+text, turns speech into words with Saaras V4, and uses Sarvam 105B to choose an
+action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
+answer: a number that wasn't in the sentence is never accepted.
+
+Nothing is saved yet. The database, spoken replies and the app come next.
+
+On our 40 test sentences in Hindi, English and Hinglish, the last run got 39
+right, with none that would have saved wrong data. Understanding took about 0.4
+seconds. We used these sentences to improve the instructions, so expect a
+somewhat lower score on new ones.
 
 Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
 (7). We still need to test this with real voices.
@@ -21,12 +28,13 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 1. `npm install`
 2. Copy `apps/api/.env.example` to `apps/api/.env` and add your key.
 3. `npm run dev:api`
-4. Open http://localhost:8790, tap **Speak** and say a set.
+4. Open http://localhost:8790, tap **Speak** and say a set, or type it.
 
 This voice test page uses the same route the app will use. Without a key it
 still records and reaches the server, then says the key is missing.
 
-`npm run check` runs the type check and tests. It needs no key.
+`npm run check` runs the type check and tests. It needs no key. `npm run eval`
+sends the 40 test sentences to the real Sarvam API and uses a few credits.
 
 Don't put the server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.
@@ -36,7 +44,7 @@ the link could spend the credits.
 | Product | Job in Inko | Status |
 |---|---|---|
 | Saaras V4 | Turns speech into text | [Working](apps/api/src/sarvam/saaras.ts) |
-| Sarvam 105B | Understands the request and picks the action | Planned |
+| Sarvam 105B | Understands the request and picks the action | [Working](apps/api/src/sarvam/llm.ts) |
 | Bulbul | Speaks the reply | Planned |
 | Voice Agents | The in-app buddy call when you skip a workout | Planned |
 
