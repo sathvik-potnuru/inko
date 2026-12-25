@@ -42,7 +42,8 @@ export class SaarasError extends Error {
 // We check only the fields we use, so new fields from Sarvam can't break us.
 const responseSchema = z.object({
   transcript: z.string(),
-  language_code: z.string().nullable(),
+  // The docs say this is always present, but Sarvam leaves it out for silence.
+  language_code: z.string().nullish(),
 });
 
 export interface Transcript {
@@ -138,7 +139,7 @@ export async function transcribe(audio: Blob, options: TranscribeOptions): Promi
 
   const text = body.data.transcript.trim();
   if (!text) throw new SaarasError("no_speech", response.status);
-  return { text, lang: body.data.language_code };
+  return { text, lang: body.data.language_code ?? null };
 }
 
 /** Maps Sarvam's HTTP errors to the few cases our app treats differently. */

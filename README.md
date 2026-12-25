@@ -7,8 +7,12 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 ## Status
 
 The first server step is built: it takes a voice clip, sends it to Saaras V4 and
-returns the text. It hasn't been tried with a real Sarvam key yet. Choosing the
-action, saving sets, spoken replies and the app come next.
+returns the text. It works with the real API on computer-generated Hindi and
+English clips, in about 0.4 seconds. Choosing the action, saving sets, spoken
+replies and the app come next.
+
+Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
+(7). We still need to test this with real voices.
 
 ## Run the server
 
@@ -31,7 +35,7 @@ the link could spend the credits.
 
 | Product | Job in Inko | Status |
 |---|---|---|
-| Saaras V4 | Turns speech into text | [Code written](apps/api/src/sarvam/saaras.ts), not yet tried with a real key |
+| Saaras V4 | Turns speech into text | [Working](apps/api/src/sarvam/saaras.ts) |
 | Sarvam 105B | Understands the request and picks the action | Planned |
 | Bulbul | Speaks the reply | Planned |
 | Voice Agents | The in-app buddy call when you skip a workout | Planned |

@@ -48,7 +48,8 @@ describe("transcribe", () => {
     ["a bad key", 403, {}, "voice_unavailable"],
     ["a long clip", 400, { error: { message: "Audio duration exceeds the maximum limit of 30 seconds" } }, "too_long"],
     ["an unreadable clip", 400, { error: { message: "Failed to read the file" } }, "bad_request"],
-    ["silence", 200, { transcript: "  ", language_code: null }, "no_speech"],
+    // Copied from a real Sarvam answer to a silent clip: no language_code at all.
+    ["silence", 200, { request_id: "r1", transcript: "" }, "no_speech"],
     ["an unexpected answer", 200, { hello: 1 }, "sarvam_busy"],
   ])("reports %s without retrying", async (_name, status, body, code) => {
     const sarvam = fakeSarvam([status, body]);
