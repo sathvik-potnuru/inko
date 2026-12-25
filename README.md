@@ -17,11 +17,10 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 1. `npm install`
 2. Copy `apps/api/.env.example` to `apps/api/.env` and add your key.
 3. `npm run dev:api`
-4. In a second terminal, send a clip of up to 30 seconds:
+4. Open http://localhost:8790, tap **Speak** and say a set.
 
-```bash
-curl -F "id=$(uuidgen)" -F "audio=@clip.m4a;type=audio/mp4" http://localhost:8787/v1/commands
-```
+This voice test page uses the same route the app will use. Without a key it
+still records and reaches the server, then says the key is missing.
 
 `npm run check` runs the type check and tests. It needs no key.
 
