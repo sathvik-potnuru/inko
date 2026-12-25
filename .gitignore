@@ -1,0 +1,17 @@
+# Secrets: API keys must never reach this public repo.
+.env
+.env.*
+# The example file has names only, no real values, so it is safe to share.
+!.env.example
+# Cloudflare's local secrets file
+.dev.vars
+
+# Installed packages and generated files: rebuilt from source on each machine.
+node_modules/
+dist/
+.expo/
+.wrangler/
+
+# System files and logs
+.DS_Store
+*.log
