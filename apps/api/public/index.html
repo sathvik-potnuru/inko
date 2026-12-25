@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inko voice test</title>
+<!--
+  A small page for trying the real server by voice before the app exists.
+  It calls the same POST /v1/commands route that the app will use.
+-->
+<style>
+  :root { --paper: #fdf6e6; --ink: #1d2a5b; --red: #d5342b; --line: #d9cfb8; --soft: #5c6486; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 460px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { margin: 0; font-size: 34px; }
+  p { margin: 4px 0 0; color: var(--soft); }
+  .mic { display: block; width: 132px; height: 132px; margin: 32px auto 10px; border: 0; border-radius: 50%;
+         background: var(--red); color: #fff; font: 700 18px system-ui, sans-serif; cursor: pointer; }
+  .mic:disabled { opacity: .5; cursor: default; }
+  .mic.on { box-shadow: 0 0 0 12px #d5342b33; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+  .hint { text-align: center; }
+  .file { display: block; width: fit-content; margin: 12px auto 0; text-decoration: underline; cursor: pointer; }
+  .file:focus-within { outline: 3px solid var(--ink); outline-offset: 4px; }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  ol { list-style: none; margin: 28px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  li b { display: block; }
+  li.bad span { color: var(--red); }
+  li span { color: var(--soft); overflow-wrap: anywhere; }
+  audio { width: 100%; margin-top: 8px; }
+  #text { font-size: 22px; font-weight: 600; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Inko</h1>
+  <p>Voice test. Nothing is saved.</p>
+
+  <button class="mic" id="mic" type="button">Speak</button>
+  <p class="hint" id="hint">Try “Bench 60 kilo, 8 reps ho gaye”</p>
+  <label class="file">Or choose an audio file<input id="file" type="file" accept="audio/*"></label>
+
+  <ol aria-live="polite">
+    <li id="clip"><b>1. Your clip</b><span>Not recorded yet</span><audio id="player" controls hidden></audio></li>
+    <li id="server"><b>2. Inko server</b><span>Waiting for a clip</span></li>
+    <li id="saaras"><b>3. Saaras V4 hears</b><span>Waiting for a clip</span></li>
+  </ol>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const MAX_SECONDS = 29; // Sarvam refuses clips over 30 seconds, so stop just before.
+
+const PROBLEMS = {
+  bad_request: "This audio couldn't be read. Try another recording.",
+  no_speech: "No speech heard. Phir se bolo.",
+  too_long: "That clip is too long. Keep it under 30 seconds.",
+  sarvam_busy: "Sarvam didn't answer. Try again in a moment.",
+  voice_unavailable: "No working Sarvam key. Check apps/api/.env and your credits, then restart the server.",
+};
+
+/** Updates one of the three steps. textContent keeps speech from running as HTML. */
+function show(step, text, bad = false) {
+  $(step).querySelector("span").textContent = text;
+  $(step).classList.toggle("bad", bad);
+}
+
+/** Sends one clip to the server and shows how far it got. */
+async function send(audio) {
+  $("mic").disabled = true;
+  $("file").disabled = true;
+  URL.revokeObjectURL($("player").src);
+  $("player").src = URL.createObjectURL(audio);
+  $("player").hidden = false;
+  show("clip", `${Math.max(1, Math.round(audio.size / 1024))} KB, ${audio.type || "unknown type"}`);
+  $("hint").textContent = "Tap to speak again";
+  show("server", "Sending…");
+  show("saaras", "Waiting for the server");
+  $("saaras").querySelector("span").id = "";
+
+  try {
+    const form = new FormData();
+    form.append("id", crypto.randomUUID());
+    form.append("audio", audio, "clip");
+    const response = await fetch("/v1/commands", { method: "POST", body: form });
+    const result = await response.json();
+    show("server", "Clip received");
+    if (response.ok) {
+      show("saaras", result.transcript);
+      $("saaras").querySelector("span").id = "text";
+      $("hint").textContent = `${result.lang ?? "Language not detected"}, ${(result.timings_ms.stt / 1000).toFixed(1)} s`;
+    } else {
+      show("saaras", PROBLEMS[result.error?.code] ?? "Something went wrong. Try again.", true);
+    }
+  } catch {
+    show("server", "Can't reach the server. Is npm run dev:api running?", true);
+    show("saaras", "Not reached");
+  } finally {
+    $("mic").disabled = false;
+    $("file").disabled = false;
+  }
+}
+
+let recorder = null;
+
+$("mic").onclick = async () => {
+  if (recorder) return recorder.stop();
+  $("mic").disabled = true; // Stops a double tap from starting two recordings.
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    $("hint").textContent = "The microphone is blocked. Allow it in the browser, or choose a file.";
+    return;
+  } finally {
+    $("mic").disabled = false;
+  }
+
+  const parts = [];
+  recorder = new MediaRecorder(stream);
+  const startedAt = Date.now();
+  const tick = setInterval(() => {
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    $("hint").textContent = `Listening… ${seconds} s`;
+    if (seconds >= MAX_SECONDS && recorder) recorder.stop();
+  }, 250);
+  recorder.ondataavailable = (event) => parts.push(event.data);
+  recorder.onstop = () => {
+    // Read the format here: Chrome leaves it empty until recording has started.
+    const type = recorder.mimeType;
+    clearInterval(tick);
+    stream.getTracks().forEach((track) => track.stop()); // Turns the mic light off.
+    recorder = null;
+    $("mic").textContent = "Speak";
+    $("mic").classList.remove("on");
+    send(new Blob(parts, { type }));
+  };
+  recorder.start();
+  $("mic").textContent = "Stop";
+  $("mic").classList.add("on");
+};
+
+$("file").onchange = () => {
+  const [file] = $("file").files;
+  $("file").value = ""; // Lets the same file be chosen again.
+  if (file) send(file);
+};
+</script>
+</body>
+</html>
