@@ -152,6 +152,61 @@ describe("a new set of the same exercise", () => {
     expect(second.body).toContain('\\"last_command\\":null');
   });
 
+  it("does the same when Saaras splits the exercise name", async () => {
+    const answers = [fix(), add()];
+    const sarvam = stubSarvam(() => answers.shift()!);
+    const response = await send({ id: ID, text: "Lat pull down 70 kilo", context: context("reps") });
+    // The person sees their own words. 105B gets the name as our list writes it.
+    expect(await response.json()).toMatchObject({ transcript: "Lat pull down 70 kilo", actions: [{ type: "log_sets" }] });
+    expect(sarvam).toHaveBeenCalledTimes(2);
+    for (const [, request] of sarvam.mock.calls as unknown as Array<[string, { body: string }]>) {
+      expect(request.body).toContain("<speech>Lat pulldown 70 kilo</speech>");
+    }
+  });
+
+  describe("when no exercise is named", () => {
+    const fixOf = (exercise_id: string | null) =>
+      Response.json(chosen("fix_last", { which: "all", exercise_id, sets: null, reps: 10, weight: 60, unit: "kg" }));
+    const addTo = (exercise_id: string) =>
+      Response.json(chosen("log_sets", { exercise_id, mode: "add", groups: [{ sets: 1, reps: 10, weight: 60, unit: "kg" }] }));
+    const say = async (text: string, ...answers: Response[]) => {
+      stubSarvam(() => answers.shift()!);
+      return (await send({ id: ID, text, context: context(null) })).json();
+    };
+
+    it.each([null, "back_squat"])("adds another set of the last exercise (105B gave %s)", async (heard) =>
+      expect(await say("10 more reps at 60 kilo", fixOf(heard), addTo("unclear"))).toMatchObject({
+        question: null,
+        actions: [{ type: "log_sets", exercise_id: "back_squat", groups: [{ sets: 1, reps: 10, weight_kg: 60 }] }],
+      }),
+    );
+
+    it("asks which exercise if 105B heard a vague one", async () =>
+      expect(await say("us machine pe 10 more reps at 60 kilo", fixOf("unclear"), addTo("unclear"))).toMatchObject({
+        actions: [],
+        question: "which_exercise",
+      }));
+
+    it("keeps an exercise 105B did hear the second time", async () =>
+      expect(await say("ek aur डेडलिफ्ट 60 kilo 10 reps", fixOf(null), addTo("deadlift"))).toMatchObject({
+        actions: [{ type: "log_sets", exercise_id: "deadlift" }],
+      }));
+  });
+
+  it("does not change the last set when another exercise corrects itself", async () => {
+    const deadlift = () =>
+      Response.json(chosen("log_sets", { exercise_id: "deadlift", mode: "add", groups: [{ sets: 1, reps: null, weight: 70, unit: "kg" }] }));
+    const answers = [fix(), deadlift()];
+    stubSarvam(() => answers.shift()!);
+    const text = "Deadlift 60 kilo, sorry, 70 kilo";
+    const response = await send({ id: ID, text, context: context(null) });
+    expect(await response.json()).toMatchObject({ actions: [{ type: "log_sets", exercise_id: "deadlift" }] });
+
+    stubSarvam(fix);
+    const insists = await send({ id: ID, text, context: context(null) });
+    expect(await insists.json()).toMatchObject({ actions: [], question: "unclear" });
+  });
+
   it("asks the person if 105B insists", async () => {
     stubSarvam(fix);
     const response = await send({ id: ID, text: "Squat 70 kilo", context: context(null) });

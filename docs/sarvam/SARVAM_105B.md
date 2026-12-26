@@ -124,6 +124,7 @@ The first run got 33 of 40.
 - [llm.ts](../../apps/api/src/sarvam/llm.ts): instructions and the request
 - [tools.ts](../../apps/api/src/actions/tools.ts): the six actions
 - [numbers.ts](../../apps/api/src/actions/numbers.ts): finds numbers in a sentence
+- [names.ts](../../apps/api/src/actions/names.ts): finds exercise names in a sentence
 - [check.ts](../../apps/api/src/actions/check.ts): the checks
-- [sentences.ts](../../apps/api/evals/sentences.ts): the 72 test sentences. Run
+- [sentences.ts](../../apps/api/evals/sentences.ts): the 79 test sentences. Run
   them with `npm run eval`

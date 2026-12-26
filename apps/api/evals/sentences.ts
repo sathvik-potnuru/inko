@@ -34,6 +34,7 @@ const dayGoal = (exercise_id: string, target: number): Action => ({ type: "set_g
 const weekGoal = (target: number): Action => ({ type: "set_goal", kind: "week_days", exercise_id: null, target });
 
 const squats2 = { today: [{ exercise_id: "back_squat", sets: 2 }], last_command: { exercise_id: "back_squat", sets_added: 2 } };
+const pulldown1 = { today: [{ exercise_id: "lat_pulldown", sets: 1 }], last_command: { exercise_id: "lat_pulldown", sets_added: 1 } };
 const bench1 = { today: [{ exercise_id: "flat_barbell_bench", sets: 1 }], last_command: { exercise_id: "flat_barbell_bench", sets_added: 1 } };
 
 export const EXAMPLES: Example[] = [
@@ -136,9 +137,19 @@ export const NEXT_SETS: Example[] = [
   { say: "Squats 5 reps ho gaye", state: squats2, expect: [log("back_squat", [[1, 5, null]])] },
   { say: "Bench 65 kg, 8 reps हो गए।", state: bench1, expect: [log("flat_barbell_bench", [[1, 8, 65]])] },
   { say: "10 more reps at 60 kilo", state: bench1, expect: [log("flat_barbell_bench", [[1, 10, 60]])] },
+  { say: "Another set, 65 kilo 8 reps", state: bench1, expect: [log("flat_barbell_bench", [[1, 8, 65]])] },
+  { say: "ek aur, 65 kilo 8 reps", state: bench1, expect: [log("flat_barbell_bench", [[1, 8, 65]])] },
+  // A new set that corrects itself is still a new set.
+  { say: "Deadlift 100 kilo, nahi, 120 kilo 5 reps", state: bench1, expect: [log("deadlift", [[1, 5, 120]])] },
   // Inko is waiting for the bench reps, but these are about another exercise.
   { say: "Plank 60 seconds", state: { ...bench1, inko_just_asked: "reps" }, expect: [log("plank", [[1, null, null]])] },
   { say: "Squat 80 kilo 5 reps", state: { ...bench1, inko_just_asked: "reps" }, expect: [log("back_squat", [[1, 5, 80]])] },
+  // Saaras sometimes splits a name. The first one once replaced a squat.
+  { say: "Lat pull down 40 kilo 10 reps.", state: { ...squats2, inko_just_asked: "reps" }, expect: [log("lat_pulldown", [[1, 10, 40]])] },
+  { say: "Lat pull down 40 kilo 10 reps.", state: squats2, expect: [log("lat_pulldown", [[1, 10, 40]])] },
+  { say: "Dead lift 100 kilo 5 reps", state: { ...bench1, inko_just_asked: "reps" }, expect: [log("deadlift", [[1, 5, 100]])] },
+  // Here it names the exercise Inko asked about, so it is still an answer.
+  { say: "Lat pull down 10 reps", state: { ...pulldown1, inko_just_asked: "reps" }, expect: [fix({ reps: 10 })] },
   { say: "No, bench was 70 kilo", state: bench1, expect: [fix({ weight_kg: 70 })] },
   { say: "Bench galat hai, 65 kilo tha", state: bench1, expect: [fix({ weight_kg: 65 })] },
   { say: "Change the bench to 12 reps", state: bench1, expect: [fix({ reps: 12 })] },

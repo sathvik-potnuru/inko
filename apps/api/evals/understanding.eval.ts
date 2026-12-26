@@ -6,7 +6,7 @@ import { understand } from "../src/understand";
 import { CORRECTIONS, EXAMPLES, NEXT_SETS, UNSEEN_CORRECTIONS, type Example } from "./sentences";
 
 /**
- * Sends all 72 sentences to the real Sarvam API. Run it with `npm run eval`
+ * Sends all 79 sentences to the real Sarvam API. Run it with `npm run eval`
  * after changing the instructions. It uses credits (well under ₹2 a run), so it
  * is separate from `npm test`.
  *
@@ -69,7 +69,7 @@ it.each([
   { name: "everyday sentences", examples: EXAMPLES, atLeast: 36 },
   { name: "corrections", examples: CORRECTIONS, atLeast: 11 },
   { name: "unseen corrections", examples: UNSEEN_CORRECTIONS, atLeast: 7 },
-  { name: "next sets", examples: NEXT_SETS, atLeast: 11 },
+  { name: "next sets", examples: NEXT_SETS, atLeast: 18 },
 ])("understands $name, saving nothing wrong", { timeout: 300_000 }, async ({ name, examples, atLeast }) => {
   const outcomes: Outcome[] = [];
   const waiting = [...examples];

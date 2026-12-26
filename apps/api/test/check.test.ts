@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkActions, looksLikeNewSet } from "../src/actions/check";
+import { exercisesNamed, withListedNames } from "../src/actions/names";
 import { numbersSaid } from "../src/actions/numbers";
 import type { RawAction } from "../src/actions/tools";
 
@@ -38,6 +39,31 @@ describe("numbersSaid", () => {
 
   it("does not join separate numbers", () => {
     expect(numbersSaid("ten eight six")).toEqual([10, 8, 6]);
+  });
+});
+
+describe("exercise names", () => {
+  it.each([
+    ["Lat pull down 40 kilo", ["lat_pulldown"]],
+    ["pull-down 40 kilo", ["lat_pulldown"]],
+    ["Push ups 20, push-ups 15, push up 10", ["push_up", "push_up", "push_up"]],
+    ["Pull ups 8", ["pull_up"]],
+    ["Dead lift 100, phir T bar row 40", ["deadlift", "t_bar_row"]],
+    ["Bench-press 60 kilo", ["flat_barbell_bench"]],
+    ["Romanian dead lift 80 kilo", ["romanian_deadlift"]],
+    ["Push up sets 3", ["push_up"]],
+  ])("finds %s", (sentence, ids) => expect(exercisesNamed(sentence)).toEqual(ids));
+
+  it.each(["Benchmark 60", "workbench 60", "butterfly 20", "dipped 8", "squatting 5", "pull, down 40", "40 kilo 10 reps"])(
+    "finds nothing in %s",
+    (sentence) => expect(exercisesNamed(sentence)).toEqual([]),
+  );
+
+  it("fixes their spaces, and changes nothing else", () => {
+    expect(withListedNames("Lat pull down 40 kilo, phir dead lift 100")).toBe("Lat pulldown 40 kilo, phir Deadlift 100");
+    expect(withListedNames("T bar row 40, bench-press 60")).toBe("T-bar row 40, bench press 60");
+    expect(withListedNames("Push-ups 20, sorry 25 reps")).toBe("Push-ups 20, sorry 25 reps");
+    expect(withListedNames("BENCH 60 kilo, नहीं, 65 kilo")).toBe("BENCH 60 kilo, नहीं, 65 kilo");
   });
 });
 
@@ -154,7 +180,7 @@ describe("checkActions", () => {
 describe("a new set must not replace the last one", () => {
   const change = { type: "fix_last", which: "all", exercise_id: null, sets: null, reps: null, weight: 70, unit: "kg" } as const;
 
-  it.each(["Bench 70 kilo", "Bench press 70 kg", "BENCH 70"])("spots a new set: %s", (sentence) =>
+  it.each(["Bench 70 kilo", "Bench press 70 kg", "BENCH 70", "Lat pull down 70 kilo", "Push-ups 20", "Dead lift 70"])("spots a new set: %s", (sentence) =>
     expect(looksLikeNewSet([change], sentence)).toBe(true),
   );
 
@@ -163,11 +189,41 @@ describe("a new set must not replace the last one", () => {
     (sentence) => expect(looksLikeNewSet([change], sentence)).toBe(false),
   );
 
+  it.each(["10 more reps at 70 kilo", "Another set, 70 kilo", "ek aur set 70 kilo", "एक और set, 70 kilo", "మరో సెట్ 70 kilo"])(
+    "spots another set when no exercise is named: %s",
+    (sentence) => {
+      expect(looksLikeNewSet([change], sentence)).toBe(true);
+      expect(looksLikeNewSet([change], sentence, "flat_barbell_bench")).toBe(true);
+    },
+  );
+
+  it.each(["65 kilo tha", "10 reps aur 70 kilo", "Nahi, ek aur rep tha", "anymore 70"])("does not hear another set in: %s", (sentence) =>
+    expect(looksLikeNewSet([change], sentence)).toBe(false),
+  );
+
+  it.each([
+    ["Squat 80 kilo 5 reps, sorry 6 reps", "flat_barbell_bench", true],
+    ["Deadlift 100 kilo, nahi nahi, 120 kilo 5 reps", "flat_barbell_bench", true],
+    ["Squats, sorry, leg press 150 kilo", "flat_barbell_bench", true],
+    ["No, it was incline bench", "flat_barbell_bench", false],
+    ["Sorry, squat tha", "flat_barbell_bench", false],
+    ["Bench galat hai, incline bench tha", "flat_barbell_bench", false],
+    ["It was squat, not bench", "flat_barbell_bench", false],
+    // People shorten the name of the exercise they just did.
+    ["Bench galat hai, 65 kilo tha", "incline_barbell_bench", false],
+    ["Squat 80 kilo, sorry, 85", "front_squat", false],
+    ["Squat 80 kilo, sorry, 85", null, false],
+  ] as const)("tells a new set that corrects itself from a correction: %s (last: %s)", (sentence, last, isNew) =>
+    expect(looksLikeNewSet([change], sentence, null, last)).toBe(isNew),
+  );
+
   it("tells an answer from a set of another exercise while Inko waits", () => {
     const waiting = "flat_barbell_bench";
     expect(looksLikeNewSet([change], "Bench press 8 reps", waiting)).toBe(false);
     expect(looksLikeNewSet([change], "8", waiting)).toBe(false);
     expect(looksLikeNewSet([change], "Plank 60 seconds", waiting)).toBe(true);
     expect(looksLikeNewSet([change], "Incline bench 8 reps", waiting)).toBe(true);
+    expect(looksLikeNewSet([change], "Lat pull down 40 kilo 10 reps.", waiting)).toBe(true);
+    expect(looksLikeNewSet([change], "Lat pull down 10 reps", "lat_pulldown")).toBe(false);
   });
 });
