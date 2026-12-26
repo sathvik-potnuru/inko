@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inko: a gym tracker you talk to</title>
+<meta name="description" content="Inko is a voice-first gym tracker for Indian gym-goers. Try the manual tracker in your browser.">
+<link rel="icon" href="/inko.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="/inko.svg" alt="" width="44" height="44">Inko</a>
+  <nav>
+    <a href="#progress">What works</a>
+    <a href="https://github.com/sathvik-potnuru/inko">Code on GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="pitch">
+      <h1>“Bench 60 kilo, 8 reps ho gaye.”</h1>
+      <p class="lead">That's how you'll log a set with Inko, the gym tracker you talk to in your own language. No typing with sweaty hands.</p>
+      <p>Voice is on its way into the app. The tracker underneath already works, and you can use it right here.</p>
+      <p class="actions">
+        <a class="button" href="/app/">Open the app</a>
+        <a class="link" href="#progress">See what works today</a>
+      </p>
+    </div>
+    <figure>
+      <div class="phone"><iframe src="/app/" title="The Inko app, running live"></iframe></div>
+      <figcaption>This is the real app, not a picture. Your sets are saved only in this browser.</figcaption>
+    </figure>
+  </section>
+
+  <section class="say">
+    <h2>Talk the way you talk at the gym</h2>
+    <p>These are the sentences Inko is being built for.</p>
+    <dl>
+      <div><dt lang="hi-Latn">Mera goal 5 sets of squats hai</dt><dd>Sets today's goal</dd></div>
+      <div><dt lang="hi-Latn">4 sets of squats kiya, add kardo</dt><dd>Adds 4 sets</dd></div>
+      <div><dt lang="hi-Latn">Nahi, 10 reps the</dt><dd>Fixes the last entry</dd></div>
+      <div><dt lang="hi-Latn">Last wala hata do</dt><dd>Undoes it</dd></div>
+    </dl>
+    <p class="rule"><strong>Inko doesn't guess numbers.</strong> The AI suggests what you meant, then our own code checks it. A weight you never said doesn't get saved.</p>
+  </section>
+
+  <section id="progress">
+    <h2>What works today</h2>
+    <div class="columns">
+      <div>
+        <h3>In the app</h3>
+        <ul class="done">
+          <li>Log, edit and delete sets by touch</li>
+          <li>Repeat your last set with one tap</li>
+          <li>Undo, one change at a time</li>
+          <li>Goals for today and for the week</li>
+          <li>A calendar and a daily streak</li>
+        </ul>
+      </div>
+      <div>
+        <h3>On our server, not in the app yet</h3>
+        <ul class="half">
+          <li>Speech to text with Sarvam's Saaras V4</li>
+          <li>Understanding a sentence with Sarvam 105B</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Coming next</h3>
+        <ul class="next">
+          <li>Logging by voice, with spoken replies</li>
+          <li>PRs, progress and workout suggestions</li>
+          <li>Gym buddies, a leaderboard and cheeky reminders</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.</p>
+  <p><a href="https://github.com/sathvik-potnuru/inko">github.com/sathvik-potnuru/inko</a></p>
+</footer>
+</body>
+</html>

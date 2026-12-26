@@ -6,6 +6,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "-w", "@inko/api"],
       "port": 8790
+    },
+    {
+      "name": "inko-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "web", "-w", "@inko/mobile"],
+      "port": 8081
+    },
+    {
+      "name": "inko-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@inko/site"],
+      "port": 8791
     }
   ]
 }

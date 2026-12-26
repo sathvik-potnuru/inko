@@ -1,0 +1,8 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inko",
+  "compatibility_date": "2026-12-01",
+  // Files only, no server code. It never touches Sarvam, so it's safe to put online.
+  "assets": { "directory": "./dist" },
+  "dev": { "port": 8791 }
+}

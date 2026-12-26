@@ -11,7 +11,13 @@ text, turns speech into words with Saaras V4, and uses Sarvam 105B to choose an
 action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
 answer: a number that wasn't in the sentence is never accepted.
 
-Nothing is saved yet. The database, spoken replies and the app come next.
+The app is a manual tracker for now: add, edit, delete, repeat and undo sets, set
+goals, and see a calendar and streak. It saves on the device. The web version can
+be installed and works offline. Voice isn't connected to the app yet, and the
+database and spoken replies are not built.
+
+The app has been tested in a browser. Its Android and iPhone bundles build, but it
+still needs a try on real phones.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 39
 right, with none that would have saved wrong data. Understanding took about 0.4
@@ -20,6 +26,40 @@ somewhat lower score on new ones.
 
 Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
 (7). We still need to test this with real voices.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| App | Expo (React Native) and TypeScript |
+| Backend | Hono on Cloudflare Workers |
+| Database and login | Supabase (not set up yet) |
+| Web link | Cloudflare |
+| Android APK | Expo EAS |
+
+The backend stays on Workers instead of moving into Supabase, because the voice
+code already runs there.
+
+## Run the app
+
+Run `npm install` once, then:
+
+- **On a phone:** `npm run dev:app`, then scan the code with Expo Go. The phone and
+  laptop must be on the same Wi-Fi.
+- **In a browser:** `npm run web -w @inko/mobile`
+- **The website, with the app inside it:** `npm run dev:site`, then open
+  http://localhost:8791
+
+## Share it
+
+**Web link.** Run `npx wrangler login` once, then `npm run deploy -w @inko/site`.
+This puts the website and the app online. It has no server code and never calls
+Sarvam, so it can't spend credits. On a phone, open `/app/` and choose "Add to Home
+Screen".
+
+**Android APK.** In `apps/mobile`, run `npx eas-cli login`, then `npx eas-cli init`
+and add the project ID it gives you to `app.config.ts`. After that,
+`npx eas-cli build --platform android --profile preview` returns a download link.
 
 ## Run the server
 
@@ -33,10 +73,10 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 This voice test page uses the same route the app will use. Without a key it
 still records and reaches the server, then says the key is missing.
 
-`npm run check` runs the type check and tests. It needs no key. `npm run eval`
+`npm run check` runs the type checks and tests. It needs no key. `npm run eval`
 sends the 40 test sentences to the real Sarvam API and uses a few credits.
 
-Don't put the server online yet. It has no login or daily limits, so anyone with
+Don't put this voice server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.
 
 ## Sarvam products
