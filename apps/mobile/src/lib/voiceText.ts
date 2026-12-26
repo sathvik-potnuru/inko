@@ -9,17 +9,36 @@ import type { Unit } from "./types";
 export type { ReplyLang };
 
 /**
- * Picks the reply language. The script is checked first, because Sarvam can
- * name another language when someone mixes in a lot of English.
+ * Words that show a sentence really is English. Gym words, numbers and words
+ * people also use in Hindi or Telugu ("last", "sorry", "undo") are left out on
+ * purpose. So are "the", "do", "me" and "is", which are also Hindi words in
+ * English letters.
+ */
+const ENGLISH =
+  /\b(?:i|i'm|i've|my|it|it's|was|were|that|this|did|does|have|had|for|at|with|and|then|please|want|remove|delete|make|should|not|how|what)\b/i;
+
+/**
+ * Picks the reply language.
+ *
+ * Many gym sentences belong to no language: a Hindi speaker also says "Bench
+ * sixty kilo eight reps", and Saaras calls that English. So when nothing shows
+ * the language, Inko stays with the one used before, instead of switching in the
+ * middle of a workout.
+ *
+ * The script is checked first, because Sarvam can name another language when
+ * someone mixes in a lot of English.
  *
  * @param detected Sarvam's code such as "te-IN", or null
  * @param transcript what the person said
+ * @param before the language of the last reply, or null if there was none
  */
-export function replyLanguage(detected: string | null, transcript: string): ReplyLang {
+export function replyLanguage(detected: string | null, transcript: string, before: ReplyLang | null = null): ReplyLang {
   if (/[\u0C00-\u0C7F]/.test(transcript) || detected === "te-IN") return "te";
+  const devanagari = /[\u0900-\u097F]/.test(transcript);
   // Marathi uses the same letters as Hindi.
-  if (detected === "hi-IN" || (detected !== "mr-IN" && /[\u0900-\u097F]/.test(transcript))) return "hi";
-  return "en";
+  if (detected === "hi-IN" || (detected !== "mr-IN" && devanagari)) return "hi";
+  const onlyLatin = !/[^\p{Script=Latin}\p{Script=Common}]/u.test(transcript);
+  return onlyLatin && !ENGLISH.test(transcript) ? (before ?? "en") : "en";
 }
 
 const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
