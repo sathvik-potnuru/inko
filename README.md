@@ -6,12 +6,20 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 
 ## Status
 
-The server can hear and understand one command. It takes a voice clip or typed
-text, turns speech into words with Saaras V4, and uses Sarvam 105B to choose an
-action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
+**App:** the touch version runs on web and is made for Android too. It covers
+workouts with sets, ticks and a rest timer, routines, the exercise library,
+workout summaries with PRs, exercise history with charts, a calendar and stats.
+Data is kept in SQLite on the phone and copied to Supabase when online, once
+Supabase keys are added. Decisions and the "later" list are in
+[CONTEXT.md](CONTEXT.md).
+
+**Voice server:** it can hear and understand one command. It takes a voice clip or
+typed text, turns speech into words with Saaras V4, and uses Sarvam 105B to choose
+an action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
 answer: a number that wasn't in the sentence is never accepted.
 
-Nothing is saved yet. The database, spoken replies and the app come next.
+The two are not connected yet: the app has no mic button, and the server saves
+nothing. Connecting them comes next, then spoken replies.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 39
 right, with none that would have saved wrong data. Understanding took about 0.4
@@ -25,6 +33,26 @@ better. Cutting off the first word lost the exercise name. So the test page show
 when to speak, keeps recording briefly after Stop, and warns about loud
 backgrounds. We still need to test with real people in a gym.
 
+## Run the app
+
+To put it online with your own Supabase, Cloudflare and Expo accounts (web
+link, Android APK), follow [LAUNCH.md](LAUNCH.md).
+
+Needs Node.js 22.19 or newer.
+
+1. `npm install`
+2. `npm run dev:web` opens the app in the browser at http://localhost:8081.
+   Or run `npm run dev:mobile` and scan the QR code with Expo Go on Android.
+
+Without Supabase keys the app keeps everything in SQLite on the device, which
+is fine for trying it out. To also copy data to Supabase:
+
+1. Create a Supabase project. In Authentication > Sign In / Providers, turn on
+   **Allow anonymous sign-ins**.
+2. Run `supabase/migrations/20261226000000_core_app.sql` in the SQL editor.
+3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the
+   project URL and the **publishable (anon)** key. Never the secret key.
+
 ## Run the server
 
 Needs Node.js 22.19 or newer and a Sarvam API key.
@@ -37,8 +65,9 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 This voice test page uses the same route the app will use. Without a key it
 still records and reaches the server, then says the key is missing.
 
-`npm run check` runs the type check and tests. It needs no key. `npm run eval`
-sends the 40 test sentences to the real Sarvam API and uses a few credits.
+`npm run check` runs the type checks and tests for the server and the app. It needs
+no key. `npm run eval` sends the test sentences to the real Sarvam API and uses a
+few credits.
 
 Don't put the server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.
