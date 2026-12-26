@@ -1,6 +1,7 @@
 import type { Action, LogSets, SetGroup } from "@inko/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Workout, WorkoutSet } from "../src/lib/types";
+import { replyLanguage } from "../src/lib/voiceText";
 import { applyVoice, undoVoice, voiceContext, type VoiceEntry } from "../src/lib/voice";
 
 // expo-crypto needs a phone, so tests use simple ids.
@@ -133,13 +134,13 @@ describe("fixing and undoing", () => {
   it("says what undo really did", () => {
     const { workout, history } = start();
     const fixed = ok(workout, history, fix({ reps: 10 }));
-    expect(ok(fixed.workout, fixed.history, { type: "undo_last" }).message).toMatch(/^पहले जैसा/);
+    expect(ok(fixed.workout, fixed.history, { type: "undo_last" }).message).toMatch(/^Changed back/);
 
     const asked = ok(push(), [], said([group({ weight_kg: 70 })]));
     const answered = ok(asked.workout, asked.history, fix({ reps: 6 }));
     const back = ok(answered.workout, answered.history, { type: "undo_last" });
     expect(back.asking).toBe(true);
-    expect(back.message).toContain("कितने reps थे?");
+    expect(back.message).toContain("How many reps?");
     expect(ok(back.workout, back.history, { type: "undo_last" }).workout).toEqual(push());
   });
 
@@ -166,4 +167,23 @@ it("says goals and summaries aren't ready instead of ignoring them", () => {
   ] satisfies Action[]) {
     expect(applyVoice(push(), [], [action], SETTINGS)).toMatchObject({ ok: false });
   }
+});
+
+describe("reply language", () => {
+  it("follows the language that was spoken", () => {
+    expect(replyLanguage("te-IN", "Okay, dips workout చేశాను")).toBe("te");
+    expect(replyLanguage("en-IN", "Okay, dips workout చేశాను")).toBe("te");
+    expect(replyLanguage("hi-IN", "Bench 60 kilo, 8 reps ho gaye")).toBe("hi");
+    expect(replyLanguage(null, "नहीं, 10 reps")).toBe("hi");
+    expect(replyLanguage("en-IN", "Bench 60 kilo, 8 reps")).toBe("en");
+    expect(replyLanguage("ta-IN", "Bench 60 kilo")).toBe("en");
+    expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("en");
+  });
+
+  it("asks for the reps in that language", () => {
+    const ask = (lang: "en" | "hi" | "te") => applyVoice(push(), [], [said([group({ weight_kg: 60 })])], SETTINGS, lang).message;
+    expect(ask("en")).toContain("How many reps?");
+    expect(ask("hi")).toContain("कितने reps थे?");
+    expect(ask("te")).toContain("ఎన్ని reps చేశావు?");
+  });
 });

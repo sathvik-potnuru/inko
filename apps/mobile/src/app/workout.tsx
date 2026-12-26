@@ -389,7 +389,7 @@ const s = themedStyles(() => ({
   segment: { height: 6, borderRadius: 3, backgroundColor: colors.cardRaised, overflow: "hidden" },
   segmentFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
   progressText: { color: colors.textMuted, fontSize: 14, fontVariant: ["tabular-nums"] },
-  /** Fixed width, because Baloo's digits differ in width and would push the text after them. */
+  /** Fixed width, so the text after it stays still while the time runs. */
   clock: { minWidth: 40, color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   muscleBar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
   closed: {

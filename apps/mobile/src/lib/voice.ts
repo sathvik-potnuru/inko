@@ -13,6 +13,7 @@ import type { Action, CommandContext, FixLast, LogSets } from "@inko/shared";
 import { exerciseById, exerciseKind } from "./exercises";
 import { formatWeight } from "./format";
 import { newId } from "./id";
+import { VOICE_TEXT, type ReplyLang, type VoiceText } from "./voiceText";
 import type { Profile, Unit, Workout, WorkoutExercise, WorkoutSet } from "./types";
 
 /** One set before and after a voice change. `before` is null for a new set. */
@@ -72,23 +73,31 @@ export function voiceContext(workout: Workout, history: VoiceEntry[]): CommandCo
  * @param history earlier voice changes, oldest first, used by undo and fix
  * @param actions what the server understood, already checked
  * @param settings the person's unit and usual rest time
+ * @param lang the language to answer in
  * @returns the new workout and what to tell the person, or only a message if nothing was changed
  */
-export function applyVoice(workout: Workout, history: VoiceEntry[], actions: Action[], settings: VoiceSettings): VoiceResult {
+export function applyVoice(
+  workout: Workout,
+  history: VoiceEntry[],
+  actions: Action[],
+  settings: VoiceSettings,
+  lang: ReplyLang = "en",
+): VoiceResult {
+  const text = VOICE_TEXT[lang];
   const mine = history.filter((h) => h.workoutId === workout.id);
   try {
     const [first] = actions;
-    if (!first) throw new CannotDo("समझ नहीं आया। दूसरे तरीके से बोलो।");
-    if (actions.some((a) => a.type === "set_goal")) throw new CannotDo("Goals by voice come later. Set your weekly goal in Me.");
-    if (actions.some((a) => a.type === "get_summary")) throw new CannotDo("Spoken summaries come later. Tap Finish to see this workout's summary.");
+    if (!first) throw new CannotDo(text.problems.not_understood);
+    if (actions.some((a) => a.type === "set_goal")) throw new CannotDo(text.goalsLater);
+    if (actions.some((a) => a.type === "get_summary")) throw new CannotDo(text.summaryLater);
 
     if (first.type === "log_sets") {
       const logs = actions.filter((a) => a.type === "log_sets");
-      if (logs.length === actions.length) return log(workout, mine, logs, settings);
+      if (logs.length === actions.length) return log(workout, mine, logs, settings, text);
     }
-    if (actions.length > 1) throw new CannotDo("One change at a time, please.");
-    if (first.type === "fix_last") return fix(workout, mine, first, settings.unit);
-    return undo(workout, mine);
+    if (actions.length > 1) throw new CannotDo(text.oneChange);
+    if (first.type === "fix_last") return fix(workout, mine, first, settings.unit, text);
+    return undo(workout, mine, text);
   } catch (e) {
     if (e instanceof CannotDo) return { ok: false, message: e.message };
     throw e;
@@ -99,7 +108,7 @@ function replaceRow(workout: Workout, row: WorkoutExercise): Workout {
   return { ...workout, exercises: workout.exercises.map((e) => (e.id === row.id ? row : e)) };
 }
 
-function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, defaultRestSeconds }: VoiceSettings): VoiceResult {
+function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, defaultRestSeconds }: VoiceSettings, text: VoiceText): VoiceResult {
   let workout = start;
   const changes: SetChange[] = [];
   const addedRows: string[] = [];
@@ -115,7 +124,7 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
   for (const action of logs) {
     const { name } = exerciseById(action.exercise_id);
     const kind = exerciseKind(action.exercise_id);
-    if (kind === "duration") throw new CannotDo(`${name} is timed, so enter its seconds by hand for now.`);
+    if (kind === "duration") throw new CannotDo(text.timed(name));
 
     // The same exercise can be in a workout twice. Fill the one with a free row.
     const rows = workout.exercises.filter((e) => e.exerciseId === action.exercise_id);
@@ -130,9 +139,9 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
     let wanted = action.groups.flatMap((g) => Array.from({ length: g.sets }, () => g));
     if (action.mode === "day_total") {
       if (wanted.length < done) {
-        throw new CannotDo(`${name}: ${done} already logged. Untick the extra ones to make it ${wanted.length}.`);
+        throw new CannotDo(text.tooManyLogged(name, done, wanted.length));
       }
-      if (wanted.length === done) throw new CannotDo(`${name}: ${plural(done, "set")} already logged.`);
+      if (wanted.length === done) throw new CannotDo(text.alreadyLogged(name, done));
       wanted = wanted.slice(done);
     }
 
@@ -161,14 +170,14 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
     }
     workout = replaceRow(workout, row);
     last = { exerciseId: action.exercise_id, exerciseRowId: row.id, setIds };
-    messages.push(describe(row, setIds, unit));
+    messages.push(describe(row, setIds, unit, text));
     if (kind === "reps" && action.groups.some((g) => g.weight_kg !== null)) {
-      messages.push(`${name} has no weight box, so the weight isn't saved.`);
+      messages.push(text.weightNotSaved(name));
     }
   }
 
   const entry: VoiceEntry = { workoutId: workout.id, changes, addedRows, last: last!, needsReps };
-  if (needsReps) messages.push(messages.length > 1 ? "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से टिक करो।" : "कितने reps थे?");
+  if (needsReps) messages.push(messages.length > 1 ? text.howManyRepsLast : text.howManyReps);
   return { ok: true, workout, history: [...history, entry], message: messages.join(" "), asking: needsReps, canUndo: true, restSeconds };
 }
 
@@ -178,7 +187,7 @@ function isFree(s: WorkoutSet): boolean {
 }
 
 /** "Flat barbell bench, 60 kg × 8. Set 2." */
-function describe(row: WorkoutExercise, setIds: string[], unit: Unit): string {
+function describe(row: WorkoutExercise, setIds: string[], unit: Unit, reply: VoiceText): string {
   const { name } = exerciseById(row.exerciseId);
   const sets = row.sets.filter((s) => setIds.includes(s.id));
   const detail = (s: WorkoutSet) => {
@@ -192,21 +201,21 @@ function describe(row: WorkoutExercise, setIds: string[], unit: Unit): string {
   const parts = [name, sets.length > 1 && same ? plural(sets.length, "set") : "", text].filter(Boolean).join(", ");
   const total = row.sets.filter(countsAsSet).length;
   if (!sets.every((s) => s.done)) return `${parts}.`;
-  return sets.length > 1 ? `${parts}. ${plural(total, "set")} done.` : `${parts}. Set ${total}.`;
+  return sets.length > 1 ? `${parts}. ${reply.setsDone(total)}` : `${parts}. Set ${total}.`;
 }
 
-function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit): VoiceResult {
+function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit, text: VoiceText): VoiceResult {
   const entry = history.at(-1);
   const row = start.exercises.find((e) => e.id === entry?.last.exerciseRowId);
   // Sets the person deleted by hand since then are simply left out.
   const existing = row?.sets.filter((s) => entry!.last.setIds.includes(s.id)) ?? [];
-  if (!entry || !row || existing.length === 0) throw new CannotDo("Nothing said earlier to change. Tap the number to edit it.");
+  if (!entry || !row || existing.length === 0) throw new CannotDo(text.nothingToChange);
   if (action.exercise_id !== null && action.exercise_id !== row.exerciseId) {
-    throw new CannotDo("To change the exercise, tap Undo and say the set again.");
+    throw new CannotDo(text.otherExercise);
   }
   const kind = exerciseKind(row.exerciseId);
   if (kind === "reps" && action.reps === null && action.sets === null) {
-    throw new CannotDo(`${exerciseById(row.exerciseId).name} has no weight box, so there is nothing to change.`);
+    throw new CannotDo(text.noWeightToChange(exerciseById(row.exerciseId).name));
   }
 
   const changes: SetChange[] = [];
@@ -250,7 +259,7 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit)
     ok: true,
     workout: replaceRow(start, fixed),
     history: [...history, next],
-    message: `ठीक है। ${describe(fixed, setIds, unit)}${needsReps ? " कितने reps थे?" : ""}`,
+    message: `${text.okay} ${describe(fixed, setIds, unit, text)}${needsReps ? ` ${text.howManyReps}` : ""}`,
     asking: needsReps,
     canUndo: true,
     restSeconds: newlyDone ? row.restSeconds : 0,
@@ -261,9 +270,9 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit)
  * Reverses the last voice change, newest step first. Anything the person edited
  * by hand in other sets stays as it is.
  */
-function undo(start: Workout, history: VoiceEntry[]): VoiceResult {
+function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResult {
   const entry = history.at(-1);
-  if (!entry) throw new CannotDo("Nothing said earlier to undo.");
+  if (!entry) throw new CannotDo(text.nothingToUndo);
   let exercises = start.exercises;
   for (const change of [...entry.changes].reverse()) {
     exercises = exercises.map((row) => {
@@ -289,7 +298,7 @@ function undo(start: Workout, history: VoiceEntry[]): VoiceResult {
     ok: true,
     workout: { ...start, exercises },
     history: rest,
-    message: `${stillThere ? "पहले जैसा कर दिया" : "हटा दिया"}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: कितने reps थे?` : ""}`,
+    message: `${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: ${text.howManyReps}` : ""}`,
     asking: waiting !== null,
     canUndo: rest.length > 0,
     restSeconds: 0,
@@ -297,6 +306,6 @@ function undo(start: Workout, history: VoiceEntry[]): VoiceResult {
 }
 
 /** The Undo button does the same as saying "hata do". */
-export function undoVoice(workout: Workout, history: VoiceEntry[]): VoiceResult {
-  return applyVoice(workout, history, [{ type: "undo_last" }], { unit: "kg", defaultRestSeconds: 0 });
+export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLang = "en"): VoiceResult {
+  return applyVoice(workout, history, [{ type: "undo_last" }], { unit: "kg", defaultRestSeconds: 0 }, lang);
 }

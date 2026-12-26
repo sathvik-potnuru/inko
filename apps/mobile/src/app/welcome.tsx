@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TELUGU, Text, TextInput } from "../components/Text";
+import { Text, TextInput } from "../components/Text";
 import { Button } from "../components/ui";
 import { useStore } from "../store";
 import { colors, radius, space, themedStyles } from "../theme";
@@ -13,7 +13,7 @@ const GOALS = [2, 3, 4, 5, 6];
 /** Inko says hello in each language in turn, English first. */
 const GREETINGS = [
   { hello: "Hi there!", lead: "I'm Inko, your gym buddy. I'll remember every set. You just lift." },
-  { hello: "నమస్తే!", lead: "నేను Inko, నీ జిమ్ బడ్డీని. ప్రతి set నేను గుర్తుంచుకుంటాను, నువ్వు లిఫ్ట్ చెయ్యి చాలు.", font: TELUGU },
+  { hello: "నమస్తే!", lead: "నేను Inko, నీ జిమ్ బడ్డీని. ప్రతి set నేను గుర్తుంచుకుంటాను, నువ్వు లిఫ్ట్ చెయ్యి చాలు." },
   { hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।" },
 ];
 const GREETING_MS = 5000;
@@ -24,11 +24,11 @@ function Greeting() {
     const timer = setInterval(() => setIndex((i) => (i + 1) % GREETINGS.length), GREETING_MS);
     return () => clearInterval(timer);
   }, []);
-  const { hello, lead, font } = GREETINGS[index]!;
+  const { hello, lead } = GREETINGS[index]!;
   return (
     <View style={s.greeting}>
-      <Text style={[s.hello, font && { fontFamily: font.title }]}>{hello}</Text>
-      <Text style={[s.lead, font && { fontFamily: font.text }]}>{lead}</Text>
+      <Text style={s.hello}>{hello}</Text>
+      <Text style={s.lead}>{lead}</Text>
     </View>
   );
 }

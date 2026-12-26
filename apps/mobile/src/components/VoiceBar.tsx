@@ -2,7 +2,6 @@
  * The mic at the bottom of a workout. Tap, say the set, tap again. The set is
  * filled in and ticked, and a card shows what Inko heard, with Undo next to it.
  */
-import type { CommandErrorCode, Question } from "@inko/shared";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
@@ -10,34 +9,21 @@ import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { applyVoice, undoVoice, voiceContext, type VoiceEntry, type VoiceResult } from "../lib/voice";
+import { replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
 import { sendClip } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Button, Icon, IconButton, type IconName } from "./ui";
 
-/** Kept outside the screen so Undo still works after shrinking the workout. */
-const useVoiceHistory = create<{ entries: VoiceEntry[] }>(() => ({ entries: [] }));
+/**
+ * Kept outside the screen so Undo still works after shrinking the workout.
+ * `lang` is the language last spoken, for messages before the next words are known.
+ */
+const useVoiceHistory = create<{ entries: VoiceEntry[]; lang: ReplyLang }>(() => ({ entries: [], lang: "en" }));
 
-const PROBLEMS: Record<CommandErrorCode | "offline", string> = {
-  bad_request: "That recording couldn't be read. Try again.",
-  no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
-  too_long: "Too long. Say one set at a time.",
-  not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
-  sarvam_busy: "Inko is slow right now. Your clip is kept.",
-  voice_unavailable: "Voice isn't working right now. Enter the set by hand.",
-  offline: "Can't reach Inko. Your clip is kept.",
-};
 /** Problems where sending the same clip again can help. */
 const CAN_RETRY = new Set<string>(["sarvam_busy", "offline"]);
-
-const QUESTIONS: Record<Question, string> = {
-  off_topic: "मैं workout ट्रैक करता हूँ। Set बताओ।",
-  unclear: "समझ नहीं आया। दूसरे तरीके से बोलो।",
-  which_exercise: "Which exercise? Say the whole set again.",
-  how_many: "How many? Say the whole set again.",
-  check_number: "That number doesn't look right. Say the whole set again.",
-};
 
 interface Note {
   text: string;
@@ -57,6 +43,7 @@ const GOOD_NOTE_MS = 8000;
 export function VoiceBar({ example, listenNow = false }: { example?: string; listenNow?: boolean }) {
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
+  const lang = useVoiceHistory((st) => st.lang);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -95,22 +82,30 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     if (!mounted.current) return;
     setThinking(false);
 
+    const spoken = reply.ok
+      ? replyLanguage(reply.result.lang, reply.result.transcript)
+      : reply.transcript
+        ? replyLanguage(null, reply.transcript)
+        : useVoiceHistory.getState().lang;
+    useVoiceHistory.setState({ lang: spoken });
+    const text = VOICE_TEXT[spoken];
+
     if (!reply.ok) {
       buzz("warning");
       const retry = CAN_RETRY.has(reply.code) ? { uri, workoutId } : undefined;
-      setNote({ text: PROBLEMS[reply.code] ?? PROBLEMS.not_understood, tone: "bad", heard: reply.transcript, retry });
+      setNote({ text: text.problems[reply.code] ?? text.problems.not_understood, tone: "bad", heard: reply.transcript, retry });
       return;
     }
     const { transcript, actions, question } = reply.result;
     if (question) {
       buzz("warning");
-      setNote({ text: QUESTIONS[question], tone: "ask", heard: transcript });
+      setNote({ text: text.questions[question], tone: "ask", heard: transcript });
       return;
     }
     // Read the workout again: the person may have edited it while waiting.
     const { active, profile } = useStore.getState();
     if (active?.id !== workoutId) return;
-    finish(applyVoice(active, useVoiceHistory.getState().entries, actions, profile), transcript);
+    finish(applyVoice(active, useVoiceHistory.getState().entries, actions, profile, spoken), transcript);
   };
 
   const recorder = useClipRecorder(
@@ -130,7 +125,7 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
 
   const undo = () => {
     const { active } = useStore.getState();
-    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries));
+    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang));
   };
 
   const recording = recorder.state === "recording";
@@ -174,7 +169,7 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
           <Listening startedAt={recorder.startedAt} />
         ) : (
           <View style={s.micLabel}>
-            <Text style={s.micText}>{thinking ? "समझ रहा हूँ…" : waiting ? "Wait…" : "Tap and speak"}</Text>
+            <Text style={s.micText}>{thinking ? VOICE_TEXT[lang].thinking : waiting ? "Wait…" : "Tap and speak"}</Text>
             {example && !waiting ? (
               <Text style={s.micExample} numberOfLines={1}>
                 “{example}”
@@ -227,7 +222,7 @@ const s = themedStyles(() => ({
     borderWidth: 1,
     backgroundColor: colors.cardRaised,
   },
-  noteText: { color: colors.text, fontSize: 15, fontWeight: "600", lineHeight: 21 },
+  noteText: { color: colors.text, fontSize: 15, fontWeight: "600", lineHeight: 23 },
   mic: {
     flexDirection: "row",
     alignItems: "center",

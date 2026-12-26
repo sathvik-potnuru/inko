@@ -39,7 +39,7 @@ export default function TabsLayout() {
             height: TAB_HEIGHT + insets.bottom,
             paddingTop: 6,
           },
-          tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontFamily: "Baloo2_600SemiBold" },
+          tabBarLabelStyle: { fontSize: 11, lineHeight: 17, fontFamily: "NotoSans_600SemiBold" },
           sceneStyle: { backgroundColor: colors.bg },
         }}
       >

@@ -82,8 +82,8 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 17 | Discard | A workout can be discarded from its header (bin icon), from the bottom of the workout, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
 | 19 | Home views | Home's title is a dropdown: **Home** (default) or **Community** (workouts from people you follow and your groups). Community shows **sample data** until sign-in and friends exist (`src/lib/community.ts`). |
-| 20 | Font | Baloo 2, through `components/Text.tsx`: friendlier than Inter, and Hindi and English come from the same font. Import Text and TextInput from there, not from react-native. |
-| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. |
+| 20 | Font | Noto Sans, through `components/Text.tsx`: plain and easy to read, and English, Hindi and Telugu match. Telugu text uses Noto Sans Telugu automatically. Import Text and TextInput from there, not from react-native. |
+| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. **Voice replies** follow the language just spoken: English, Hindi or Telugu, and English for any other (`src/lib/voiceText.ts`). |
 | 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are tiles, and one exercise is open at a time (`components/SetTiles.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
 
