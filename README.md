@@ -112,5 +112,6 @@ The AI suggests an action. Our own code decides what gets saved.
 
 ## Docs
 
+- [Features and priorities](INKO_FEATURES.md)
 - [Plan overview](INKO_PLAN.md)
 - [Detailed build plan](INKO_BUILD_PLAN.md)
