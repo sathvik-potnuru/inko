@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   android: {
     package: "com.inko.gym",
-    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#121410" },
+    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#0D0D0F" },
   },
   ios: { bundleIdentifier: "com.inko.gym", supportsTablet: false },
   web: { output: "static", favicon: "./assets/favicon.png" },

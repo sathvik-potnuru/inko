@@ -40,7 +40,7 @@ export function Button({ label, onPress, kind = "main", disabled, style }: {
         style,
       ]}
     >
-      <Txt bold style={{ fontSize: 18, color: kind === "main" ? colors.onLime : kind === "danger" ? colors.danger : colors.text }}>
+      <Txt bold style={{ fontSize: 18, color: kind === "main" ? colors.onAccent : kind === "danger" ? colors.danger : colors.text }}>
         {label}
       </Txt>
     </Pressable>
@@ -110,7 +110,7 @@ const useStyles = themed((colors) => ({
   heading: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28 },
   large: { fontSize: 32, lineHeight: 42 },
   button: { minHeight: 52, paddingHorizontal: 20, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  main: { backgroundColor: colors.lime },
+  main: { backgroundColor: colors.accent },
   plain: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   chip: { flex: 1, height: 48, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: colors.mark, borderColor: colors.mark },

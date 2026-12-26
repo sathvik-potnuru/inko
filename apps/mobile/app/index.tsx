@@ -86,7 +86,7 @@ export default function Today() {
 
 const useStyles = themed((colors) => ({
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  streak: { color: colors.onLime, backgroundColor: colors.lime, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: "hidden" },
+  streak: { color: colors.onAccent, backgroundColor: colors.accent, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: "hidden" },
   week: { flexDirection: "row", justifyContent: "space-between" },
   dot: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   done: { backgroundColor: colors.mark, borderColor: colors.mark },

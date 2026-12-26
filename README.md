@@ -12,7 +12,7 @@ action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
 answer: a number that wasn't in the sentence is never accepted.
 
 The app is a manual tracker for now: add, edit, delete, repeat and undo sets, set
-goals, and see a calendar and streak. It saves on the device. Its charcoal and lime
+goals, and see a calendar and streak. It saves on the device. Its black and ivory
 colours follow the phone's light or dark setting. The web version can
 be installed and works offline. Voice isn't connected to the app yet, and the
 database and spoken replies are not built.

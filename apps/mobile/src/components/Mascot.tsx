@@ -1,7 +1,7 @@
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useColors } from "../theme";
 
-/** Inko: a smiling lime face under a dumbbell. */
+/** Inko: a smiling ivory face under a dumbbell. */
 export function Mascot({ size = 96 }: { size?: number }) {
   const { text } = useColors();
   return (
@@ -14,10 +14,10 @@ export function Mascot({ size = 96 }: { size?: number }) {
         <Rect x="107" y="12" width="8" height="17" rx="4" />
       </G>
       <Path d="M27 62 Q14 46 26 24 M93 62 Q106 46 94 24" stroke={text} strokeWidth="6" strokeLinecap="round" fill="none" />
-      <Circle cx="60" cy="74" r="38" fill="#C8F031" stroke="#121410" strokeWidth="5" />
-      <Circle cx="46" cy="69" r="5" fill="#14180A" />
-      <Circle cx="74" cy="69" r="5" fill="#14180A" />
-      <Path d="M43 83 Q60 101 77 83" stroke="#14180A" strokeWidth="5" strokeLinecap="round" fill="none" />
+      <Circle cx="60" cy="74" r="38" fill="#F2E2C0" stroke="#0D0D0F" strokeWidth="5" />
+      <Circle cx="46" cy="69" r="5" fill="#0D0D0F" />
+      <Circle cx="74" cy="69" r="5" fill="#0D0D0F" />
+      <Path d="M43 83 Q60 101 77 83" stroke="#0D0D0F" strokeWidth="5" strokeLinecap="round" fill="none" />
     </Svg>
   );
 }
