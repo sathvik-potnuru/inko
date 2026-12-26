@@ -4,8 +4,27 @@
     {
       "name": "inko-api",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "@inko/api"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@inko/api"
+      ],
       "port": 8790
+    },
+    {
+      "name": "inko-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/mobile",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8081"
+      ],
+      "port": 8081
     }
   ]
 }

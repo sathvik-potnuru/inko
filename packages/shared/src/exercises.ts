@@ -1,5 +1,11 @@
 export type MuscleGroup = "chest" | "back" | "legs" | "shoulders" | "arms" | "core";
 
+/**
+ * How a set of this exercise is measured. Most use weight and reps, some only
+ * reps (push-ups), and a few only time (plank). Missing means weight_reps.
+ */
+export type ExerciseKind = "weight_reps" | "reps" | "duration";
+
 export interface Exercise {
   /** Never change an id once sets are saved against it. */
   id: string;
@@ -7,6 +13,9 @@ export interface Exercise {
   muscleGroup: MuscleGroup;
   /** Other things people call it. A plain word maps to the common version. */
   aliases: readonly string[];
+  kind?: ExerciseKind;
+  /** Often done with no added weight, so a set can be saved without one. */
+  bodyweight?: boolean;
 }
 
 /**
@@ -22,13 +31,13 @@ export const EXERCISES: readonly Exercise[] = [
   { id: "incline_dumbbell_press", name: "Incline dumbbell press", muscleGroup: "chest", aliases: [] },
   { id: "chest_fly", name: "Chest fly", muscleGroup: "chest", aliases: ["fly"] },
   { id: "cable_crossover", name: "Cable crossover", muscleGroup: "chest", aliases: ["crossover"] },
-  { id: "push_up", name: "Push-up", muscleGroup: "chest", aliases: ["pushups"] },
-  { id: "dip", name: "Dip", muscleGroup: "chest", aliases: ["dips"] },
+  { id: "push_up", name: "Push-up", muscleGroup: "chest", aliases: ["pushups"], kind: "reps" },
+  { id: "dip", name: "Dip", muscleGroup: "chest", aliases: ["dips"], bodyweight: true },
   { id: "deadlift", name: "Deadlift", muscleGroup: "back", aliases: [] },
   { id: "barbell_row", name: "Barbell row", muscleGroup: "back", aliases: ["bent over row"] },
   { id: "dumbbell_row", name: "Dumbbell row", muscleGroup: "back", aliases: [] },
   { id: "lat_pulldown", name: "Lat pulldown", muscleGroup: "back", aliases: ["pulldown"] },
-  { id: "pull_up", name: "Pull-up", muscleGroup: "back", aliases: ["pullups"] },
+  { id: "pull_up", name: "Pull-up", muscleGroup: "back", aliases: ["pullups"], bodyweight: true },
   { id: "seated_cable_row", name: "Seated cable row", muscleGroup: "back", aliases: ["cable row"] },
   { id: "t_bar_row", name: "T-bar row", muscleGroup: "back", aliases: [] },
   { id: "back_squat", name: "Back squat", muscleGroup: "legs", aliases: ["squat", "squats"] },
@@ -54,8 +63,8 @@ export const EXERCISES: readonly Exercise[] = [
   { id: "triceps_pushdown", name: "Triceps pushdown", muscleGroup: "arms", aliases: ["pushdown"] },
   { id: "overhead_triceps_extension", name: "Overhead triceps extension", muscleGroup: "arms", aliases: [] },
   { id: "skull_crusher", name: "Skull crusher", muscleGroup: "arms", aliases: [] },
-  { id: "plank", name: "Plank", muscleGroup: "core", aliases: [] },
-  { id: "crunch", name: "Crunch", muscleGroup: "core", aliases: ["crunches"] },
-  { id: "leg_raise", name: "Leg raise", muscleGroup: "core", aliases: [] },
-  { id: "russian_twist", name: "Russian twist", muscleGroup: "core", aliases: [] },
+  { id: "plank", name: "Plank", muscleGroup: "core", aliases: [], kind: "duration" },
+  { id: "crunch", name: "Crunch", muscleGroup: "core", aliases: ["crunches"], kind: "reps" },
+  { id: "leg_raise", name: "Leg raise", muscleGroup: "core", aliases: [], kind: "reps" },
+  { id: "russian_twist", name: "Russian twist", muscleGroup: "core", aliases: [], kind: "reps" },
 ];

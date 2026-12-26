@@ -1,0 +1,224 @@
+# Launching Inko on your own accounts
+
+How to run Inko yourself and put it online with **your own** Supabase,
+Cloudflare and Expo accounts. Each teammate can do this separately; nobody
+needs anyone else's passwords or keys.
+
+| Step | What you get | Account needed | Required? |
+|---|---|---|---|
+| [1. Run it on your computer](#1-run-it-on-your-computer) | The app in your browser and on your phone | None | Yes |
+| [2. Supabase](#2-supabase-cloud-copy-of-the-data) | A cloud copy of every workout | Supabase (free) | Optional |
+| [3. Web link on Cloudflare](#3-web-link-on-cloudflare-pages) | A link anyone can open | Cloudflare (free) | Optional |
+| [4. Android APK](#4-android-apk-with-expo-eas) | An app file to install on Android | Expo (free) | Optional |
+| [5. Voice server](#5-voice-server-on-cloudflare-workers) | Sarvam speech-to-text online | Cloudflare + Sarvam key | Not yet |
+
+Without steps 2–5 the app still works fully: everything is saved in SQLite on
+the device.
+
+**Never commit or paste in chat:** `.env` files, the Supabase **secret /
+service_role** key or database password, the Sarvam API key, or Cloudflare and
+Expo tokens. `.env` files are already in `.gitignore`.
+
+---
+
+## 1. Run it on your computer
+
+Needs **Node.js 22.19 or newer** and git.
+
+```bash
+git clone https://github.com/sathvik-potnuru/inko.git
+cd inko
+git checkout core-application
+npm install
+npm run dev:web
+```
+
+Open http://localhost:8081. On a laptop the app shows as a phone-width column.
+
+Before pushing changes, run `npm run check` (type checks and tests).
+
+### Test on your phone with Expo Go
+
+Expo Go runs the app straight from your computer, so you don't need to build an
+APK. Two servers must be running: one sends the app to the phone, the other
+handles voice. Until it's merged, voice on the phone needs the `spoken-replies`
+branch.
+
+**Once**
+
+1. Install **Expo Go** on the phone, from the Play Store or App Store.
+2. In the repo, run `npm install`.
+3. Copy `apps/api/.env.example` to `apps/api/.env` and add your Sarvam key.
+
+**Each time**
+
+1. Connect the phone and the computer to the **same Wi-Fi**. A phone's hotspot
+   works too. Don't use a gym's or café's Wi-Fi: anyone on it could use your
+   voice server and spend your credits.
+2. In one terminal, start the voice server:
+
+   ```bash
+   npm run dev:api:phone
+   ```
+
+   Use this one, not `npm run dev:api`, which only this computer can reach. If
+   Windows asks about the firewall, choose **Allow** and tick **Public networks**.
+3. In a second terminal, start the app:
+
+   ```bash
+   npm run dev:mobile
+   ```
+
+   It shows a QR code, with an address such as `exp://192.168.1.20:8081` below it.
+   The numbers are your computer's address on the Wi-Fi.
+4. Check voice first. In the phone's browser, open that same address on port 8790,
+   such as `http://192.168.1.20:8790/health`. It should show `{"ok":true}`.
+5. Open the app. On Android, scan the QR code inside Expo Go. On iPhone, scan it
+   with the Camera app.
+6. Try it with the phone's volume up:
+
+   | Do this | You should get |
+   |---|---|
+   | Tap the mic, say "Bench 60 kilo, 8 reps", tap again | The set is ticked, and Inko says it back |
+   | Say "Squat 80 kilo" | Inko asks how many reps |
+   | Say "8 reps" | The squat is ticked |
+   | Tap the mic while Inko is talking | Inko goes quiet at once |
+   | Tap Undo | The last change is reversed, silently |
+
+Press **Ctrl+C** in both terminals when you're done. Changes to the code show up on
+the phone by themselves. If they don't, press `r` in the app's terminal.
+
+## 2. Supabase: cloud copy of the data
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. **Authentication → Sign In / Providers**: turn on **Allow anonymous
+   sign-ins**. Inko uses guest accounts until real sign-in is built.
+3. **SQL Editor**: paste and run
+   `supabase/migrations/20261226000000_core_app.sql`. It creates the tables,
+   row-level security (each person only sees their own rows) and the save
+   functions.
+4. In **Project Settings**, copy the **Project URL** and the
+   **publishable (anon)** key (the **Connect** button at the top of the
+   project also shows both).
+5. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill both in:
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   EXPO_PUBLIC_SUPABASE_KEY=<publishable key>
+   ```
+
+6. Restart `npm run dev:web`. **Me → Your data** should say everything is
+   saved to Supabase. New workouts appear in Supabase under **Table Editor →
+   workouts**.
+
+The publishable key is meant to be inside the app; row-level security is what
+protects the data. The **secret / service_role** key must never go in the app.
+
+## 3. Web link on Cloudflare Pages
+
+1. Create a free account at [cloudflare.com](https://cloudflare.com).
+2. Log in from the terminal (opens your browser):
+
+   ```bash
+   npx wrangler login
+   ```
+
+3. Deploy from the repo root:
+
+   ```bash
+   npm run deploy:web
+   ```
+
+   This builds the web app into `apps/mobile/dist` and uploads it to a
+   Cloudflare Pages project called `inko-web`. The first time, wrangler asks to
+   create the project; pick any production branch name (for example `main`).
+   It prints your link, like `https://inko-web.pages.dev`. If that name is
+   taken in your account, change `--project-name` in
+   `apps/mobile/package.json`'s `deploy:web` script.
+
+Notes:
+
+- The Supabase keys in `apps/mobile/.env` are built into the web app at this
+  step. Without them, the online app saves data only in each visitor's browser.
+- `apps/mobile/public/_headers` is uploaded with the build. Cloudflare needs it
+  so SQLite can run in the browser; don't delete it.
+- Run `npm run deploy:web` again after each change to update the link.
+
+## 4. Android APK with Expo EAS
+
+1. Create a free account at [expo.dev](https://expo.dev).
+2. Log in and link the project (run inside `apps/mobile`):
+
+   ```bash
+   cd apps/mobile
+   npx eas-cli@latest login
+   npx eas-cli@latest init
+   ```
+
+   `eas init` adds your Expo project id to `app.json`. **Don't commit that
+   change** if each teammate uses their own Expo account, or the next person's
+   build goes to your project. If the team shares one Expo account (invite
+   teammates in expo.dev → Members), commit it once.
+
+3. If you set up Supabase, give the cloud build the same two keys (the `.env`
+   file isn't uploaded to Expo):
+
+   ```bash
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --environment preview --visibility plaintext
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --environment preview --visibility plaintext
+   ```
+
+4. Build the APK (from the repo root or `apps/mobile`):
+
+   ```bash
+   npm run build:apk
+   ```
+
+   This uses the `preview` profile in `apps/mobile/eas.json`, which makes an
+   installable `.apk`. The build runs on Expo's servers and takes about 10–20
+   minutes. When it's done, open the link it prints on an Android phone to
+   download and install. Android asks to allow installing from your browser
+   the first time.
+
+The `production` profile in `eas.json` makes an `.aab` for the Play Store; we
+don't need it for the hackathon.
+
+## 5. Voice server on Cloudflare Workers
+
+**Don't do this yet.** The server has no login or daily limit, so anyone with
+the link could spend your Sarvam credits. It stays local until that's built
+(see `docs/plan/INKO_BUILD_PLAN.md`).
+
+To run it locally:
+
+```bash
+cp apps/api/.env.example apps/api/.env   # then add your SARVAM_API_KEY
+npm run dev:api                          # http://localhost:8790
+```
+
+When limits exist, deploying will be:
+
+```bash
+npx wrangler login
+npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
+npm run deploy:api
+```
+
+The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Couldn't open Inko's data" on the web | Use Chrome, Edge or Firefox. Private windows may block the browser storage SQLite needs. |
+| The app doesn't load in Expo Go | Same Wi-Fi for both, or run `npx expo start --tunnel` in `apps/mobile`. A tunnel carries only the app, not voice. |
+| The app opens but says "Can't reach Inko" | Start the voice server with `npm run dev:api:phone`, then open the `/health` address from step 4 on the phone. Then tap **Retry**: your clip is kept. |
+| `/health` works on the computer but not on the phone | Windows is blocking it. In PowerShell as administrator, run `New-NetFirewallRule -DisplayName "Inko phone testing" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8790,8081 -RemoteAddress LocalSubnet`. To undo it later, run `Remove-NetFirewallRule -DisplayName "Inko phone testing"`. |
+| It worked yesterday but not today | Your computer's address may have changed. Scan the new QR code. |
+| Inko shows the reply but makes no sound | Turn up the media volume, and check that no Bluetooth headset is connected. |
+| Me says Supabase keys aren't set | Check `apps/mobile/.env` names match `.env.example`, then restart the dev server. |
+| Supabase says anonymous sign-ins are disabled | Step 2.2. |
+| Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |
+| Want a fresh start | **Me → Delete all data on this phone.** It only clears that browser or phone. |

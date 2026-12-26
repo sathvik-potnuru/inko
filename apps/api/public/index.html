@@ -29,6 +29,16 @@
   li b { display: block; }
   li.bad span { color: var(--red); }
   li span { color: var(--soft); overflow-wrap: anywhere; }
+  form { display: flex; gap: 8px; margin-top: 20px; }
+  form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--soft); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+  form button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font: inherit; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: default; }
+  #action span { white-space: pre-line; }
+  .level { width: 200px; height: 8px; margin: 10px auto 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .level i { display: block; height: 100%; width: 100%; background: var(--red); transform: scaleX(0); transform-origin: left; }
+  .lang { display: block; margin: 20px 0 0; }
+  select { padding: 6px 8px; border: 1px solid var(--soft); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+  .warn { color: var(--red); }
   audio { width: 100%; margin-top: 8px; }
   #text { font-size: 22px; font-weight: 600; color: var(--ink); }
 </style>
@@ -38,14 +48,34 @@
   <h1>Inko</h1>
   <p>Voice test. Nothing is saved.</p>
 
+  <label class="lang">I speak
+    <select id="lang">
+      <option value="unknown">a mix, detect it</option>
+      <option value="hi-IN">Hindi or Hinglish</option><option value="en-IN">English</option>
+      <option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option>
+      <option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option>
+      <option value="mr-IN">Marathi</option><option value="bn-IN">Bengali</option>
+      <option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option>
+      <option value="od-IN">Odia</option>
+    </select>
+  </label>
+
   <button class="mic" id="mic" type="button">Speak</button>
+  <div class="level" aria-hidden="true"><i id="level"></i></div>
   <p class="hint" id="hint">Try “Bench 60 kilo, 8 reps ho gaye”</p>
+  <p class="hint warn" id="warning" role="status"></p>
   <label class="file">Or choose an audio file<input id="file" type="file" accept="audio/*"></label>
+
+  <form id="typed">
+    <input id="words" aria-label="Type a sentence" placeholder="Or type a sentence" maxlength="500" autocomplete="off" required>
+    <button id="go">Send</button>
+  </form>
 
   <ol aria-live="polite">
     <li id="clip"><b>1. Your clip</b><span>Not recorded yet</span><audio id="player" controls hidden></audio></li>
     <li id="server"><b>2. Inko server</b><span>Waiting for a clip</span></li>
     <li id="saaras"><b>3. Saaras V4 hears</b><span>Waiting for a clip</span></li>
+    <li id="action"><b>4. Sarvam 105B understands</b><span>Waiting for your words</span></li>
   </ol>
 </main>
 
@@ -53,77 +83,205 @@
 const $ = (id) => document.getElementById(id);
 const MAX_SECONDS = 29; // Sarvam refuses clips over 30 seconds, so stop just before.
 
+const TAIL_MS = 400; // People tap Stop while finishing the last word.
+const MIC_WAIT_MS = 3000; // A working mic starts and finishes well within this.
+// In our test clips, Saaras misheard numbers when the voice was only 4 to 7 dB
+// above the background. Every clip with 13 dB or more was right.
+const MIN_SPEECH_OVER_NOISE_DB = 10;
+
 const PROBLEMS = {
   bad_request: "This audio couldn't be read. Try another recording.",
   no_speech: "No speech heard. Phir se bolo.",
   too_long: "That clip is too long. Keep it under 30 seconds.",
   sarvam_busy: "Sarvam didn't answer. Try again in a moment.",
+  not_understood: "Samajh nahi aaya. Try saying it another way.",
   voice_unavailable: "No working Sarvam key. Check apps/api/.env and your credits, then restart the server.",
 };
 
-/** Updates one of the three steps. textContent keeps speech from running as HTML. */
+const QUESTIONS = {
+  off_topic: "That isn't about training, so nothing to do.",
+  unclear: "Not sure what to do. Try saying it another way.",
+  which_exercise: "Which exercise?",
+  how_many: "How many?",
+  check_number: "That number looks wrong. Please say it again.",
+};
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const nameOf = (id) => id.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+const details = ({ reps, weight_kg }) =>
+  [weight_kg !== null && `${weight_kg} kg`, reps !== null && plural(reps, "rep")].filter(Boolean);
+
+/** Puts one action into plain words. The real replies will come from the server. */
+function describe(action) {
+  switch (action.type) {
+    case "log_sets":
+      return action.groups
+        .map((group) => {
+          const start = action.mode === "add" ? "Add" : "Make today's total";
+          return [`${start} ${plural(group.sets, "set")} of ${nameOf(action.exercise_id)}`, ...details(group)].join(", ");
+        })
+        .join("\n");
+    case "fix_last": {
+      const changes = [
+        action.exercise_id && nameOf(action.exercise_id),
+        action.sets !== null && plural(action.sets, "set"),
+        ...details(action),
+      ].filter(Boolean);
+      return `Change the last ${action.which === "all" ? "entry" : "set"} to ${changes.join(", ")}`;
+    }
+    case "undo_last":
+      return "Undo the last entry";
+    case "set_goal":
+      return action.kind === "week_days"
+        ? `Goal: gym ${plural(action.target, "day")} a week`
+        : `Goal: ${plural(action.target, "set")} of ${nameOf(action.exercise_id)} today`;
+    case "get_summary":
+      return action.period === "today" ? "Summarise today" : "Summarise this week";
+  }
+}
+
+/** Updates one of the steps. textContent keeps speech from running as HTML. */
 function show(step, text, bad = false) {
   $(step).querySelector("span").textContent = text;
   $(step).classList.toggle("bad", bad);
 }
 
-/** Sends one clip to the server and shows how far it got. */
-async function send(audio) {
-  $("mic").disabled = true;
-  $("file").disabled = true;
+/** Locks the inputs while a command runs, so two can't overlap. */
+function setBusy(busy) {
+  for (const id of ["mic", "file", "words", "go", "lang"]) $(id).disabled = busy;
+}
+
+/**
+ * Sends one command and shows how far it got.
+ * @param {{ audio?: Blob, text?: string }} command a recording or a typed sentence
+ */
+async function send({ audio, text }) {
+  setBusy(true);
   URL.revokeObjectURL($("player").src);
-  $("player").src = URL.createObjectURL(audio);
-  $("player").hidden = false;
-  show("clip", `${Math.max(1, Math.round(audio.size / 1024))} KB, ${audio.type || "unknown type"}`);
+  $("player").hidden = !audio;
+  if (audio) {
+    $("player").src = URL.createObjectURL(audio);
+    show("clip", `${Math.max(1, Math.round(audio.size / 1024))} KB, ${audio.type || "unknown type"}`);
+  } else {
+    show("clip", "Typed, so there is no clip");
+  }
   $("hint").textContent = "Tap to speak again";
   show("server", "Sending…");
-  show("saaras", "Waiting for the server");
+  show("saaras", audio ? "Waiting for the server" : "Not needed for typed text");
+  show("action", "Waiting for your words");
   $("saaras").querySelector("span").id = "";
 
   try {
     const form = new FormData();
     form.append("id", crypto.randomUUID());
-    form.append("audio", audio, "clip");
+    if (audio) {
+      form.append("audio", audio, "clip");
+      form.append("language", $("lang").value);
+    } else form.append("text", text);
     const response = await fetch("/v1/commands", { method: "POST", body: form });
     const result = await response.json();
-    show("server", "Clip received");
-    if (response.ok) {
+    show("server", "Received");
+
+    if (audio && result.transcript) {
       show("saaras", result.transcript);
       $("saaras").querySelector("span").id = "text";
-      $("hint").textContent = `${result.lang ?? "Language not detected"}, ${(result.timings_ms.stt / 1000).toFixed(1)} s`;
+    }
+    if (response.ok) {
+      const { stt, llm } = result.timings_ms;
+      show("action", result.question ? QUESTIONS[result.question] : result.actions.map(describe).join("\n"));
+      $("hint").textContent = `${result.lang ?? (audio ? "Language not detected" : "Typed")}, ${((stt + llm) / 1000).toFixed(1)} s`;
     } else {
-      show("saaras", PROBLEMS[result.error?.code] ?? "Something went wrong. Try again.", true);
+      // With no words back, hearing failed. Otherwise understanding did.
+      const failedStep = audio && !result.transcript ? "saaras" : "action";
+      show(failedStep, PROBLEMS[result.error?.code] ?? "Something went wrong. Try again.", true);
     }
   } catch {
     show("server", "Can't reach the server. Is npm run dev:api running?", true);
     show("saaras", "Not reached");
   } finally {
-    $("mic").disabled = false;
-    $("file").disabled = false;
+    setBusy(false);
   }
 }
 
+$("typed").onsubmit = (event) => {
+  event.preventDefault();
+  const text = $("words").value.trim();
+  if (text) send({ text });
+};
+
+$("lang").value = localStorage.getItem("lang") ?? "unknown";
+$("lang").onchange = () => localStorage.setItem("lang", $("lang").value);
+
+/**
+ * Follows how loud the microphone is while recording.
+ * @returns stop(), which gives a warning for the person, or "" if it sounded fine
+ */
+function watchLevel(stream) {
+  const context = new AudioContext();
+  const analyser = context.createAnalyser();
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  const levels = [];
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+    const db = 20 * Math.log10(rms + 1e-6);
+    levels.push(db);
+    $("level").style.transform = `scaleX(${Math.min(1, Math.max(0, (db + 60) / 50))})`;
+  }, 50);
+
+  return function stop() {
+    clearInterval(timer);
+    context.close();
+    $("level").style.transform = "";
+    levels.sort((a, b) => a - b);
+    // Pauses between words show the background. The loud moments are the voice.
+    const background = levels[Math.floor(levels.length * 0.1)];
+    const voice = levels[Math.floor(levels.length * 0.9)];
+    if (!levels.length || voice < -60) return "The microphone heard almost nothing. Check which mic is selected.";
+    // A quiet room can have a small gap too, so only warn if there is real noise.
+    if (background > -45 && voice - background < MIN_SPEECH_OVER_NOISE_DB) {
+      return "The background is loud. Hold the mic closer and check the numbers.";
+    }
+    return "";
+  };
+}
+
 let recorder = null;
+let giveUp = null;
+let giveUpTimer = 0;
 
 $("mic").onclick = async () => {
-  if (recorder) return recorder.stop();
-  $("mic").disabled = true; // Stops a double tap from starting two recordings.
+  if (recorder) {
+    $("mic").disabled = true; // Stops a second tap from ending it twice.
+    $("mic").textContent = "Wait…";
+    const stopping = recorder;
+    setTimeout(() => stopping.state === "recording" && stopping.stop(), TAIL_MS);
+    giveUpTimer = setTimeout(giveUp, MIC_WAIT_MS);
+    return;
+  }
+  setBusy(true); // Stops a double tap from starting two recordings.
+  $("mic").textContent = "Wait…"; // Opening the mic takes a moment. Speech before then is lost.
+  $("warning").textContent = "";
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
   } catch {
     $("hint").textContent = "The microphone is blocked. Allow it in the browser, or choose a file.";
+    $("mic").textContent = "Speak";
+    setBusy(false);
     return;
-  } finally {
-    $("mic").disabled = false;
   }
 
   const parts = [];
   recorder = new MediaRecorder(stream);
+  const stopWatching = watchLevel(stream);
   const startedAt = Date.now();
   const tick = setInterval(() => {
     const seconds = Math.floor((Date.now() - startedAt) / 1000);
-    $("hint").textContent = `Listening… ${seconds} s`;
+    if ($("mic").textContent === "Stop") $("hint").textContent = `Speak now… ${seconds} s`;
     if (seconds >= MAX_SECONDS && recorder) recorder.stop();
   }, 250);
   recorder.ondataavailable = (event) => parts.push(event.data);
@@ -131,21 +289,41 @@ $("mic").onclick = async () => {
     // Read the format here: Chrome leaves it empty until recording has started.
     const type = recorder.mimeType;
     clearInterval(tick);
+    clearTimeout(giveUpTimer);
+    $("warning").textContent = stopWatching();
     stream.getTracks().forEach((track) => track.stop()); // Turns the mic light off.
     recorder = null;
     $("mic").textContent = "Speak";
     $("mic").classList.remove("on");
-    send(new Blob(parts, { type }));
+    send({ audio: new Blob(parts, { type }) });
+  };
+  // A mic that is unplugged or sends nothing may never start or never finish,
+  // which would leave the button on "Wait…" forever.
+  giveUp = () => {
+    clearInterval(tick);
+    stopWatching();
+    stream.getTracks().forEach((track) => track.stop());
+    recorder.onstart = recorder.onstop = null;
+    recorder = null;
+    $("mic").textContent = "Speak";
+    $("mic").classList.remove("on");
+    $("hint").textContent = "The microphone stopped working. Check which mic is selected.";
+    setBusy(false);
+  };
+  giveUpTimer = setTimeout(giveUp, MIC_WAIT_MS);
+  recorder.onstart = () => {
+    clearTimeout(giveUpTimer);
+    $("mic").textContent = "Stop";
+    $("mic").classList.add("on");
+    $("mic").disabled = false; // Only Stop works while recording.
   };
   recorder.start();
-  $("mic").textContent = "Stop";
-  $("mic").classList.add("on");
 };
 
 $("file").onchange = () => {
   const [file] = $("file").files;
   $("file").value = ""; // Lets the same file be chosen again.
-  if (file) send(file);
+  if (file) send({ audio: file });
 };
 </script>
 </body>

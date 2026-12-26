@@ -1,0 +1,166 @@
+/** A finished workout. Opened with ?summary=1 right after finishing, it celebrates first. */
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { ScrollView, View } from "react-native";
+import { Text } from "../../components/Text";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat } from "../../components/ui";
+import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
+import { formatDate, formatDuration, formatNumber, formatVolume, toDisplayWeight } from "../../lib/format";
+import { confirm, notify } from "../../lib/platform";
+import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume} from "../../lib/stats";
+import type { Unit, WorkoutSet } from "../../lib/types";
+import { useStore } from "../../store";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
+
+function setText(s: WorkoutSet, exerciseId: string, unit: Unit): string {
+  const kind = exerciseKind(exerciseId);
+  if (kind === "duration") return `${s.seconds ?? 0}s`;
+  if (kind === "reps") return `${s.reps ?? 0} reps`;
+  return `${formatNumber(toDisplayWeight(s.weightKg ?? 0, unit))} ${unit} × ${s.reps ?? 0}`;
+}
+
+export default function WorkoutDetail() {
+  const { id, summary } = useLocalSearchParams<{ id: string; summary?: string }>();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const workouts = useStore((s) => s.workouts);
+  const unit = useStore((s) => s.profile.unit);
+  const workout = workouts.find((w) => w.id === id);
+  const close = () => (summary || !router.canGoBack() ? router.replace("/") : router.back());
+
+  if (!workout) {
+    return (
+      <View style={[s.page, { paddingTop: insets.top + space.xl }]}>
+        <Empty icon="alert-circle-outline" title="Workout not found" body="It may have been deleted." action={<Button label="Back" onPress={close} />} />
+      </View>
+    );
+  }
+
+  const prs = workoutPRs(workout, workouts);
+  const muscles = new Map<string, number>();
+  for (const e of workout.exercises) {
+    const m = exerciseById(e.exerciseId).muscleGroup;
+    muscles.set(m, (muscles.get(m) ?? 0) + e.sets.length);
+  }
+  const totalSets = workoutSetCount(workout);
+  const count = workouts.filter((w) => w.startedAt <= workout.startedAt).length;
+
+  return (
+    <View style={[s.page, { paddingTop: insets.top + space.sm }]}>
+      <View style={s.top}>
+        <IconButton name={summary ? "close" : "chevron-back"} label="Close" onPress={close} size={24} color={colors.text} />
+        <Text style={[font.heading, { flex: 1 }]} numberOfLines={1}>
+          {summary ? "Workout complete" : workout.name}
+        </Text>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 80 }}>
+        {summary ? (
+          <View style={s.hero}>
+            <Icon name="trophy" size={40} color={colors.accent} />
+            <Text style={font.title}>बढ़िया! Workout #{count}</Text>
+            <Text style={font.small}>{workout.name}</Text>
+          </View>
+        ) : (
+          <Text style={[font.small, { marginBottom: space.md }]}>{formatDate(workout.startedAt)}</Text>
+        )}
+
+        <View style={s.stats}>
+          <Stat label="Duration" value={formatDuration(workoutDurationSeconds(workout))} />
+          <Stat label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
+        </View>
+        <View style={[s.stats, { marginTop: space.sm }]}>
+          <Stat label="Sets" value={String(totalSets)} />
+          <Stat label="PRs" value={String(prs.length)} accent={prs.length > 0} />
+        </View>
+
+        {prs.length > 0 ? (
+          <>
+            <SectionTitle>New PRs</SectionTitle>
+            <Card style={{ gap: space.sm }}>
+              {prs.map((pr, i) => (
+                <View key={i} style={s.pr}>
+                  <Icon name="trophy-outline" size={18} color={colors.accent} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={font.body}>{exerciseById(pr.exerciseId).name}</Text>
+                    <Text style={font.small}>{PR_LABEL[pr.kind]}</Text>
+                  </View>
+                  <Text style={[font.body, { color: colors.accent, fontWeight: "700" }]}>{formatPR(pr, unit)}</Text>
+                </View>
+              ))}
+            </Card>
+          </>
+        ) : null}
+
+        <SectionTitle>Muscles</SectionTitle>
+        <Card style={{ gap: space.sm }}>
+          {[...muscles.entries()].map(([m, n]) => (
+            <View key={m} style={s.muscle}>
+              <Text style={[font.small, { width: 80, color: colors.text }]}>{MUSCLE_LABEL[m as keyof typeof MUSCLE_LABEL]}</Text>
+              <View style={s.track}>
+                <View style={[s.fill, { width: `${(n / totalSets) * 100}%`, backgroundColor: muscleColors[m] }]} />
+              </View>
+              <Text style={[font.small, { width: 52, textAlign: "right" }]}>{n} {n === 1 ? "set" : "sets"}</Text>
+            </View>
+          ))}
+        </Card>
+
+        <SectionTitle>Exercises</SectionTitle>
+        {workout.exercises.map((e) => (
+          <Card key={e.id} style={{ marginBottom: space.md }} onPress={() => router.push(`/exercise/${e.exerciseId}`)}>
+            <Text style={[font.heading, { marginBottom: space.sm }]}>{exerciseById(e.exerciseId).name}</Text>
+            {e.notes ? <Text style={[font.small, { marginBottom: 6 }]}>{e.notes}</Text> : null}
+            <View style={s.sets}>
+              {e.sets.map((st) => (
+                <View key={st.id} style={s.set}>
+                  {st.type !== "normal" ? <Text style={font.tiny}>{st.type === "warmup" ? "Warm-up" : st.type === "failure" ? "Failure" : "Drop set"}</Text> : null}
+                  <Text style={s.setText}>{setText(st, e.exerciseId, unit)}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        ))}
+
+        {workout.routineId === null ? (
+          <Button
+            label="Save as routine"
+            icon="clipboard-outline"
+            onPress={() => {
+              const rid = useStore.getState().routineFromWorkout(workout.id);
+              if (rid) notify("Routine saved", `"${workout.name}" is in Train now.`);
+            }}
+          />
+        ) : null}
+        {summary ? (
+          <Button label="Done" variant="primary" style={{ marginTop: space.md }} onPress={close} />
+        ) : (
+          <Button
+            label="Delete workout"
+            variant="danger"
+            style={{ marginTop: space.md }}
+            onPress={() =>
+              confirm("Delete workout?", "This removes it and its sets for good.", "Delete", () => {
+                useStore.getState().deleteWorkout(workout.id);
+                close();
+              })
+            }
+          />
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = themedStyles(() => ({
+  page: { flex: 1, backgroundColor: colors.bg },
+  top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
+  hero: { alignItems: "center", gap: space.xs, paddingVertical: space.lg, marginBottom: space.md },
+  stats: { flexDirection: "row", gap: space.sm },
+  pr: { flexDirection: "row", alignItems: "center", gap: space.md },
+  muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
+  fill: { height: 8, borderRadius: radius.pill },
+  sets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  set: { justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.cardRaised },
+  setText: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+}));

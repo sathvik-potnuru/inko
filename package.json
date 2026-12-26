@@ -11,8 +11,16 @@
   },
   "scripts": {
     "dev:api": "npm run dev -w @inko/api",
-    "test": "npm run test -w @inko/api",
-    "typecheck": "tsc --noEmit -p apps/api",
+    "dev:api:phone": "npm run dev -w @inko/api -- --ip 0.0.0.0",
+    "dev:mobile": "npm run start -w @inko/mobile",
+    "dev:web": "npm run web -w @inko/mobile",
+    "deploy:web": "npm run deploy:web -w @inko/mobile",
+    "build:apk": "npm run build:apk -w @inko/mobile",
+    "deploy:api": "npm run deploy -w @inko/api",
+    "test": "npm run test -w @inko/api && npm run test -w @inko/mobile",
+    "eval": "npm run eval -w @inko/api",
+    "bench:speech": "node --env-file=apps/api/.env benchmarks/speech/run.mjs",
+    "typecheck": "tsc --noEmit -p apps/api && npm run typecheck -w @inko/mobile",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {

@@ -1,0 +1,1349 @@
+{
+  "date": "2026-12-26",
+  "results": [
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "clear",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "quiet",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "fast",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "bluetooth",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "50-70 kg, 5 reps, 3 set.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Flat 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Pull down 45 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "startcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kg, 12.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "endcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg 8 rep.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, bar raise.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 17 kilo, 5 reps, 3 sets.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 piece.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Flat barbell bench. Incline barbell bench.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language detected",
+      "damage": "loudnoise",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, Cable crossover.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down forty five kilo, twelve reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "clear",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "quiet",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench sixty kilo, eight reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down fortyfive kilo, twelve reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "fast",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "bluetooth",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "50-70 kg, 5 reps, 3 set.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Flat 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kilo, eight reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Pull down forty five kilo, twelve reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "startcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pull down 45 kilo, 12.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "endcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "bench 60 kg 8 rep.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, bar raise.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 17 kilo, 5 reps, 3 sets.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 piece.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Flat barbell bench, Incline barbell bench.",
+      "right": false
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Last pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Saaras V4, language given",
+      "damage": "loudnoise",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, Cable crossover.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "बेंच 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pulldown 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "clear",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "बेंज़ 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pulldown 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "quiet",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 set.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pulldown 45 KILOh, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "fast",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Beans 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pulldown 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "bluetooth",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Raise 7 kg 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "570 kg, 5 reps, 3 set.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "120 kg, 5 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kilo, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "startcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "बेंच 60 kg, 8 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg 12.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 70 kg, 5 reps, 3 sets.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kilo.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Lat pulldown 45 kilo, 12.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "endcut",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, 8.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c0_rahul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg 8 rep तो pen.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c0_priya",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Main 60 kg, 8 reps हो गए।",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c1_amit",
+      "said": "Lateral raise 7 kilo, 12 reps",
+      "heard": "Lateral raise 7 kg, para raise.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c2_neha",
+      "said": "Squat 70 kilo, 5 reps, 3 sets",
+      "heard": "Squat 17 kilo, 5 rounds, 2 sets.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c3_kabir",
+      "said": "Deadlift 120 kilo, 5 reps",
+      "heard": "Deadlift 120 kg, 5 piece.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c4_varun",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "1960, Amy Trapp.",
+      "right": false
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c5_pooja",
+      "said": "Lat pulldown 45 kilo, 12 reps",
+      "heard": "Last pull down 45 kilo, 12 reps.",
+      "right": true
+    },
+    {
+      "option": "Dictate, language given",
+      "damage": "loudnoise",
+      "clip": "c6_gokul",
+      "said": "Bench 60 kilo, 8 reps",
+      "heard": "Bench 60 kg, erects.",
+      "right": false
+    }
+  ]
+}

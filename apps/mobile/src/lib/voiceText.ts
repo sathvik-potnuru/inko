@@ -1,0 +1,144 @@
+/**
+ * What Inko says after a voice command, in the language the person just spoke.
+ * Gym words (workout, set, reps) and exercise names stay in English in every
+ * language. Languages without texts here get English.
+ */
+import type { CommandErrorCode, Question, ReplyLang } from "@inko/shared";
+import type { Unit } from "./types";
+
+export type { ReplyLang };
+
+/**
+ * Picks the reply language. The script is checked first, because Sarvam can
+ * name another language when someone mixes in a lot of English.
+ *
+ * @param detected Sarvam's code such as "te-IN", or null
+ * @param transcript what the person said
+ */
+export function replyLanguage(detected: string | null, transcript: string): ReplyLang {
+  if (/[\u0C00-\u0C7F]/.test(transcript) || detected === "te-IN") return "te";
+  // Marathi uses the same letters as Hindi.
+  if (detected === "hi-IN" || (detected !== "mr-IN" && /[\u0900-\u097F]/.test(transcript))) return "hi";
+  return "en";
+}
+
+const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
+
+const en = {
+  thinking: "Got it, one moment…",
+  howManyReps: "How many reps?",
+  howManyRepsLast: "How many reps? Say them for the last one, or fill them in by hand.",
+  setsDone: (n: number) => `${sets(n)} done.`,
+  /** A weight for Bulbul to read. It says "kg" as "kilogram", which nobody says at the gym. */
+  spokenWeight: (n: string, unit: Unit) => `${n} ${unit === "lb" ? "pound" : "kilo"}${n === "1" ? "" : "s"}`,
+  okay: "Okay.",
+  putBack: "Changed back",
+  removed: "Removed",
+  goalsLater: "Goals by voice come later. Set your weekly goal in Me.",
+  summaryLater: "Spoken summaries come later. Tap Finish to see this workout's summary.",
+  oneChange: "One change at a time, please.",
+  timed: (name: string) => `${name} is timed, so enter its seconds by hand for now.`,
+  tooManyLogged: (name: string, done: number, wanted: number) => `${name}: ${done} already logged. Undo the extra ones to make it ${wanted}.`,
+  alreadyLogged: (name: string, done: number) => `${name}: ${sets(done)} already logged.`,
+  weightNotSaved: (name: string) => `${name} has no weight box, so the weight isn't saved.`,
+  noWeightToChange: (name: string) => `${name} has no weight box, so there is nothing to change.`,
+  nothingToChange: "Nothing said earlier to change. Tap the number to edit it.",
+  nothingToUndo: "Nothing said earlier to undo.",
+  otherExercise: "To change the exercise, tap Undo and say the set again.",
+  problems: {
+    bad_request: "That recording couldn't be read. Try again.",
+    no_speech: "I didn't hear anything. Say it again.",
+    too_long: "Too long. Say one set at a time.",
+    not_understood: "I didn't get that. Say it another way.",
+    sarvam_busy: "Inko is slow right now. Your clip is kept.",
+    voice_unavailable: "Voice isn't working right now. Enter the set by hand.",
+    offline: "Can't reach Inko. Your clip is kept.",
+  } satisfies Record<CommandErrorCode | "offline", string>,
+  questions: {
+    off_topic: "I only track workouts. Tell me your set.",
+    unclear: "I didn't get that. Say it another way.",
+    which_exercise: "Which exercise? Say the whole set again.",
+    how_many: "How many? Say the whole set again.",
+    check_number: "That number doesn't look right. Say the whole set again.",
+  } satisfies Record<Question, string>,
+};
+
+export type VoiceText = typeof en;
+
+const hi: VoiceText = {
+  thinking: "समझ रहा हूँ…",
+  howManyReps: "कितने reps थे?",
+  howManyRepsLast: "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से भर दो।",
+  setsDone: (n) => `${sets(n)} हो गए।`,
+  spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "पाउंड" : "किलो"}`,
+  okay: "ठीक है।",
+  putBack: "पहले जैसा कर दिया",
+  removed: "हटा दिया",
+  goalsLater: "Goal अभी बोलकर नहीं बदल सकते। Me में जाकर बदलो।",
+  summaryLater: "Summary अभी बोलकर नहीं मिलती। देखने के लिए Finish दबाओ।",
+  oneChange: "एक बार में एक ही बदलाव बोलो।",
+  timed: (name) => `${name} में समय गिना जाता है। अभी seconds हाथ से भरो।`,
+  tooManyLogged: (name, done, wanted) => `${name}: ${sets(done)} पहले से हैं। ${wanted} करने के लिए बाकी हटाओ।`,
+  alreadyLogged: (name, done) => `${name}: ${sets(done)} पहले से लिखे हैं।`,
+  weightNotSaved: (name) => `${name} में weight नहीं होता, इसलिए weight नहीं लिखा।`,
+  noWeightToChange: (name) => `${name} में weight नहीं होता, इसलिए कुछ नहीं बदला।`,
+  nothingToChange: "बदलने के लिए पहले का कुछ नहीं है। नंबर पर टैप करके बदलो।",
+  nothingToUndo: "हटाने के लिए पहले का कुछ नहीं है।",
+  otherExercise: "Exercise बदलने के लिए Undo दबाओ और set फिर से बोलो।",
+  problems: {
+    bad_request: "Recording नहीं खुली। फिर से बोलो।",
+    no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
+    too_long: "बहुत लंबा था। एक बार में एक set बोलो।",
+    not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
+    sarvam_busy: "Inko अभी धीमा है। तुम्हारी recording रखी है।",
+    voice_unavailable: "Voice अभी नहीं चल रहा। Set हाथ से भरो।",
+    offline: "Inko से जुड़ नहीं पाया। तुम्हारी recording रखी है।",
+  },
+  questions: {
+    off_topic: "मैं workout ट्रैक करता हूँ। Set बताओ।",
+    unclear: "समझ नहीं आया। दूसरे तरीके से बोलो।",
+    which_exercise: "कौन सी exercise? पूरा set फिर से बोलो।",
+    how_many: "कितने? पूरा set फिर से बोलो।",
+    check_number: "यह नंबर सही नहीं लगता। पूरा set फिर से बोलो।",
+  },
+};
+
+const te: VoiceText = {
+  thinking: "అర్థం చేసుకుంటున్నా…",
+  howManyReps: "ఎన్ని reps చేశావు?",
+  howManyRepsLast: "ఎన్ని reps చేశావు? చివరి set వి చెప్పు, లేదా చేత్తో నింపు.",
+  setsDone: (n) => `${sets(n)} అయ్యాయి.`,
+  spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"}`,
+  okay: "సరే.",
+  putBack: "ముందులా మార్చాను",
+  removed: "తీసేశాను",
+  goalsLater: "Goal ని ఇంకా మాటతో మార్చలేవు. Me లో మార్చు.",
+  summaryLater: "Summary ఇంకా మాటతో రాదు. చూడటానికి Finish నొక్కు.",
+  oneChange: "ఒకసారి ఒక మార్పు మాత్రమే చెప్పు.",
+  timed: (name) => `${name} కి సమయం లెక్క. ప్రస్తుతానికి seconds చేత్తో నింపు.`,
+  tooManyLogged: (name, done, wanted) => `${name}: ${sets(done)} ముందే ఉన్నాయి. ${wanted} చేయాలంటే మిగతావి తీసెయ్యి.`,
+  alreadyLogged: (name, done) => `${name}: ${sets(done)} ముందే రాశాను.`,
+  weightNotSaved: (name) => `${name} కి weight ఉండదు, అందుకే weight రాయలేదు.`,
+  noWeightToChange: (name) => `${name} కి weight ఉండదు, అందుకే ఏమీ మార్చలేదు.`,
+  nothingToChange: "మార్చడానికి ముందు చెప్పింది ఏమీ లేదు. నంబర్ మీద నొక్కి మార్చు.",
+  nothingToUndo: "తీసేయడానికి ముందు చెప్పింది ఏమీ లేదు.",
+  otherExercise: "Exercise మార్చాలంటే Undo నొక్కి, set మళ్ళీ చెప్పు.",
+  problems: {
+    bad_request: "Recording తెరుచుకోలేదు. మళ్ళీ చెప్పు.",
+    no_speech: "వినిపించలేదు. మళ్ళీ చెప్పు.",
+    too_long: "చాలా పొడవుగా ఉంది. ఒకసారి ఒక set చెప్పు.",
+    not_understood: "అర్థం కాలేదు. ఇంకోలా చెప్పు.",
+    sarvam_busy: "Inko ఇప్పుడు నెమ్మదిగా ఉంది. నీ recording ఉంచాను.",
+    voice_unavailable: "Voice ఇప్పుడు పనిచేయట్లేదు. Set చేత్తో నింపు.",
+    offline: "Inko కి కనెక్ట్ కాలేదు. నీ recording ఉంచాను.",
+  },
+  questions: {
+    off_topic: "నేను workouts మాత్రమే track చేస్తాను. నీ set చెప్పు.",
+    unclear: "అర్థం కాలేదు. ఇంకోలా చెప్పు.",
+    which_exercise: "ఏ exercise? మొత్తం set మళ్ళీ చెప్పు.",
+    how_many: "ఎన్ని? మొత్తం set మళ్ళీ చెప్పు.",
+    check_number: "ఈ నంబర్ సరిగ్గా అనిపించట్లేదు. మొత్తం set మళ్ళీ చెప్పు.",
+  },
+};
+
+export const VOICE_TEXT: Record<ReplyLang, VoiceText> = { en, hi, te };

@@ -1,0 +1,113 @@
+/**
+ * Runs the on-device database code against Node's built-in SQLite, which
+ * speaks the same SQL as expo-sqlite on the phone.
+ */
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it } from "vitest";
+import * as repo from "../src/db/repo";
+import type { Routine, Workout } from "../src/lib/types";
+
+function memoryDb(): repo.Db & { raw: DatabaseSync } {
+  const raw = new DatabaseSync(":memory:");
+  return {
+    raw,
+    execAsync: async (sql) => {
+      raw.exec(sql);
+    },
+    runAsync: async (sql, params) => raw.prepare(sql).run(...params),
+    getAllAsync: async <T,>(sql: string, params: (string | number | null)[]) => raw.prepare(sql).all(...params) as T[],
+    withTransactionAsync: async (task) => {
+      raw.exec("BEGIN");
+      try {
+        await task();
+        raw.exec("COMMIT");
+      } catch (e) {
+        raw.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  };
+}
+
+const workout = (id: string, endedAt: string | null, reps = 8): Workout => ({
+  id,
+  name: "Push 1",
+  routineId: "r1",
+  startedAt: "2026-12-26T10:00:00.000Z",
+  endedAt,
+  notes: "",
+  exercises: [
+    {
+      id: `${id}-e1`,
+      exerciseId: "flat_barbell_bench",
+      restSeconds: 150,
+      notes: "felt strong",
+      sets: [
+        { id: `${id}-s1`, type: "warmup", weightKg: 40, reps: 10, seconds: null, done: true },
+        { id: `${id}-s2`, type: "normal", weightKg: 62.5, reps, seconds: null, done: true },
+      ],
+    },
+  ],
+});
+
+const routine: Routine = {
+  id: "r1",
+  name: "Push 1",
+  notes: "",
+  createdAt: "2026-12-26T09:00:00.000Z",
+  exercises: [
+    { id: "re1", exerciseId: "flat_barbell_bench", restSeconds: 150, notes: "", sets: [{ type: "normal", weightKg: null, reps: 8, seconds: null }] },
+  ],
+};
+
+describe("on-device database", () => {
+  it("creates the tables once and can run again safely", async () => {
+    const db = memoryDb();
+    await repo.migrate(db);
+    await repo.migrate(db);
+    expect(await repo.loadAll(db)).toMatchObject({ profile: null, routines: [], workouts: [], active: null, syncQueue: [] });
+  });
+
+  it("saves and loads workouts, routines, profile, queue and state exactly", async () => {
+    const db = memoryDb();
+    await repo.migrate(db);
+    const finished = workout("w1", "2026-12-26T11:00:00.000Z");
+    const going = workout("w2", null);
+    await repo.saveWorkout(db, finished);
+    await repo.saveWorkout(db, going);
+    await repo.saveRoutine(db, routine, 0);
+    await repo.saveProfile(db, { name: "Sai", weeklyGoal: 5, unit: "kg", defaultRestSeconds: 120 });
+    await repo.saveQueue(db, [{ kind: "workout", id: "w1" }, { kind: "profile" }]);
+    await repo.saveState(db, "samples_added", "1");
+
+    const loaded = await repo.loadAll(db);
+    expect(loaded.workouts).toEqual([finished]);
+    expect(loaded.active).toEqual(going);
+    expect(loaded.routines).toEqual([routine]);
+    expect(loaded.profile).toEqual({ name: "Sai", weeklyGoal: 5, unit: "kg", defaultRestSeconds: 120 });
+    expect(loaded.syncQueue).toEqual([{ kind: "workout", id: "w1" }, { kind: "profile" }]);
+    expect(loaded.state).toEqual({ samples_added: "1" });
+  });
+
+  it("replaces a workout's sets when it's saved again, and deletes it fully", async () => {
+    const db = memoryDb();
+    await repo.migrate(db);
+    await repo.saveWorkout(db, workout("w1", null, 8));
+    await repo.saveWorkout(db, { ...workout("w1", "2026-12-26T11:00:00.000Z", 10), exercises: [workout("w1", null, 10).exercises[0]!] });
+    const loaded = await repo.loadAll(db);
+    expect(loaded.active).toBeNull();
+    expect(loaded.workouts[0]?.exercises[0]?.sets.map((s) => s.reps)).toEqual([10, 10]);
+
+    await repo.deleteWorkout(db, "w1");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM workout_sets").get()).toEqual({ n: 0 });
+    expect((await repo.loadAll(db)).workouts).toEqual([]);
+  });
+
+  it("deletes a routine and its exercises", async () => {
+    const db = memoryDb();
+    await repo.migrate(db);
+    await repo.saveRoutine(db, routine, 0);
+    await repo.deleteRoutine(db, "r1");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM routine_exercises").get()).toEqual({ n: 0 });
+  });
+});

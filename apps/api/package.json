@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "node --env-file=.env ../../node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@inko/shared": "*",

@@ -15,3 +15,6 @@ dist/
 # System files and logs
 .DS_Store
 *.log
+
+# Speech benchmark audio: Sarvam's terms limit sharing generated clips
+benchmarks/speech/clips/

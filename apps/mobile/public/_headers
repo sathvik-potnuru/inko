@@ -1,0 +1,4 @@
+# Cloudflare Pages headers for the web build. expo-sqlite needs them on web.
+/*
+  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Opener-Policy: same-origin

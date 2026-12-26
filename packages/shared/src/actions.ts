@@ -1,0 +1,57 @@
+/**
+ * What Inko can do with one sentence, after our own code has checked it.
+ *
+ * Voice, typing and later the buddy call all produce these same actions, so
+ * saving them has to be written only once.
+ */
+
+export interface SetGroup {
+  /** "4 sets of 10" is one group with sets 4. "10, 8, 6" is three groups. */
+  sets: number;
+  /** null means the person didn't say it. We never guess. */
+  reps: number | null;
+  /** Always kg. Pounds are converted before this point. */
+  weight_kg: number | null;
+}
+
+export interface LogSets {
+  type: "log_sets";
+  exercise_id: string;
+  /** "add" puts these on top. "day_total" means "this is all I did today". */
+  mode: "add" | "day_total";
+  groups: SetGroup[];
+}
+
+/** Changes the last entry. null means "leave this as it is". */
+export interface FixLast {
+  type: "fix_last";
+  /** "10 reps the" after logging 4 sets fixes all 4, unless one set was named. */
+  which: "all" | "last_set";
+  exercise_id: string | null;
+  sets: number | null;
+  reps: number | null;
+  weight_kg: number | null;
+}
+
+export interface UndoLast {
+  type: "undo_last";
+}
+
+export type SetGoal =
+  | { type: "set_goal"; kind: "day_sets"; exercise_id: string; target: number }
+  | { type: "set_goal"; kind: "week_days"; exercise_id: null; target: number };
+
+export interface GetSummary {
+  type: "get_summary";
+  period: "today" | "week";
+}
+
+export type Action = LogSets | FixLast | UndoLast | SetGoal | GetSummary;
+
+/** Why Inko has to ask before doing anything. The app turns it into words. */
+export type Question =
+  | "off_topic" // not about training
+  | "unclear" // about training, but we can't tell what to do
+  | "which_exercise"
+  | "how_many" // a set count or goal the person didn't clearly say
+  | "check_number"; // a number that can't be right, such as 900 kg
