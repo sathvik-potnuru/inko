@@ -48,6 +48,34 @@ and summaries come later.
 | `reasoning_effort` | `none` | Long thinking would add delay to every set |
 | `temperature` | `0` | Keeps answers as consistent as possible |
 
+## Reusing the prompt (caching)
+
+Almost all of our prompt is the same every time: the instructions, the exercises and
+the tools. Sarvam keeps its work on that part and reuses it for the next request,
+whoever sends it. It does this by itself. Only the reading is reused, never an answer.
+
+It matches from the first word and stops at the first difference, so the order matters:
+
+| Order | Part | Reused |
+|---|---|---|
+| First | Tools, instructions and exercises | Yes |
+| Last | The workout and the sentence | No |
+
+We sent seven real requests on 26 December 2026:
+
+| Request | Prompt tokens | Reused |
+|---|---|---|
+| Six different sentences, two of them with a workout | 3,007 to 3,034 | 2,944 to 2,976, about 98% |
+| One with a random code added before the instructions | 3,044 | 1,728, about 57% |
+
+Reading the prompt cost about ₹0.001 instead of ₹0.03, at ₹10 per million tokens and
+₹0.25 for reused ones. Saaras and Bulbul cost the same as before.
+
+**So never put a date, a name or anything personal in the instructions.** It goes in
+the last message. A test checks this. The server logs `llm_usage` with the token counts
+for each request, and no words. If `cached` stays near 0, the start of the prompt keeps
+changing.
+
 ## The model suggests, our code decides
 
 A wrong weight that is saved silently is Inko's worst mistake, so our code checks

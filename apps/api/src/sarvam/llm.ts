@@ -13,6 +13,10 @@ const exerciseList = EXERCISES.map(
   (e) => `${e.id}: ${[e.name, ...e.aliases].join(", ")}`,
 ).join("\n");
 
+// Sarvam reuses its work on the start of a prompt when it is exactly the same as
+// before, and charges 1/40 of the price for that part. So these instructions and the
+// tools must be the same for everyone. Anything that changes, such as a date or the
+// person's own exercises, belongs in the last message.
 const INSTRUCTIONS = `You turn one spoken gym sentence into actions. The speaker may use any Indian language, English, or a mix. The text comes from speech recognition and may contain small mistakes.
 
 Rules:
@@ -43,8 +47,18 @@ export const EMPTY_CONTEXT: CommandContext = {
   inko_just_asked: null,
 };
 
+/** What one request to 105B used. It holds no words, so it is safe to log. */
+export interface TokenUsage {
+  prompt: number;
+  /** The part of `prompt` that Sarvam reused from earlier requests. */
+  cached: number;
+  output: number;
+}
+
 export interface ChooseOptions extends SarvamOptions {
   context?: CommandContext;
+  /** Called after each answer that says what it used, so twice if we had to ask again. */
+  onUsage?: (usage: TokenUsage) => void;
   /** Only the evals change this, to compare Sarvam's two chat models. */
   model?: "sarvam-105b" | "sarvam-105b-conversations";
 }
@@ -63,6 +77,26 @@ const responseSchema = z.object({
     .min(1),
 });
 
+const usageSchema = z.object({
+  usage: z.object({
+    prompt_tokens: z.number(),
+    completion_tokens: z.number(),
+    // Sarvam sends null when nothing was reused.
+    prompt_tokens_details: z.object({ cached_tokens: z.number().nullish() }).nullish(),
+  }),
+});
+
+/** Read apart from the answer, so a change in Sarvam's counts can't break a command. */
+function readUsage(body: unknown): TokenUsage | null {
+  const usage = usageSchema.safeParse(body).data?.usage;
+  if (!usage) return null;
+  return {
+    prompt: usage.prompt_tokens,
+    cached: usage.prompt_tokens_details?.cached_tokens ?? 0,
+    output: usage.completion_tokens,
+  };
+}
+
 /**
  * Asks 105B which actions a sentence needs.
  *
@@ -75,7 +109,7 @@ const responseSchema = z.object({
  */
 export async function chooseActions(
   sentence: string,
-  { context = EMPTY_CONTEXT, model = "sarvam-105b", ...options }: ChooseOptions,
+  { context = EMPTY_CONTEXT, model = "sarvam-105b", onUsage, ...options }: ChooseOptions,
 ): Promise<RawAction[]> {
   const messages = [
     { role: "system", content: INSTRUCTIONS },
@@ -105,7 +139,10 @@ export async function chooseActions(
       },
       options,
     );
-    const result = readAnswer(await response.json().catch(() => null));
+    const body: unknown = await response.json().catch(() => null);
+    const usage = readUsage(body);
+    if (usage) onUsage?.(usage);
+    const result = readAnswer(body);
     if (Array.isArray(result)) return result;
     messages.push({
       role: "user",

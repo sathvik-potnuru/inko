@@ -131,7 +131,11 @@ app.post("/v1/commands", async (c) => {
     }
     const heardAt = Date.now();
 
-    const understood = await understand(transcript, context, sarvam);
+    const understood = await understand(transcript, context, {
+      ...sarvam,
+      // If `cached` stays near 0, something at the start of the prompt keeps changing.
+      onUsage: (usage) => console.log("llm_usage", usage),
+    });
     return c.json({
       id: id.data,
       transcript,
