@@ -21,8 +21,9 @@ answer: a number that wasn't in the sentence is never accepted.
 **Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
 tap again. The app fills in and ticks the next row, starts the rest timer, and shows
 what it heard with an Undo button. You can also correct the last set by voice. The
-server saves nothing; the app does. Tested in a browser with recorded clips, not yet
-on a phone or in a gym. Goals and summaries by voice, and spoken replies, come later.
+server saves nothing; the app does. Inko then says the result aloud in English, Hindi
+or Telugu. Tested in a browser with recorded clips, not yet on a phone or in a gym.
+Goals and summaries by voice come later.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 38
 right, with none that would have saved wrong data. Sentences where people correct
@@ -87,7 +88,7 @@ the link could spend the credits.
 |---|---|---|
 | Saaras V4 | Turns speech into text | [Working](apps/api/src/sarvam/saaras.ts) |
 | Sarvam 105B | Understands the request and picks the action | [Working](apps/api/src/sarvam/llm.ts) |
-| Bulbul | Speaks the reply | Planned |
+| Bulbul V4 Flash | Speaks the reply | [Working](apps/api/src/sarvam/bulbul.ts) |
 | Voice Agents | The in-app buddy call when you skip a workout | Planned |
 
 ## App screens

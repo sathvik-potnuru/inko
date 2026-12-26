@@ -3,7 +3,7 @@
  * app never talks to Sarvam itself: that needs a secret key, and anyone can
  * read a key out of an app.
  */
-import type { CommandContext, CommandError, CommandErrorCode, CommandResult } from "@inko/shared";
+import type { CommandContext, CommandError, CommandErrorCode, CommandResult, ReplyLang, SpeechRequest } from "@inko/shared";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
@@ -12,6 +12,8 @@ import { readClip } from "./readClip";
 const API_PORT = 8790;
 /** Longer than a slow gym connection needs, but not so long that people give up. */
 const TIMEOUT_MS = 20_000;
+/** A reply that comes later than this is no longer useful. */
+const SPEECH_TIMEOUT_MS = 5000;
 
 /**
  * Finds the voice server. A released app must set EXPO_PUBLIC_API_URL. While
@@ -62,5 +64,32 @@ export async function sendClip(uri: string, context: CommandContext): Promise<Vo
     return { ok: false, code: "offline" };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Asks the server to read a reply aloud.
+ *
+ * @param cancel stops the request when the reply isn't wanted any more
+ * @returns the MP3, or null if it failed, was cancelled or took too long
+ */
+export async function fetchSpeech(text: string, lang: ReplyLang, cancel: AbortSignal): Promise<ArrayBuffer | null> {
+  const stop = new AbortController();
+  const abort = () => stop.abort();
+  const timer = setTimeout(abort, SPEECH_TIMEOUT_MS);
+  cancel.addEventListener("abort", abort);
+  try {
+    const response = await fetch(`${SERVER}/v1/speech`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang } satisfies SpeechRequest),
+      signal: stop.signal,
+    });
+    return response.ok ? await response.arrayBuffer() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    cancel.removeEventListener("abort", abort);
   }
 }

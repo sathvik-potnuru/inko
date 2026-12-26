@@ -26,7 +26,7 @@ touch does.
 | App | Expo (React Native) + TypeScript, Expo Router | One codebase for Android and web |
 | Offline database | SQLite on the phone (`expo-sqlite`, `apps/mobile/src/db`) | Holds workouts, routines, the workout in progress and the sync queue; works with no internet |
 | App state | Zustand (`apps/mobile/src/store.ts`) | What the screens read; loaded from SQLite at start and written back on every change |
-| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Holds the Sarvam key, turns speech into text and picks the action. Later it also speaks the reply |
+| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Holds the Sarvam key, turns speech into text, picks the action and speaks the reply |
 | Database and login | Supabase (Postgres + Auth) | Guest login now; keeps a copy of every workout and routine |
 | Shared code | `packages/shared` | Exercise list and the types the app and server both use |
 | Sharing the web app | Cloudflare (static export of the Expo web build) | A link anyone can open |
@@ -86,6 +86,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. **Voice replies** follow the language just spoken: English, Hindi or Telugu, and English for any other (`src/lib/voiceText.ts`). `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, and no Hindi or Telugu is spelled in English letters. |
 | 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are tiles, and one exercise is open at a time (`components/SetTiles.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
+| 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Male voices, to match the Hindi. Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
 
 ## App layout
 
@@ -111,7 +112,7 @@ screen and can be shrunk to a bar above the tabs.
 - "Start push one" / "start pull one" starts a saved routine by its name.
 - Routine names are said the way they're written: "start push one" → **Push 1**.
 - Inko speaks a short summary after a workout (Bulbul).
-- Language and voice settings in Me.
+- Language and voice settings in Me, including a switch to turn spoken replies off.
 
 **App**
 - Custom exercises made by the user.
