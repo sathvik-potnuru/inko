@@ -27,6 +27,7 @@ describe("numbersSaid", () => {
     ["saath kilo, aath reps", [60, 8]],
     ["साठ किलो, सात रेप्स", [60, 7]],
     ["sixty-two kilo", [62]],
+    ["fortyfive kilo", [45]],
     ["one hundred and twenty", [120]],
     ["ek sau bees kilo", [120]],
     ["dhai kilo", [2.5]],

@@ -1,4 +1,9 @@
-import type { CommandError, CommandErrorCode, CommandResult } from "@inko/shared";
+import {
+  SPEECH_LANGUAGES,
+  type CommandError,
+  type CommandErrorCode,
+  type CommandResult,
+} from "@inko/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import { checkActions } from "./actions/check";
@@ -33,7 +38,8 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 /**
  * Handles one command, sent as a form with `id` (a UUID) and either `audio` or
- * `text`. Typed text skips Saaras, then follows exactly the same steps.
+ * `text`. Typed text skips Saaras, then follows exactly the same steps. Audio
+ * can come with `language`, one of SPEECH_LANGUAGES.
  *
  * The steps are: hear, understand, check. Saving and speaking the reply will be
  * added to this same route, so nothing is stored yet.
@@ -51,7 +57,8 @@ app.post("/v1/commands", async (c) => {
   const id = z.uuid().safeParse(form?.get("id"));
   const audio = form?.get("audio");
   const text = form?.get("text");
-  if (!id.success) return fail("bad_request");
+  const language = z.enum(SPEECH_LANGUAGES).safeParse(form?.get("language") ?? "unknown");
+  if (!id.success || !language.success) return fail("bad_request");
 
   const sarvam = { apiKey: c.env.SARVAM_API_KEY ?? "" };
   const startedAt = Date.now();
@@ -60,7 +67,7 @@ app.post("/v1/commands", async (c) => {
     if (audio instanceof File) {
       if (audio.size === 0) return fail("no_speech");
       if (audio.size > MAX_AUDIO_BYTES) return fail("too_long");
-      const heard = await transcribe(audio, sarvam);
+      const heard = await transcribe(audio, { ...sarvam, language: language.data });
       transcript = heard.text;
       lang = heard.lang;
     } else if (typeof text === "string" && text.trim()) {

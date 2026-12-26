@@ -55,6 +55,13 @@ it("turns a clip into a checked action", async () => {
   });
 });
 
+it("passes the chosen language to Saaras", async () => {
+  const sarvam = stubSarvam(squats);
+  await send({ id: ID, audio, language: "ta-IN" });
+  const [, init] = sarvam.mock.calls[0] as unknown as [string, RequestInit];
+  expect((init.body as FormData).get("language_code")).toBe("ta-IN");
+});
+
 it("takes typed text without calling Saaras", async () => {
   const sarvam = stubSarvam(squats);
   const response = await send({ id: ID, text: " Squats 4 sets " });
@@ -72,6 +79,7 @@ it("keeps the person's words when 105B fails", async () => {
 it.each([
   ["a missing clip and text", { id: ID }, 400, "bad_request"],
   ["very long text", { id: ID, text: "a".repeat(501) }, 413, "too_long"],
+  ["an unknown language", { id: ID, audio, language: "xx" }, 400, "bad_request"],
   ["a bad id", { id: "1", audio }, 400, "bad_request"],
   ["an empty clip", { id: ID, audio: new Blob([]) }, 422, "no_speech"],
   ["a huge clip", { id: ID, audio: new Blob([new Uint8Array(6 * 1024 * 1024 + 1)]) }, 413, "too_long"],

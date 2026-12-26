@@ -18,8 +18,12 @@ right, with none that would have saved wrong data. Understanding took about 0.4
 seconds. We used these sentences to improve the instructions, so expect a
 somewhat lower score on new ones.
 
-Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
-(7). We still need to test this with real voices.
+Speech tests used 24 computer-generated Hindi, Tamil and English clips made with
+Bulbul. Saaras got every weight and rep right, including 8 clips with moderate
+noise. Very loud noise broke half of 8 clips, and Dictate and Saaras v3 did no
+better. Cutting off the first word lost the exercise name. So the test page shows
+when to speak, keeps recording briefly after Stop, and warns about loud
+backgrounds. We still need to test with real people in a gym.
 
 ## Run the server
 

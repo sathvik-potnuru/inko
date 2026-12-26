@@ -75,7 +75,9 @@ function toAsciiDigits(text: string): string {
  *   this only answers "was it said?"
  */
 export function numbersSaid(text: string): number[] {
-  const clean = toAsciiDigits(text.normalize("NFC").toLowerCase());
+  const clean = toAsciiDigits(text.normalize("NFC").toLowerCase())
+    // Saaras sometimes writes "fortyfive" as one word.
+    .replace(/(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?=\p{L})/gu, "$1 ");
   const found = (clean.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
   const words = clean.split(/[^\p{L}\p{M}]+/u).filter((word) => word && word !== "and");

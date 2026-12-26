@@ -8,6 +8,16 @@ import type { Action, Question } from "./actions";
  * the gym.
  */
 
+/**
+ * Languages a person can choose, using Sarvam's codes. These are the ones our
+ * plan covers in the whole voice loop. "unknown" lets Saaras work it out.
+ */
+export const SPEECH_LANGUAGES = [
+  "unknown", "hi-IN", "en-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN",
+  "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN",
+] as const;
+export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
+
 /** Every problem the app needs to show a message for. */
 export type CommandErrorCode =
   | "bad_request" // the app sent something malformed: a bug, not the user's fault

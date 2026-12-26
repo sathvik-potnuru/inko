@@ -1,4 +1,4 @@
-import { EXERCISES } from "@inko/shared";
+import { EXERCISES, type SpeechLanguage } from "@inko/shared";
 import { z } from "zod";
 import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
 
@@ -26,6 +26,8 @@ export interface Transcript {
 export interface TranscribeOptions extends SarvamOptions {
   /** The person's own exercises, most used first. */
   personalExercises?: readonly string[];
+  /** Sarvam says accuracy improves when this is set. Default: detect it. */
+  language?: SpeechLanguage;
 }
 
 /**
@@ -69,8 +71,7 @@ export async function transcribe(audio: Blob, options: TranscribeOptions): Promi
   form.append("model", "saaras:v4");
   // "codemix" is for speech that mixes languages, such as Hinglish.
   form.append("mode", "codemix");
-  // "unknown" makes Saaras detect the language, so users never have to pick one.
-  form.append("language_code", "unknown");
+  form.append("language_code", options.language ?? "unknown");
   // Sarvam expects the list as one JSON string, not as repeated form fields.
   form.append("keyterms", JSON.stringify(buildKeyterms(options.personalExercises)));
 
