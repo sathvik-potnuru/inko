@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev:api": "npm run dev -w @inko/api",
+    "dev:api:phone": "npm run dev -w @inko/api -- --ip 0.0.0.0",
     "dev:mobile": "npm run start -w @inko/mobile",
     "dev:web": "npm run web -w @inko/mobile",
     "deploy:web": "npm run deploy:web -w @inko/mobile",

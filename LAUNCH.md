@@ -35,11 +35,58 @@ npm run dev:web
 
 Open http://localhost:8081. On a laptop the app shows as a phone-width column.
 
-**On your Android phone:** install **Expo Go** from the Play Store, run
-`npm run dev:mobile`, and scan the QR code. The phone and computer must be on
-the same Wi-Fi.
-
 Before pushing changes, run `npm run check` (type checks and tests).
+
+### Test on your phone with Expo Go
+
+Expo Go runs the app straight from your computer, so you don't need to build an
+APK. Two servers must be running: one sends the app to the phone, the other
+handles voice. Until it's merged, voice on the phone needs the `spoken-replies`
+branch.
+
+**Once**
+
+1. Install **Expo Go** on the phone, from the Play Store or App Store.
+2. In the repo, run `npm install`.
+3. Copy `apps/api/.env.example` to `apps/api/.env` and add your Sarvam key.
+
+**Each time**
+
+1. Connect the phone and the computer to the **same Wi-Fi**. A phone's hotspot
+   works too. Don't use a gym's or café's Wi-Fi: anyone on it could use your
+   voice server and spend your credits.
+2. In one terminal, start the voice server:
+
+   ```bash
+   npm run dev:api:phone
+   ```
+
+   Use this one, not `npm run dev:api`, which only this computer can reach. If
+   Windows asks about the firewall, choose **Allow** and tick **Public networks**.
+3. In a second terminal, start the app:
+
+   ```bash
+   npm run dev:mobile
+   ```
+
+   It shows a QR code, with an address such as `exp://192.168.1.20:8081` below it.
+   The numbers are your computer's address on the Wi-Fi.
+4. Check voice first. In the phone's browser, open that same address on port 8790,
+   such as `http://192.168.1.20:8790/health`. It should show `{"ok":true}`.
+5. Open the app. On Android, scan the QR code inside Expo Go. On iPhone, scan it
+   with the Camera app.
+6. Try it with the phone's volume up:
+
+   | Do this | You should get |
+   |---|---|
+   | Tap the mic, say "Bench 60 kilo, 8 reps", tap again | The set is ticked, and Inko says it back |
+   | Say "Squat 80 kilo" | Inko asks how many reps |
+   | Say "8 reps" | The squat is ticked |
+   | Tap the mic while Inko is talking | Inko goes quiet at once |
+   | Tap Undo | The last change is reversed, silently |
+
+Press **Ctrl+C** in both terminals when you're done. Changes to the code show up on
+the phone by themselves. If they don't, press `r` in the app's terminal.
 
 ## 2. Supabase: cloud copy of the data
 
@@ -166,7 +213,11 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 | Problem | Fix |
 |---|---|
 | "Couldn't open Inko's data" on the web | Use Chrome, Edge or Firefox. Private windows may block the browser storage SQLite needs. |
-| Phone can't reach the dev server | Same Wi-Fi for both, or run `npx expo start --tunnel` in `apps/mobile`. |
+| The app doesn't load in Expo Go | Same Wi-Fi for both, or run `npx expo start --tunnel` in `apps/mobile`. A tunnel carries only the app, not voice. |
+| The app opens but says "Can't reach Inko" | Start the voice server with `npm run dev:api:phone`, then open the `/health` address from step 4 on the phone. Then tap **Retry**: your clip is kept. |
+| `/health` works on the computer but not on the phone | Windows is blocking it. In PowerShell as administrator, run `New-NetFirewallRule -DisplayName "Inko phone testing" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8790,8081 -RemoteAddress LocalSubnet`. To undo it later, run `Remove-NetFirewallRule -DisplayName "Inko phone testing"`. |
+| It worked yesterday but not today | Your computer's address may have changed. Scan the new QR code. |
+| Inko shows the reply but makes no sound | Turn up the media volume, and check that no Bluetooth headset is connected. |
 | Me says Supabase keys aren't set | Check `apps/mobile/.env` names match `.env.example`, then restart the dev server. |
 | Supabase says anonymous sign-ins are disabled | Step 2.2. |
 | Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |
