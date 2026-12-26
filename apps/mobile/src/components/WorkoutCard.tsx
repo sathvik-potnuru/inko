@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { Text } from "./Text";
 import { exerciseById } from "../lib/exercises";
 import { formatDuration, formatRelativeDay, formatVolume } from "../lib/format";
 import { doneSets, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { Workout } from "../lib/types";
 import { useStore } from "../store";
-import { colors, font, space } from "../theme";
+import { colors, font, space, themedStyles } from "../theme";
 import { Card, Icon } from "./ui";
 
 /** One past workout in a list: name, day, numbers and the exercises done. */
@@ -49,8 +49,8 @@ function Meta({ icon, text, accent }: { icon: "time-outline" | "barbell-outline"
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: space.md, marginVertical: space.sm },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
-});
+}));

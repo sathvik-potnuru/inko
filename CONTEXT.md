@@ -12,7 +12,7 @@ Last updated 26 Dec 2026 (SQLite, keypad, sample routines). Branch: `core-applic
 
 A gym tracker that **works like Hevy and doesn't look like it**: workout
 sessions, routines, set tables, rest timer, exercise history, PRs, calendar and
-stats. It's dark only, with Inko's own coral accent.
+stats. It has light and dark themes in Inko's own black, white, ivory and bronze.
 
 We built the **touch version first**. Voice fills in the same set rows that
 touch does.
@@ -68,7 +68,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 3 | Login | Supabase **guest (anonymous) accounts**. Removing the app or clearing the browser loses a guest's data. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
-| 6 | Theme | Dark only for the prototype. Accent coral `#FF7A4D`, ticked sets green. |
+| 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for buttons, progress and ticked sets. |
 | 7 | Week and day | Weeks start Monday. A day ends at 4 AM, so a late-night workout counts as one day. |
 | 8 | Units | Saved in kg. The app shows kg or lb, chosen in Me. |
 | 9 | Estimated max | weight × (1 + reps / 30), only for 12 reps or fewer, always labelled "estimated". |
@@ -77,7 +77,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 12 | Entering numbers | Like Hevy: weight, reps and time are tap targets that open Inko's own keypad (digits, ± step of 2.5 kg / 5 lb / 1 rep, Next). No phone keyboard. |
 | 13 | Sample routines | New installs start with **Push 1**, **Pull 1** and **Legs** (`src/lib/sampleRoutines.ts`). Reps are set, weights are left empty, **rest is 30 s between sets**. Deleted ones don't come back. The default rest for new exercises (Me) stays 1:30. |
 | 14 | Web storage | SQLite runs on web too (WebAssembly). It needs the COOP/COEP headers in `metro.config.js` and `public/_headers`. |
-| 15 | Web layout | On a wide screen the app is a phone-width column (max 440 px) in the middle, with dark space either side. |
+| 15 | Web layout | On a wide screen the app is a phone-width column (max 440 px) in the middle, with plain space either side (black or ivory, by theme). |
 | 16 | Confirmations | Inko's own pop-up (`components/Dialog.tsx`), never the browser's. It asks before cancelling a routine (always for a new one, only if changed for an existing one), deleting a routine, and discarding a workout. |
 | 17 | Discard | A workout can be discarded from its header (bin icon), from the bottom of the workout, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
@@ -98,7 +98,7 @@ screen and can be shrunk to a bar above the tabs.
 | Workout summary | Time, volume, sets, PRs reached, sets per muscle |
 | Exercise detail | Best numbers, estimated max chart, every past set, next-weight suggestion |
 | Progress | Stat tiles, weekly volume chart, month calendar, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, kg or lb, default rest time, sync status |
+| Me | Name, weekly goal, light or dark, kg or lb, default rest time, sync status |
 
 ---
 
@@ -115,7 +115,6 @@ screen and can be shrunk to a bar above the tabs.
 - Custom exercises made by the user.
 - Email or Google sign-in. Guest data then moves to the new account.
 - Supersets, plate calculator, warm-up calculator, body measurements.
-- A light theme.
 
 **Community, after sign-in**
 - Real following and groups in Supabase, replacing the sample feed. Likes and comments saved; follow and join buttons.

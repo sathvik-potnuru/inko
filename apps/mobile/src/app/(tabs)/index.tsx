@@ -11,7 +11,7 @@ import { exerciseById } from "../../lib/exercises";
 import { dayKey, daysThisWeek, trainedDays, weekStart, weekStreak } from "../../lib/stats";
 import { useStartWorkout } from "../../lib/useStartWorkout";
 import { useStore } from "../../store";
-import { colors, font, radius, space } from "../../theme";
+import { colors, font, radius, space, themedStyles } from "../../theme";
 
 type View_ = "home" | "community";
 const VIEWS: { id: View_; label: string; icon: "home-outline" | "people-outline"; hint: string }[] = [
@@ -211,7 +211,7 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.sm },
   switcher: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 },
   me: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardRaised, alignItems: "center", justifyContent: "center" },
@@ -272,4 +272,4 @@ const s = StyleSheet.create({
   tileFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: "auto", paddingTop: space.sm },
   tileMeta: { color: colors.textFaint, fontSize: 12, fontWeight: "600" },
   play: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-});
+}));

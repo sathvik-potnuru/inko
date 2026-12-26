@@ -4,14 +4,14 @@
  */
 import type { CommandErrorCode, Question } from "@inko/shared";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { buzz, useNow } from "../lib/platform";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { applyVoice, undoVoice, voiceContext, type VoiceEntry, type VoiceResult } from "../lib/voice";
 import { sendClip } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, font, radius, space } from "../theme";
+import { colors, font, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Button, Icon, IconButton } from "./ui";
 
@@ -133,7 +133,7 @@ export function VoiceBar() {
   return (
     <View style={{ gap: space.sm }}>
       {note ? (
-        <View style={[s.note, { borderColor: NOTE_COLOR[note.tone] }]} accessibilityLiveRegion="polite">
+        <View style={[s.note, { borderColor: noteColor(note.tone) }]} accessibilityLiveRegion="polite">
           <View style={{ flex: 1, gap: 2 }}>
             {note.heard ? <Text style={font.small}>“{note.heard}”</Text> : null}
             <Text style={s.noteText}>{note.text}</Text>
@@ -155,7 +155,7 @@ export function VoiceBar() {
         {waiting ? (
           <ActivityIndicator color={colors.onAccent} />
         ) : (
-          <Icon name={recording ? "stop" : "mic"} size={22} color={recording ? colors.text : colors.onAccent} />
+          <Icon name={recording ? "stop" : "mic"} size={22} color={recording ? colors.onRecording : colors.onAccent} />
         )}
         {recording ? (
           <Listening startedAt={recorder.startedAt} />
@@ -170,12 +170,12 @@ export function VoiceBar() {
 function Listening({ startedAt }: { startedAt: number }) {
   const now = useNow(250);
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-  return <Text style={[s.micText, { color: colors.text }]}>Speak now… {seconds}s · tap to stop</Text>;
+  return <Text style={[s.micText, { color: colors.onRecording }]}>Speak now… {seconds}s · tap to stop</Text>;
 }
 
-const NOTE_COLOR = { good: colors.success, ask: colors.warmup, bad: colors.danger } as const;
+const noteColor = (tone: Note["tone"]) => ({ good: colors.success, ask: colors.warmup, bad: colors.danger })[tone];
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   note: {
     flexDirection: "row",
     alignItems: "center",
@@ -195,6 +195,6 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.accent,
   },
-  micOn: { backgroundColor: "#C8322F" },
+  micOn: { backgroundColor: colors.recording },
   micText: { color: colors.onAccent, fontSize: 17, fontWeight: "800" },
-});
+}));

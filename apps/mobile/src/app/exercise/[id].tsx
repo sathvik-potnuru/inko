@@ -1,6 +1,6 @@
 /** One exercise: best numbers, a chart, next-weight suggestion and every past set. */
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LineChart } from "../../components/charts";
@@ -9,7 +9,7 @@ import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDate, formatNumber, formatWeight, toDisplayWeight } from "../../lib/format";
 import { bestsOf, estimatedMax, exerciseHistory, suggestNext } from "../../lib/stats";
 import { useStore } from "../../store";
-import { colors, font, space } from "../../theme";
+import { colors, font, space, themedStyles } from "../../theme";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -120,10 +120,10 @@ export default function ExerciseDetail() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   stats: { flexDirection: "row", gap: space.sm },
   suggest: { flexDirection: "row", alignItems: "center", gap: space.md },
   histHead: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
-});
+}));

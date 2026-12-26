@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { Button, Card, Chip, IconButton, Screen, SectionTitle } from "../../components/ui";
 import { formatRest } from "../../lib/format";
 import { confirm } from "../../lib/platform";
 import { flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
 import { useStore } from "../../store";
-import { colors, font, radius, space } from "../../theme";
+import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
+
+const THEMES: { id: ThemeChoice; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
 
 function syncText(status: SyncStatus, waiting: number): string {
   switch (status.state) {
@@ -25,6 +31,7 @@ function syncText(status: SyncStatus, waiting: number): string {
 
 export default function Me() {
   const profile = useStore((s) => s.profile);
+  const theme = useStore((s) => s.theme);
   const waiting = useStore((s) => s.syncQueue.length);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
@@ -70,6 +77,14 @@ export default function Me() {
         />
       </Card>
 
+      <SectionTitle>Appearance</SectionTitle>
+      <View style={s.chips}>
+        {THEMES.map((t) => (
+          <Chip key={t.id} label={t.label} active={theme === t.id} onPress={() => useStore.setState({ theme: t.id })} />
+        ))}
+      </View>
+      <Text style={[font.small, { marginTop: space.sm }]}>Auto follows your phone's setting.</Text>
+
       <SectionTitle>Units</SectionTitle>
       <View style={s.chips}>
         <Chip label="Kilograms (kg)" active={profile.unit === "kg"} onPress={() => updateProfile({ unit: "kg" })} />
@@ -109,7 +124,7 @@ export default function Me() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   input: {
     backgroundColor: colors.cardRaised,
     color: colors.text,
@@ -121,4 +136,4 @@ const s = StyleSheet.create({
   stepper: { flexDirection: "row", alignItems: "center" },
   big: { fontSize: 32, fontWeight: "800", color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-});
+}));

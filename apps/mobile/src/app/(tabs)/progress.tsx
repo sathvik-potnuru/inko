@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { Text } from "../../components/Text";
 import { BarChart } from "../../components/charts";
 import { MonthCalendar } from "../../components/MonthCalendar";
@@ -10,7 +10,7 @@ import { exerciseById, MUSCLE_GROUPS, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDuration, formatRelativeDay, formatThousands, toDisplayWeight } from "../../lib/format";
 import { allPRs, formatPR, PR_LABEL, setsPerMuscle, trainedDays, weeklyTotals, workoutDurationSeconds } from "../../lib/stats";
 import { useStore } from "../../store";
-import { colors, font, muscleColors, radius, space } from "../../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
 
 export default function Progress() {
   const router = useRouter();
@@ -111,10 +111,10 @@ export default function Progress() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   stats: { flexDirection: "row", gap: space.sm },
   muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
   track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
   fill: { height: 8, borderRadius: radius.pill },
   pr: { flexDirection: "row", alignItems: "center", gap: space.md },
-});
+}));

@@ -4,9 +4,11 @@
  * made-up people so the screen can be designed and tried. Replace
  * `communityFeed()` with a Supabase query when friends are built.
  */
+import type { MuscleGroup } from "@inko/shared";
 
-export type Person = { id: string; name: string; color: string };
-export type Group = { id: string; name: string; members: number; color: string };
+/** `tint` picks a colour from the theme's muscle colours, so it suits light and dark. */
+export type Person = { id: string; name: string; tint: MuscleGroup };
+export type Group = { id: string; name: string; members: number; tint: MuscleGroup };
 export type FeedExercise = { exerciseId: string; sets: number; best: string };
 export type FeedPost = {
   id: string;
@@ -26,17 +28,17 @@ export type FeedPost = {
 };
 
 const PEOPLE: Person[] = [
-  { id: "p1", name: "Aarav Mehta", color: "#6FA8F5" },
-  { id: "p2", name: "Priya Nair", color: "#C58AF0" },
-  { id: "p3", name: "Rohan Gupta", color: "#4CC9C0" },
-  { id: "p4", name: "Meera Iyer", color: "#E8B04B" },
-  { id: "p5", name: "Kabir Singh", color: "#6FCF5B" },
+  { id: "p1", name: "Aarav Mehta", tint: "back" },
+  { id: "p2", name: "Priya Nair", tint: "arms" },
+  { id: "p3", name: "Rohan Gupta", tint: "core" },
+  { id: "p4", name: "Meera Iyer", tint: "shoulders" },
+  { id: "p5", name: "Kabir Singh", tint: "legs" },
 ];
 
 export const GROUPS: Group[] = [
-  { id: "g1", name: "6 AM Crew", members: 12, color: "#FF7A4D" },
-  { id: "g2", name: "Office Lifters", members: 8, color: "#6FA8F5" },
-  { id: "g3", name: "Leg Day Never Skip", members: 23, color: "#6FCF5B" },
+  { id: "g1", name: "6 AM Crew", members: 12, tint: "chest" },
+  { id: "g2", name: "Office Lifters", members: 8, tint: "back" },
+  { id: "g3", name: "Leg Day Never Skip", members: 23, tint: "legs" },
 ];
 
 const hoursAgo = (now: number, h: number) => new Date(now - h * 3_600_000).toISOString();

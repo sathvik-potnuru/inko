@@ -8,12 +8,12 @@
  */
 import type { ExerciseKind } from "@inko/shared";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View, type HostInstance } from "react-native";
+import { Pressable, View, type HostInstance } from "react-native";
 import { Text } from "./Text";
 import { exerciseById, exerciseKind } from "../lib/exercises";
 import { formatNumber, fromDisplayWeight, toDisplayWeight } from "../lib/format";
 import type { PlannedSet, SetType, Unit, WorkoutSet } from "../lib/types";
-import { colors, radius } from "../theme";
+import { colors, radius, themedStyles } from "../theme";
 import { closeKeypad, openKeypad, useKeypadEditing } from "./Keypad";
 import { Icon } from "./ui";
 
@@ -28,7 +28,7 @@ const FIELDS: Record<ExerciseKind, Field[]> = {
 
 const TYPE_LABEL: Record<SetType, string> = { normal: "Normal", warmup: "Warm-up", failure: "Failure", drop: "Drop set" };
 const TYPE_LETTER: Partial<Record<SetType, string>> = { warmup: "W", failure: "F", drop: "D" };
-const TYPE_COLOR: Record<SetType, string> = { normal: colors.text, warmup: colors.warmup, failure: colors.danger, drop: colors.drop };
+const typeColor = (type: SetType) => ({ normal: colors.text, warmup: colors.warmup, failure: colors.danger, drop: colors.drop })[type];
 
 /**
  * Screens with a keypad provide this so the box being edited is scrolled
@@ -139,7 +139,7 @@ export function SetTable(props: {
                 accessibilityLabel={`Set ${labels[i]} options`}
                 style={[s.colSet, s.setBadge]}
               >
-                <Text style={[s.setText, { color: TYPE_COLOR[r.type] }]}>{shown(r, i)}</Text>
+                <Text style={[s.setText, { color: typeColor(r.type) }]}>{shown(r, i)}</Text>
               </Pressable>
 
               {previous ? (
@@ -194,7 +194,7 @@ export function SetTable(props: {
                     onPress={() => onToggle(i)}
                     style={[s.check, r.done && s.checkOn]}
                   >
-                    <Icon name="checkmark" size={18} color={r.done ? "#13240A" : colors.textMuted} />
+                    <Icon name="checkmark" size={18} color={r.done ? colors.onAccent : colors.textMuted} />
                   </Pressable>
                 ) : (
                   <Pressable
@@ -220,9 +220,9 @@ export function SetTable(props: {
                       props.onChange(i, { type: t });
                       setMenuFor(null);
                     }}
-                    style={[s.menuChip, r.type === t && { borderColor: TYPE_COLOR[t] }]}
+                    style={[s.menuChip, r.type === t && { borderColor: typeColor(t) }]}
                   >
-                    <Text style={[s.menuText, { color: TYPE_COLOR[t] }]}>{TYPE_LABEL[t]}</Text>
+                    <Text style={[s.menuText, { color: typeColor(t) }]}>{TYPE_LABEL[t]}</Text>
                   </Pressable>
                 ))}
                 <Pressable
@@ -243,7 +243,7 @@ export function SetTable(props: {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
   setRow: { paddingVertical: 5, borderRadius: radius.sm },
   rowDone: { backgroundColor: colors.successSoft },
@@ -271,4 +271,4 @@ const s = StyleSheet.create({
   menu: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingVertical: 8, paddingHorizontal: 4 },
   menuChip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
   menuText: { fontSize: 13, fontWeight: "600" },
-});
+}));

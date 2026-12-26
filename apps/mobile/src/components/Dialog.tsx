@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
 import { create } from "zustand";
-import { colors, radius, space } from "../theme";
+import { colors, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 
 export type DialogButton = { label: string; tone?: "danger" | "primary" | "plain"; onPress?: () => void };
@@ -55,9 +55,9 @@ export function DialogHost() {
                 close();
                 b.onPress?.();
               }}
-              style={({ pressed }) => [s.button, !stacked && { flex: 1 }, TONE[b.tone ?? "plain"].box, pressed && { opacity: 0.75 }]}
+              style={({ pressed }) => [s.button, !stacked && { flex: 1 }, toneColors(b.tone).box, pressed && { opacity: 0.75 }]}
             >
-              <Text style={[s.buttonText, { color: TONE[b.tone ?? "plain"].text }]}>{b.label}</Text>
+              <Text style={[s.buttonText, { color: toneColors(b.tone).text }]}>{b.label}</Text>
             </Pressable>
           ))}
         </View>
@@ -66,13 +66,13 @@ export function DialogHost() {
   );
 }
 
-const TONE = {
+const toneColors = (tone: DialogButton["tone"] = "plain") => ({
   plain: { box: { backgroundColor: colors.cardRaised }, text: colors.text },
   primary: { box: { backgroundColor: colors.accent }, text: colors.onAccent },
-  danger: { box: { backgroundColor: colors.danger }, text: "#2A0807" },
-} as const;
+  danger: { box: { backgroundColor: colors.danger }, text: colors.onDanger },
+})[tone];
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   scrim: {
     position: "absolute",
     top: 0,
@@ -100,4 +100,4 @@ const s = StyleSheet.create({
   buttons: { flexDirection: "row", gap: space.sm, marginTop: space.md },
   button: { paddingVertical: 13, borderRadius: radius.md, alignItems: "center" },
   buttonText: { fontSize: 15, fontWeight: "700" },
-});
+}));

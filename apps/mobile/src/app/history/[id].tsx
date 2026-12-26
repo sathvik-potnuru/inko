@@ -1,6 +1,6 @@
 /** A finished workout. Opened with ?summary=1 right after finishing, it celebrates first. */
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat } from "../../components/ui";
@@ -10,7 +10,7 @@ import { confirm, notify } from "../../lib/platform";
 import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume} from "../../lib/stats";
 import type { Unit, WorkoutSet } from "../../lib/types";
 import { useStore } from "../../store";
-import { colors, font, muscleColors, radius, space } from "../../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
 
 function setText(s: WorkoutSet, exerciseId: string, unit: Unit): string {
   const kind = exerciseKind(exerciseId);
@@ -149,7 +149,7 @@ export default function WorkoutDetail() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   hero: { alignItems: "center", gap: space.xs, paddingVertical: space.lg, marginBottom: space.md },
@@ -159,4 +159,4 @@ const s = StyleSheet.create({
   track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
   fill: { height: 8, borderRadius: radius.pill },
   setRow: { flexDirection: "row", alignItems: "center", paddingVertical: 3 },
-});
+}));

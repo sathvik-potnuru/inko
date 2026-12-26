@@ -1,7 +1,7 @@
 /** The workout in progress, full screen. Swipe down or tap the arrow to shrink it to a bar. */
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeKeypad, useKeypadOpen } from "../components/Keypad";
@@ -17,7 +17,7 @@ import { previousSets, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { WorkoutExercise } from "../lib/types";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, font, muscleColors, radius, space } from "../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 
 const REST_CHOICES = [0, 30, 60, 90, 120, 150, 180, 240, 300];
 
@@ -293,7 +293,7 @@ function RestBar({ bottom }: { bottom: number }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   kicker: { fontSize: 10, fontWeight: "700", color: colors.textFaint, letterSpacing: 1 },
@@ -331,4 +331,4 @@ const s = StyleSheet.create({
   restFill: { height: 4, backgroundColor: colors.accent },
   restRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   restClock: { color: colors.text, fontSize: 26, fontWeight: "800", fontVariant: ["tabular-nums"] },
-});
+}));

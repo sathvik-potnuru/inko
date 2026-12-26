@@ -1,9 +1,9 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { formatClock } from "../lib/format";
 import { confirm, useNow } from "../lib/platform";
 import { useStore } from "../store";
-import { colors, radius, space } from "../theme";
+import { colors, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Icon } from "./ui";
 
@@ -45,7 +45,7 @@ export function ActiveWorkoutBar({ bottom }: { bottom: number }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   bar: {
     position: "absolute",
     left: space.md,
@@ -71,4 +71,4 @@ const s = StyleSheet.create({
   discard: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.dangerSoft },
   resume: { height: 38, paddingHorizontal: space.lg, borderRadius: 10, backgroundColor: colors.accent, justifyContent: "center" },
   resumeText: { color: colors.onAccent, fontWeight: "700", fontSize: 14 },
-});
+}));

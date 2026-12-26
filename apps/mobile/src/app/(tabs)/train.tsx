@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "../../components/Text";
 import { Button, Card, Empty, Icon, IconButton, Screen, SectionTitle, type IconName } from "../../components/ui";
 import { exerciseById } from "../../lib/exercises";
 import { confirm } from "../../lib/platform";
 import { useStartWorkout } from "../../lib/useStartWorkout";
 import { useStore } from "../../store";
-import { colors, font, radius, space } from "../../theme";
+import { colors, font, radius, space, themedStyles } from "../../theme";
 
 export default function Train() {
   const router = useRouter();
@@ -76,7 +76,7 @@ function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   row: { flexDirection: "row", gap: space.md, marginTop: space.md },
   tile: {
     flex: 1,
@@ -92,4 +92,4 @@ const s = StyleSheet.create({
   card: { marginBottom: space.md, gap: space.sm },
   head: { flexDirection: "row", alignItems: "center", gap: 2 },
   meta: { color: colors.textFaint, fontSize: 12, fontWeight: "600" },
-});
+}));

@@ -1,7 +1,7 @@
 /** Create or edit a routine. "/routine/new" makes a new one. */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeKeypad } from "../../components/Keypad";
@@ -13,7 +13,7 @@ import { formatRest } from "../../lib/format";
 import { confirm, notify } from "../../lib/platform";
 import type { RoutineExercise } from "../../lib/types";
 import { useStore } from "../../store";
-import { colors, font, radius, space } from "../../theme";
+import { colors, font, radius, space, themedStyles } from "../../theme";
 
 const REST_CHOICES = [0, 30, 60, 90, 120, 150, 180, 240, 300];
 
@@ -201,7 +201,7 @@ export default function RoutineEditor() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.sm, paddingBottom: space.sm },
   title: { color: colors.text, fontSize: 24, fontWeight: "700", paddingVertical: space.sm },
@@ -210,4 +210,4 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center" },
   exName: { flex: 1, color: colors.accent, fontSize: 17, fontWeight: "700" },
   rest: { color: colors.accent, fontSize: 13, fontWeight: "600", marginVertical: space.sm },
-});
+}));

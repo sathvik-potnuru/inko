@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "./Text";
 import { monthName } from "../lib/format";
-import { colors, font, radius } from "../theme";
+import { colors, font, radius, themedStyles } from "../theme";
 import { IconButton } from "./ui";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -69,7 +69,7 @@ export function MonthCalendar({ trained, onPressDay }: { trained: Set<string>; o
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: { width: `${100 / 7}%`, alignItems: "center", paddingVertical: 3 },
@@ -77,4 +77,4 @@ const s = StyleSheet.create({
   dayOn: { backgroundColor: colors.accent },
   dayToday: { borderWidth: 1, borderColor: colors.accent },
   dayText: { color: colors.text, fontSize: 13 },
-});
+}));

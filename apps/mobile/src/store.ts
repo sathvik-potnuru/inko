@@ -9,6 +9,7 @@ import { exerciseKind } from "./lib/exercises";
 import { newId } from "./lib/id";
 import { previousSets } from "./lib/stats";
 import type { PlannedSet, Profile, Routine, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
+import type { ThemeChoice } from "./theme";
 
 export interface RestTimer {
   /** When the rest ends, in ms since 1970. */
@@ -27,6 +28,8 @@ interface Data {
   /** The routine being edited. Kept here so the exercise picker can add to it. */
   routineDraft: Routine | null;
   syncQueue: SyncOp[];
+  /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
+  theme: ThemeChoice;
 }
 
 interface Actions {
@@ -80,6 +83,7 @@ const INITIAL: Data = {
   rest: null,
   routineDraft: null,
   syncQueue: [],
+  theme: "auto",
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

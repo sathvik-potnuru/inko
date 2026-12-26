@@ -1,8 +1,8 @@
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { DialogHost } from "../components/Dialog";
 import { Keypad } from "../components/Keypad";
 import {
@@ -15,12 +15,8 @@ import {
 } from "../components/Text";
 import { boot } from "../db/persist";
 import { startSync } from "../lib/sync";
-import { colors, font, MAX_WIDTH } from "../theme";
-
-if (Platform.OS === "web" && typeof document !== "undefined") {
-  document.documentElement.style.backgroundColor = colors.frame;
-  document.body.style.backgroundColor = colors.frame;
-}
+import { useStore } from "../store";
+import { colors, font, MAX_WIDTH, setScheme, themedStyles } from "../theme";
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
@@ -31,6 +27,22 @@ export default function RootLayout() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
+
+  const choice = useStore((st) => st.theme);
+  const phone = useColorScheme() === "light" ? "light" : "dark";
+  const scheme = choice === "auto" ? phone : choice;
+  setScheme(scheme);
+
+  // Tells the system too, so the keyboard, scroll bars and page edges match.
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      document.documentElement.style.colorScheme = scheme;
+      document.documentElement.style.backgroundColor = colors.frame;
+      document.body.style.backgroundColor = colors.frame;
+    } else {
+      Appearance.setColorScheme(choice === "auto" ? "unspecified" : choice);
+    }
+  }, [scheme, choice]);
 
   useEffect(() => {
     boot().then(
@@ -63,15 +75,18 @@ export default function RootLayout() {
 
   return (
     <PhoneFrame>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
-        <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
-        <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
-      </Stack>
-      <Keypad />
-      <DialogHost />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      {/* A new key redraws every screen in the new colours. */}
+      <Fragment key={scheme}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
+          <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
+          <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
+        </Stack>
+        <Keypad />
+        <DialogHost />
+      </Fragment>
     </PhoneFrame>
   );
 }
@@ -85,7 +100,7 @@ function PhoneFrame({ children }: { children: ReactNode }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   outer: { flex: 1, backgroundColor: colors.frame, alignItems: "center" },
   inner: {
     flex: 1,
@@ -93,7 +108,7 @@ const s = StyleSheet.create({
     maxWidth: MAX_WIDTH,
     backgroundColor: colors.bg,
     overflow: "hidden",
-    ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: "#17181D" } : null),
+    ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },
-});
+}));

@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 import { formatNumber } from "../lib/format";
 import { buzz } from "../lib/platform";
-import { colors, font, radius, space } from "../theme";
+import { colors, font, radius, space, themedStyles } from "../theme";
 import { Icon } from "./ui";
 
 export interface KeypadTarget {
@@ -196,7 +196,7 @@ export function Keypad() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   sheet: {
     position: "absolute",
     left: 0,
@@ -231,4 +231,4 @@ const s = StyleSheet.create({
   stepText: { fontSize: 16, fontWeight: "700", color: colors.accent },
   nextKey: { flex: 1, borderRadius: radius.md, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   nextText: { fontSize: 16, fontWeight: "800", color: colors.onAccent },
-});
+}));

@@ -1,12 +1,12 @@
 /** First screen on a new install: asks for a name, then opens Home. */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, TextInput } from "../components/Text";
 import { Button } from "../components/ui";
 import { useStore } from "../store";
-import { colors, radius, space } from "../theme";
+import { colors, radius, space, themedStyles } from "../theme";
 
 const GOALS = [2, 3, 4, 5, 6];
 
@@ -78,7 +78,7 @@ export default function Welcome() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, gap: space.xl },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
   logo: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
@@ -111,4 +111,4 @@ const s = StyleSheet.create({
   goalOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   goalText: { color: colors.text, fontSize: 17, fontWeight: "700" },
   hint: { color: colors.textFaint, fontSize: 13 },
-});
+}));

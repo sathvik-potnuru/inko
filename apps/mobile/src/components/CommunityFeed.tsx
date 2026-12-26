@@ -5,7 +5,7 @@ import { exerciseById } from "../lib/exercises";
 import { communityFeed, GROUPS, initials, timeAgo, type FeedPost } from "../lib/community";
 import { formatDuration, formatVolume } from "../lib/format";
 import { useStore } from "../store";
-import { colors, muscleColors, radius, space } from "../theme";
+import { colors, muscleColors, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Icon } from "./ui";
 
@@ -32,8 +32,8 @@ export function CommunityFeed() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.groups} style={s.groupsScroll}>
         {GROUPS.map((g) => (
           <View key={g.id} style={s.group}>
-            <View style={[s.groupIcon, { backgroundColor: g.color + "26" }]}>
-              <Icon name="people" size={16} color={g.color} />
+            <View style={[s.groupIcon, { backgroundColor: muscleColors[g.tint] + "26" }]}>
+              <Icon name="people" size={16} color={muscleColors[g.tint]} />
             </View>
             <Text style={s.groupName} numberOfLines={1}>
               {g.name}
@@ -71,8 +71,8 @@ function Post({ post }: { post: FeedPost }) {
   return (
     <View style={s.post}>
       <View style={s.who}>
-        <View style={[s.avatar, { backgroundColor: post.person.color + "33" }]}>
-          <Text style={[s.avatarText, { color: post.person.color }]}>{initials(post.person.name)}</Text>
+        <View style={[s.avatar, { backgroundColor: muscleColors[post.person.tint] + "33" }]}>
+          <Text style={[s.avatarText, { color: muscleColors[post.person.tint] }]}>{initials(post.person.name)}</Text>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.name}>{post.person.name}</Text>
@@ -134,7 +134,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   notice: {
     flexDirection: "row",
     alignItems: "center",
@@ -176,4 +176,4 @@ const s = StyleSheet.create({
   actions: { flexDirection: "row", gap: space.xl, paddingTop: space.sm },
   action: { flexDirection: "row", alignItems: "center", gap: 6 },
   actionText: { color: colors.textMuted, fontSize: 14, fontWeight: "600" },
-});
+}));

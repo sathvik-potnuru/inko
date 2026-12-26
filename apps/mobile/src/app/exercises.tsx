@@ -5,14 +5,14 @@
 import type { MuscleGroup } from "@inko/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Chip, Icon, IconButton } from "../components/ui";
 import { MUSCLE_GROUPS, MUSCLE_LABEL, searchExercises } from "../lib/exercises";
 import { exerciseHistory } from "../lib/stats";
 import { useStore } from "../store";
-import { colors, font, muscleColors, radius, space } from "../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 
 export default function Exercises() {
   const router = useRouter();
@@ -116,7 +116,7 @@ export default function Exercises() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, marginBottom: space.sm },
   search: {
@@ -135,4 +135,4 @@ const s = StyleSheet.create({
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   badgeText: { fontWeight: "800", fontSize: 16 },
   footer: { position: "absolute", left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: colors.bg },
-});
+}));

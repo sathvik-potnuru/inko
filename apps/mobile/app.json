@@ -5,13 +5,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0E0F13",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -24,8 +24,8 @@
       "output": "single",
       "bundler": "metro",
       "name": "Inko",
-      "themeColor": "#0E0F13",
-      "backgroundColor": "#0E0F13"
+      "themeColor": "#000000",
+      "backgroundColor": "#000000"
     },
     "plugins": [
       [
@@ -48,6 +48,6 @@
       ]
     ],
     "scheme": "inko",
-    "backgroundColor": "#0E0F13"
+    "backgroundColor": "#000000"
   }
 }

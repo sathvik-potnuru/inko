@@ -1,10 +1,10 @@
 /** Small building blocks shared by every screen. */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, font, radius, space } from "../theme";
+import { colors, font, radius, space, themedStyles } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -86,7 +86,7 @@ export function Button({
   small?: boolean;
   disabled?: boolean;
 }) {
-  const v = BUTTON_VARIANTS[variant];
+  const v = buttonColors(variant);
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,14 +108,14 @@ export function Button({
   );
 }
 
-const BUTTON_VARIANTS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
+const buttonColors = (variant: ButtonVariant): { bg: string; fg: string; border: string } => ({
   primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
   secondary: { bg: colors.cardRaised, fg: colors.text, border: colors.cardRaised },
   ghost: { bg: "transparent", fg: colors.accent, border: "transparent" },
   danger: { bg: colors.dangerSoft, fg: colors.danger, border: "transparent" },
-  success: { bg: colors.success, fg: "#0F2208", border: colors.success },
+  success: { bg: colors.success, fg: colors.onAccent, border: colors.success },
   outline: { bg: "transparent", fg: colors.text, border: colors.border },
-};
+})[variant];
 
 export function IconButton({
   name,
@@ -187,7 +187,7 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
   return <Text style={[font.small, style]}>{children}</Text>;
 }
 
-export const styles = StyleSheet.create({
+export const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.lg, minHeight: 40 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg },
@@ -212,4 +212,4 @@ export const styles = StyleSheet.create({
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   empty: { alignItems: "center", gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.lg },
-});
+}));

@@ -61,7 +61,7 @@ export function BarChart({ values, labels, height = 120, format }: { values: num
                 width={barWidth}
                 height={h}
                 rx={4}
-                fill={i === values.length - 1 ? colors.accent : v > 0 ? "#5A4036" : colors.border}
+                fill={i === values.length - 1 ? colors.accent : v > 0 ? colors.chartPast : colors.border}
               />
             );
           })}
