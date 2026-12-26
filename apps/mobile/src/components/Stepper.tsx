@@ -1,5 +1,7 @@
+import { toAsciiDigits } from "@inko/shared";
 import { Pressable, TextInput, View } from "react-native";
-import { fonts, themed, useColors } from "../theme";
+import { useLanguage } from "../language";
+import { themed, useColors } from "../theme";
 import { Txt } from "./ui";
 
 /** Text, not a number, so "62." can be typed on the way to "62.5". */
@@ -9,7 +11,7 @@ export const toText = (n: number | null): NumberText => (n === null ? "" : Strin
 
 /** null means it was left empty. NaN means it isn't a usable number. */
 export function toNumber(text: NumberText): number | null {
-  const clean = text.trim().replace(",", ".");
+  const clean = toAsciiDigits(text).trim().replace(",", ".");
   if (clean === "") return null;
   return /^\d*\.?\d+$|^\d+\.$/.test(clean) ? Number(clean) : Number.NaN;
 }
@@ -20,6 +22,7 @@ export function Stepper({ label, unit, value, onChange, step, min, max, decimal 
 }) {
   const styles = useStyles();
   const colors = useColors();
+  const { t } = useLanguage();
   const move = (by: number) => {
     const n = toNumber(value);
     const next = n === null || Number.isNaN(n) ? Math.max(min, by > 0 ? step : min) : n + by;
@@ -31,7 +34,7 @@ export function Stepper({ label, unit, value, onChange, step, min, max, decimal 
         <Txt bold>{label}</Txt>
         {unit ? <Txt muted style={{ fontSize: 14, lineHeight: 18 }}>{unit}</Txt> : null}
       </View>
-      <Pressable role="button" aria-label={`Less ${label}`} style={styles.button} onPress={() => move(-step)}>
+      <Pressable role="button" aria-label={t("less", { label })} style={styles.button} onPress={() => move(-step)}>
         <Txt bold style={styles.sign}>−</Txt>
       </Pressable>
       <TextInput
@@ -45,16 +48,16 @@ export function Stepper({ label, unit, value, onChange, step, min, max, decimal 
         selectTextOnFocus
         style={styles.input}
       />
-      <Pressable role="button" aria-label={`More ${label}`} style={styles.button} onPress={() => move(step)}>
+      <Pressable role="button" aria-label={t("more", { label })} style={styles.button} onPress={() => move(step)}>
         <Txt bold style={styles.sign}>+</Txt>
       </Pressable>
     </View>
   );
 }
 
-const useStyles = themed((colors) => ({
+const useStyles = themed((colors, fonts) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   button: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" },
   sign: { fontSize: 26, lineHeight: 34 },
-  input: { width: 84, height: 52, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.text, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 0 },
+  input: { width: 84, height: 52, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.text, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 0, paddingTop: 48 * fonts.shift },
 }));

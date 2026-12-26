@@ -155,5 +155,6 @@ The AI suggests an action. Our own code decides what gets saved.
 ## Docs
 
 - [Features and priorities](INKO_FEATURES.md)
+- [Languages, and how to approve one](INKO_LANGUAGES.md)
 - [Plan overview](INKO_PLAN.md)
 - [Detailed build plan](INKO_BUILD_PLAN.md)

@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Appearance, Platform, StyleSheet, useColorScheme, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
+import { FONTS, type AppFont } from "./fonts";
+import { useLanguage } from "./language";
 
 /**
  * Black and ivory. The accent means "do this" or "done", and nothing else.
@@ -111,13 +113,20 @@ export function useColors(): Colors {
 
 type Styles = Record<string, ViewStyle | TextStyle | ImageStyle>;
 
-/** Like StyleSheet.create, but returns a hook that picks the current theme. */
-export function themed<T extends Styles>(make: (colors: Colors) => T): () => T {
-  const sheets = { light: StyleSheet.create(make(light)), dark: StyleSheet.create(make(dark)) };
-  return () => sheets[useTheme().scheme] as T;
+/** Like StyleSheet.create, but returns a hook for the current theme and font. */
+export function themed<T extends Styles>(make: (colors: Colors, fonts: AppFont) => T): () => T {
+  const sheets = new Map<string, T>();
+  return () => {
+    const { scheme } = useTheme();
+    const fonts = useFont();
+    const key = `${scheme} ${fonts.regular}`;
+    let sheet = sheets.get(key);
+    if (!sheet) sheets.set(key, (sheet = StyleSheet.create(make(scheme === "light" ? light : dark, fonts)) as T));
+    return sheet;
+  };
 }
 
-export const fonts = { regular: "Baloo2_500Medium", bold: "Baloo2_700Bold" } as const;
+export const useFont = (): AppFont => FONTS[useLanguage().language];
 
 /** Keeps the phone layout readable on a wide browser window. */
 export const MAX_WIDTH = 520;

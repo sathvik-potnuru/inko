@@ -1,17 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { dayOf, EMPTY_TRACKER, type ChangeResult, type CommandInfo, type Problem, type TrackerState } from "@inko/shared";
+import { dayOf, EMPTY_TRACKER, type ChangeResult, type CommandInfo, type TrackerState } from "@inko/shared";
 import * as Haptics from "expo-haptics";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
+import { useLanguage } from "./language";
 
 const KEY = "inko.tracker.v1";
-
-const PROBLEM_TEXT: Record<Problem, string> = {
-  nothing_to_undo: "Nothing to undo.",
-  nothing_to_fix: "No set to fix today.",
-  nothing_to_repeat: "Log a set first, then repeat it.",
-  lower_total: "You've already logged more than that.",
-};
 
 export interface Message {
   text: string;
@@ -62,6 +56,7 @@ function read(saved: string | null): TrackerState {
  * written, so a log we couldn't read is never replaced by an empty one.
  */
 export function StoreProvider({ children, fallback }: { children: ReactNode; fallback: (load: Load) => ReactNode }) {
+  const { t } = useLanguage();
   const [state, setState] = useState(EMPTY_TRACKER);
   const [load, setLoad] = useState<Load>("loading");
   const [message, setMessage] = useState<Message | null>(null);
@@ -95,21 +90,21 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     setState(next);
     saving.current = saving.current
       .then(() => AsyncStorage.setItem(KEY, JSON.stringify(next)))
-      .catch(() => setMessage({ text: "Couldn't save on this device. Free up some space.", canUndo: false }));
-  }, []);
+      .catch(() => setMessage({ text: t("save_failed"), canUndo: false }));
+  }, [t]);
 
   const change = useCallback<Store["change"]>((fn, text, canUndo = true) => {
     const now = new Date();
     setToday(dayOf(now));
     const result = fn(current.current, { id: newId(), now });
     const { state: next, problem } = "problem" in result ? result : { state: result, problem: null };
-    if (problem) return setMessage({ text: PROBLEM_TEXT[problem], canUndo: false });
+    if (problem) return setMessage({ text: t(problem), canUndo: false });
     if (next === current.current) return;
     if (Platform.OS !== "web") void Haptics.selectionAsync();
     // The message goes first, so that a failed save can replace it.
     if (text) setMessage({ text, canUndo });
     save(next);
-  }, [save]);
+  }, [save, t]);
 
   const store = useMemo<Store>(() => ({
     state,

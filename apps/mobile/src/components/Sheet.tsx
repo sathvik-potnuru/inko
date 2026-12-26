@@ -1,21 +1,23 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLanguage } from "../language";
 import { MAX_WIDTH, themed } from "../theme";
 import { Heading, Txt } from "./ui";
 
 /** A panel that slides up from the bottom. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const styles = useStyles();
+  const { t } = useLanguage();
   const { bottom } = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
-        <Pressable aria-label="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable aria-label={t("close")} style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: bottom + 20 }]}>
           <View style={styles.top}>
             <View style={{ flex: 1 }}><Heading>{title}</Heading></View>
-            <Pressable role="button" onPress={onClose} style={styles.close}><Txt bold>Cancel</Txt></Pressable>
+            <Pressable role="button" onPress={onClose} style={styles.close}><Txt bold>{t("cancel")}</Txt></Pressable>
           </View>
           {children}
         </View>

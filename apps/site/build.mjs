@@ -50,6 +50,8 @@ for (const file of files) {
   hash.update(path).update(readFileSync(file));
   // One missing file would stop the whole install, so list only what the app needs.
   if (/^(\+|_sitemap)|(^|\/)\./.test(path)) continue;
+  // Eight scripts' fonts are 4 MB. sw.js saves one when that language is first used.
+  if (/Baloo[A-Z]\w+\.[^/]*ttf$/.test(path)) continue;
   // Cloudflare serves goals.html at /app/goals, and redirects can't be saved.
   urls.push(`/app/${path.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "")}`);
 }

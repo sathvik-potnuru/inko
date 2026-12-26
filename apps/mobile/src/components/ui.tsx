@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fonts, MAX_WIDTH, themed, useColors, useTheme, type ThemeChoice } from "../theme";
+import { useLanguage } from "../language";
+import { MAX_WIDTH, themed, useColors, useTheme, type ThemeChoice } from "../theme";
 
 export function Txt({ children, style, bold, muted }: {
   children: ReactNode; style?: StyleProp<TextStyle>; bold?: boolean; muted?: boolean;
@@ -9,7 +10,7 @@ export function Txt({ children, style, bold, muted }: {
   const styles = useStyles();
   const colors = useColors();
   return (
-    <Text style={[styles.text, bold && { fontFamily: fonts.bold }, muted && { color: colors.muted }, style]}>
+    <Text style={[styles.text, bold && styles.bold, muted && { color: colors.muted }, style]}>
       {children}
     </Text>
   );
@@ -40,7 +41,7 @@ export function Button({ label, onPress, kind = "main", disabled, style }: {
         style,
       ]}
     >
-      <Txt bold style={{ fontSize: 18, color: kind === "main" ? colors.onAccent : kind === "danger" ? colors.danger : colors.text }}>
+      <Txt bold style={{ fontSize: 18, lineHeight: 26, textAlign: "center", color: kind === "main" ? colors.onAccent : kind === "danger" ? colors.danger : colors.text }}>
         {label}
       </Txt>
     </Pressable>
@@ -58,14 +59,15 @@ export function DayPicker({ value, onChange }: { value: number | null; onChange:
   );
 }
 
-const THEMES: ReadonlyArray<[ThemeChoice, string]> = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];
+const THEMES: readonly ThemeChoice[] = ["light", "dark", "auto"];
 
 export function ThemePicker() {
   const { choice, choose } = useTheme();
+  const { t } = useLanguage();
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
-      {THEMES.map(([value, label]) => (
-        <Chip key={value} label={label} selected={value === choice} onPress={() => choose(value)} />
+      {THEMES.map((value) => (
+        <Chip key={value} label={t(value)} selected={value === choice} onPress={() => choose(value)} />
       ))}
     </View>
   );
@@ -118,11 +120,12 @@ export function Page({ children, footer, noTabs }: {
   );
 }
 
-const useStyles = themed((colors) => ({
-  text: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, color: colors.text },
-  heading: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28 },
-  large: { fontSize: 32, lineHeight: 42 },
-  button: { minHeight: 52, paddingHorizontal: 20, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+const useStyles = themed((colors, fonts) => ({
+  text: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, top: 16 * fonts.shift, color: colors.text },
+  bold: { fontFamily: fonts.bold },
+  heading: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, top: 20 * fonts.shift },
+  large: { fontSize: 32, lineHeight: 42, top: 32 * fonts.shift },
+  button: { minHeight: 52, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   main: { backgroundColor: colors.accent },
   plain: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   chip: { flex: 1, height: 48, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },

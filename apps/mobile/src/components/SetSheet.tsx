@@ -1,5 +1,6 @@
-import { applyActions, describeSet, editSet, exerciseName, lastSetOf, LIMITS, removeSet, type LoggedSet } from "@inko/shared";
+import { applyActions, editSet, exerciseName, lastSetOf, LIMITS, removeSet, type LoggedSet } from "@inko/shared";
 import { useState } from "react";
+import { useLanguage } from "../language";
 import { useStore } from "../store";
 import { useColors } from "../theme";
 import { ExercisePicker } from "./ExercisePicker";
@@ -17,6 +18,7 @@ const outside = (n: number | null, min: number, max: number, whole: boolean) =>
 /** Adds sets, or changes one. The last numbers are filled in to save taps. */
 export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose: () => void }) {
   const colors = useColors();
+  const { t, describe } = useLanguage();
   const { state, change } = useStore();
   const editing = target.type === "edit" ? target.set : null;
   const firstId = editing?.exercise_id ?? (target.type === "add" ? target.exerciseId : undefined) ?? null;
@@ -30,7 +32,7 @@ export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose:
 
   if (picking || exerciseId === null) {
     return (
-      <Sheet title="Which exercise?" onClose={onClose}>
+      <Sheet title={t("which_exercise")} onClose={onClose}>
         <ExercisePicker
           onPick={(id) => {
             setExerciseId(id);
@@ -49,9 +51,9 @@ export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose:
   const last = lastSetOf(state, exerciseId);
   const n = { sets: toNumber(sets), reps: toNumber(reps), weight: toNumber(weight) };
   const problem =
-    n.sets === null || outside(n.sets, 1, LIMITS.sets, true) ? `Sets must be 1 to ${LIMITS.sets}.`
-    : outside(n.reps, 1, LIMITS.reps, true) ? `Reps must be 1 to ${LIMITS.reps}.`
-    : outside(n.weight, 0, LIMITS.weightKg, false) ? `Weight must be 0 to ${LIMITS.weightKg} kg.`
+    n.sets === null || outside(n.sets, 1, LIMITS.sets, true) ? t("bad_sets", { max: LIMITS.sets })
+    : outside(n.reps, 1, LIMITS.reps, true) ? t("bad_reps", { max: LIMITS.reps })
+    : outside(n.weight, 0, LIMITS.weightKg, false) ? t("bad_weight", { max: LIMITS.weightKg })
     : null;
 
   const save = () => {
@@ -60,11 +62,11 @@ export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose:
     // Two decimals, like the database column planned for it.
     const details = { reps: n.reps, weight_kg: n.weight === null ? null : Math.round(n.weight * 100) / 100 };
     if (editing) {
-      change((s, c) => editSet(s, editing.id, { exercise_id: exerciseId, ...details }, c), `${name} updated.`);
+      change((s, c) => editSet(s, editing.id, { exercise_id: exerciseId, ...details }, c), t("updated", { exercise: name }));
     } else if (target.type === "add") {
       change(
         (s, c) => applyActions(s, [{ type: "log_sets", exercise_id: exerciseId, mode: "add", groups: [{ sets: count, ...details }] }], c, target.day),
-        `${name}, ${count === 1 ? "" : `${count} sets, `}${describeSet(details)}. Saved.`,
+        t(count === 1 ? "saved" : "saved_many", { exercise: name, n: count, set: describe(details) }),
       );
     }
     onClose();
@@ -72,21 +74,21 @@ export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose:
 
   return (
     <Sheet title={name} onClose={onClose}>
-      {!editing && last ? <Txt muted>Last time: {describeSet(last)}</Txt> : null}
-      <Stepper label="Weight" unit="kg" value={weight} onChange={setWeight} step={2.5} min={0} max={LIMITS.weightKg} decimal />
-      <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={LIMITS.reps} />
-      {editing ? null : <Stepper label="Sets" value={sets} onChange={setSets} step={1} min={1} max={LIMITS.sets} />}
+      {!editing && last ? <Txt muted>{t("last_time", { set: describe(last) })}</Txt> : null}
+      <Stepper label={t("weight")} unit={t("kg", { n: "" }).trim()} value={weight} onChange={setWeight} step={2.5} min={0} max={LIMITS.weightKg} decimal />
+      <Stepper label={t("reps")} value={reps} onChange={setReps} step={1} min={1} max={LIMITS.reps} />
+      {editing ? null : <Stepper label={t("sets")} value={sets} onChange={setSets} step={1} min={1} max={LIMITS.sets} />}
       {problem
         ? <Txt style={{ color: colors.danger }}>{problem}</Txt>
-        : <Txt muted>Leave weight or reps empty if you don't know them.</Txt>}
-      <Button label={editing ? "Save changes" : "Save"} onPress={save} disabled={problem !== null} />
-      <Button label="Change exercise" kind="plain" onPress={() => setPicking(true)} />
+        : <Txt muted>{t("empty_hint")}</Txt>}
+      <Button label={t(editing ? "save_changes" : "save")} onPress={save} disabled={problem !== null} />
+      <Button label={t("change_exercise")} kind="plain" onPress={() => setPicking(true)} />
       {editing ? (
         <Button
-          label="Delete set"
+          label={t("delete_set")}
           kind="danger"
           onPress={() => {
-            change((s, c) => removeSet(s, editing.id, c), `${name} set deleted.`);
+            change((s, c) => removeSet(s, editing.id, c), t("set_deleted", { exercise: name }));
             onClose();
           }}
         />

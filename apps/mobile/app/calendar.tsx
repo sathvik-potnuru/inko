@@ -5,16 +5,15 @@ import { DayLog } from "../src/components/DayLog";
 import { SetSheet, type SetSheetTarget } from "../src/components/SetSheet";
 import { Toast } from "../src/components/Toast";
 import { Button, Card, Heading, Page, Txt } from "../src/components/ui";
+import { useLanguage } from "../src/language";
 import { useStore } from "../src/store";
 import { themed, useColors } from "../src/theme";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
-const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 export default function Calendar() {
   const styles = useStyles();
   const colors = useColors();
+  const { t, months, weekdays } = useLanguage();
+  const monthName = (month: string) => `${months[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const { state, today } = useStore();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
@@ -28,15 +27,15 @@ export default function Calendar() {
 
   return (
     <Page footer={<Toast />}>
-      <Heading large>{count === 0 ? "Start a streak" : `${count}-day streak`}</Heading>
+      <Heading large>{count === 0 ? t("start_streak") : t("streak", { n: count })}</Heading>
       <Card>
         <View style={styles.row}>
-          <Arrow label="Previous month" sign="‹" onPress={() => setMonth(addMonths(month, -1))} />
+          <Arrow label={t("previous_month")} sign="‹" onPress={() => setMonth(addMonths(month, -1))} />
           <Heading>{monthName(month)}</Heading>
-          <Arrow label="Next month" sign="›" disabled={isLatest} onPress={() => setMonth(addMonths(month, 1))} />
+          <Arrow label={t("next_month")} sign="›" disabled={isLatest} onPress={() => setMonth(addMonths(month, 1))} />
         </View>
         <View style={styles.row}>
-          {LETTERS.map((l, i) => <View key={i} style={styles.cell}><Txt muted>{l}</Txt></View>)}
+          {weekdays.map((l, i) => <View key={i} style={styles.cell}><Txt muted>{l}</Txt></View>)}
         </View>
         {monthGrid(month).map((week, i) => (
           <View key={i} style={styles.row}>
@@ -47,7 +46,7 @@ export default function Calendar() {
                 <Pressable
                   key={d}
                   role="button"
-                  aria-label={`${d}${done ? ", trained" : ""}`}
+                  aria-label={`${d}${done ? `, ${t("trained")}` : ""}`}
                   aria-selected={d === day}
                   disabled={d > today}
                   onPress={() => setPicked(d)}
@@ -61,12 +60,12 @@ export default function Calendar() {
             })}
           </View>
         ))}
-        <Txt muted>{inMonth} {inMonth === 1 ? "day" : "days"} trained this month</Txt>
+        <Txt muted>{t("days_this_month", { n: inMonth })}</Txt>
       </Card>
 
-      <Heading>{day === today ? "Today" : `${Number(day.slice(8))} ${monthName(day.slice(0, 7))}`}</Heading>
-      {days.has(day) ? <DayLog day={day} open={setSheet} /> : <Txt muted>No sets on this day.</Txt>}
-      <Button label="Add a set to this day" kind="plain" onPress={() => setSheet({ type: "add", day })} />
+      <Heading>{day === today ? t("today") : `${Number(day.slice(8))} ${monthName(day.slice(0, 7))}`}</Heading>
+      {days.has(day) ? <DayLog day={day} open={setSheet} /> : <Txt muted>{t("no_sets_day")}</Txt>}
+      <Button label={t("add_to_day")} kind="plain" onPress={() => setSheet({ type: "add", day })} />
       {sheet ? <SetSheet target={sheet} onClose={() => setSheet(null)} /> : null}
     </Page>
   );

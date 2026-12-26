@@ -1,14 +1,17 @@
 import { applyActions } from "@inko/shared";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
+import { useLanguage } from "../language";
 import { useStore } from "../store";
-import { fonts, themed, useColors } from "../theme";
+import { themed, useColors } from "../theme";
+import { LanguagePicker } from "./LanguagePicker";
 import { Mascot } from "./Mascot";
 import { Button, DayPicker, Heading, Page, Txt } from "./ui";
 
 export function Welcome() {
   const styles = useStyles();
   const colors = useColors();
+  const { t } = useLanguage();
   const { change } = useStore();
   const [name, setName] = useState("");
   const [days, setDays] = useState(4);
@@ -19,14 +22,15 @@ export function Welcome() {
       return { ...state, name: name.trim(), history: [] };
     });
   return (
-    <Page noTabs footer={<Button label="Start" onPress={start} disabled={!name.trim()} />}>
-      <View style={{ alignItems: "center", paddingTop: 24 }}><Mascot size={132} /></View>
-      <Heading large>Namaste! Main Inko.</Heading>
-      <Txt>I keep count of your sets, so you can keep lifting.</Txt>
-      <Txt bold>What should I call you?</Txt>
+    <Page noTabs footer={<Button label={t("start")} onPress={start} disabled={!name.trim()} />}>
+      <LanguagePicker />
+      <View style={{ alignItems: "center", paddingTop: 8 }}><Mascot size={132} /></View>
+      <Heading large>{t("hello")}</Heading>
+      <Txt>{t("pitch")}</Txt>
+      <Txt bold>{t("ask_name")}</Txt>
       <TextInput
-        aria-label="Your name"
-        placeholder="Your name"
+        aria-label={t("your_name")}
+        placeholder={t("your_name")}
         placeholderTextColor={colors.muted}
         value={name}
         onChangeText={setName}
@@ -34,13 +38,13 @@ export function Welcome() {
         autoComplete="given-name"
         style={styles.input}
       />
-      <Txt bold>How many days a week will you train?</Txt>
+      <Txt bold>{t("ask_days")}</Txt>
       <DayPicker value={days} onChange={setDays} />
-      <Txt muted>Your log stays on this device. There's no sign-up.</Txt>
+      <Txt muted>{t("privacy")}</Txt>
     </Page>
   );
 }
 
-const useStyles = themed((colors) => ({
+const useStyles = themed((colors, fonts) => ({
   input: { height: 54, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 18, color: colors.text },
 }));

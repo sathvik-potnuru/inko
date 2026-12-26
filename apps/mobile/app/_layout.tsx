@@ -1,6 +1,3 @@
-import { Baloo2_500Medium } from "@expo-google-fonts/baloo-2/500Medium";
-import { Baloo2_700Bold } from "@expo-google-fonts/baloo-2/700Bold";
-import { useFonts } from "expo-font";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, View } from "react-native";
@@ -9,26 +6,28 @@ import Svg, { Path } from "react-native-svg";
 import { Mascot } from "../src/components/Mascot";
 import { Txt } from "../src/components/ui";
 import { Welcome } from "../src/components/Welcome";
+import { LanguageProvider, useLanguage } from "../src/language";
 import { StoreProvider, useStore } from "../src/store";
-import { fonts, ThemeProvider, useColors, useTheme } from "../src/theme";
+import { ThemeProvider, useColors, useFont, useTheme } from "../src/theme";
 
 export default function Layout() {
   return (
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }
 
 function App() {
   const { scheme, ready } = useTheme();
-  const [loaded, failed] = useFonts({ Baloo2_500Medium, Baloo2_700Bold });
+  const { t, ready: languageReady } = useLanguage();
   return (
     <SafeAreaProvider>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <StoreProvider fallback={(load) => <Waiting text={load === "failed" ? "Inko couldn't read your saved log. Nothing was changed. Close the app and open it again." : null} />}>
-        {/* If the font can't load, the system font is fine. */}
-        {ready && (loaded || failed) ? <Screens /> : <Waiting text={null} />}
+      <StoreProvider fallback={(load) => <Waiting text={load === "failed" ? t("load_failed") : null} />}>
+        {ready && languageReady ? <Screens /> : <Waiting text={null} />}
       </StoreProvider>
     </SafeAreaProvider>
   );
@@ -61,6 +60,8 @@ const GoalsIcon = icon("M6 21V4M6 4h12l-3 4 3 4H6");
 
 function Screens() {
   const colors = useColors();
+  const fonts = useFont();
+  const { t } = useLanguage();
   const { state } = useStore();
   const { bottom } = useSafeAreaInsets();
   if (state.name === null) return <Welcome />;
@@ -72,12 +73,12 @@ function Screens() {
         tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { height: 64 + bottom, paddingTop: 4, backgroundColor: colors.card, borderTopColor: colors.line },
-        tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 20 },
+        tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 20, top: 13 * fonts.shift },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: TodayIcon }} />
-      <Tabs.Screen name="calendar" options={{ title: "Calendar", tabBarIcon: CalendarIcon }} />
-      <Tabs.Screen name="goals" options={{ title: "Goals", tabBarIcon: GoalsIcon }} />
+      <Tabs.Screen name="index" options={{ title: t("today"), tabBarIcon: TodayIcon }} />
+      <Tabs.Screen name="calendar" options={{ title: t("calendar"), tabBarIcon: CalendarIcon }} />
+      <Tabs.Screen name="goals" options={{ title: t("goals"), tabBarIcon: GoalsIcon }} />
     </Tabs>
   );
 }

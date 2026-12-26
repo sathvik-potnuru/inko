@@ -1,4 +1,5 @@
 import type { Action, FixLast, LogSets, SetGoal } from "./actions";
+import { translate, type Language } from "./i18n";
 import { EXERCISES, type Exercise } from "./exercises";
 
 /**
@@ -121,8 +122,8 @@ export function exerciseName(id: string): string {
 }
 
 /** Finds exercises by name, by what people call them, or by muscle group. */
-export function searchExercises(query: string): readonly Exercise[] {
-  const simple = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export function searchExercises(query: string, language: Language = "en"): readonly Exercise[] {
+  const simple = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
   const q = simple(query);
   if (!q) return EXERCISES;
   const rank = (e: Exercise) => {
@@ -130,7 +131,7 @@ export function searchExercises(query: string): readonly Exercise[] {
     if (names.includes(q)) return 0;
     if (names.some((n) => n.startsWith(q))) return 1;
     if (names.some((n) => n.includes(q))) return 2;
-    return e.muscleGroup.startsWith(q) ? 3 : null;
+    return e.muscleGroup.startsWith(q) || simple(translate(language, e.muscleGroup)).startsWith(q) ? 3 : null;
   };
   return EXERCISES.map((e) => ({ e, r: rank(e) }))
     .filter((x): x is { e: Exercise; r: 0 | 1 | 2 | 3 } => x.r !== null)
@@ -201,10 +202,10 @@ function latest(sets: LoggedSet[]): LoggedSet | null {
 }
 
 /** "60 kg × 8", leaving out whatever wasn't recorded. */
-export function describeSet(set: Pick<LoggedSet, "reps" | "weight_kg">): string {
-  const weight = set.weight_kg === null ? null : `${set.weight_kg} kg`;
-  if (set.reps === null) return weight ?? "Done";
-  return weight ? `${weight} × ${set.reps}` : `${set.reps} reps`;
+export function describeSet(set: Pick<LoggedSet, "reps" | "weight_kg">, language: Language = "en"): string {
+  const weight = set.weight_kg === null ? null : translate(language, "kg", { n: set.weight_kg });
+  if (set.reps === null) return weight ?? translate(language, "done_set");
+  return weight ? `${weight} × ${set.reps}` : translate(language, "reps_only", { n: set.reps });
 }
 
 // ---- Changing the log ----
