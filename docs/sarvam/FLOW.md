@@ -54,6 +54,8 @@ flowchart TD
     class save,bulbul planned
 ```
 
+For what happens inside "Our checks", see [CHECKS.md](CHECKS.md).
+
 An answer to a question is handled as a new sentence for now. Inko will remember
 what it asked once the database is built.
 
@@ -70,4 +72,5 @@ what it asked once the database is built.
 | 7. Save | Database | Not built yet |
 | 8. Speak | Bulbul | Not built yet |
 
-More detail: [Saaras](SAARAS.md) and [Sarvam 105B](SARVAM_105B.md).
+More detail: [Saaras](SAARAS.md), [Sarvam 105B](SARVAM_105B.md) and
+[our checks](CHECKS.md).

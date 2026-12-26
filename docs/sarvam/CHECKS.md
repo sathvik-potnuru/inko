@@ -1,0 +1,145 @@
+# How Inko checks Sarvam 105B's answers
+
+Sarvam 105B only suggests an action. Our own code, in
+[check.ts](../../apps/api/src/actions/check.ts), decides whether to accept it. It
+is a guardrail: ordinary code with no AI, so the same input always gives the same
+result.
+
+We need it because 105B can make mistakes, and a wrong weight that is saved
+silently is hard to notice later.
+
+## Where it sits
+
+```mermaid
+flowchart LR
+    sentence(["Your sentence"]) --> llm["Sarvam 105B<br/>suggests an action"]
+    llm --> format["tools.ts<br/>is the format right?"]
+    format --> check["check.ts<br/>is the content believable?"]
+    sentence --> check
+    check --> result(["Action or question"])
+
+    classDef sarvam fill:#dbe7ff,stroke:#2f5fd0,color:#10224f
+    classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
+    class llm sarvam
+    class format,check ours
+```
+
+Your sentence goes to `check.ts` too, because it is the evidence that the answer
+is compared with.
+
+If the format is wrong, we ask 105B once more. If it is wrong again, Inko says
+"Samajh nahi aaya" and `check.ts` never runs.
+
+## How to use it
+
+The server calls one function, `checkActions`, after every answer from 105B:
+
+```ts
+const suggested = await chooseActions(transcript, options); // from 105B
+const result = checkActions(suggested, transcript, lastExerciseId);
+```
+
+| Input | What it is |
+|---|---|
+| `suggested` | The actions 105B chose |
+| `transcript` | What the person said or typed |
+| `lastExerciseId` | The exercise of the last entry. Always empty until we have a database |
+
+It gives back either actions or a question, never both:
+
+```ts
+{ actions: [ /* one or more */ ], question: null }
+{ actions: [], question: "which_exercise" }
+```
+
+Always use this result, never 105B's own answer.
+
+## The flow for logging sets
+
+```mermaid
+flowchart TD
+    start(["log_sets from 105B"]) --> kept{"Both numbers around<br/>'sorry' or 'nahi' kept?"}
+    kept -- Yes --> again["Ask: say it again"]
+    kept -- No --> exercise{"Exercise clear?"}
+    exercise -- No --> which["Ask: Which exercise?"]
+    exercise -- Yes --> extra{"Sets nobody<br/>mentioned?"}
+    extra -- Yes --> many["Ask: How many?"]
+    extra -- No --> count{"Set count said,<br/>or just 1?"}
+    count -- No --> many
+    count -- Yes --> said{"Reps and weight said?"}
+    said -- "One wasn't" --> drop["Remove that number"]
+    said -- Yes --> limits
+    drop --> limits{"Numbers possible?"}
+    limits -- No --> again
+    limits -- Yes --> accept(["Accept the action"])
+
+    classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
+    classDef ask fill:#fff0d6,stroke:#b7791f,color:#4a2f05
+    class kept,exercise,extra,count,said,drop,limits ours
+    class again,which,many ask
+```
+
+This is slightly simplified: the code checks whether each number is possible
+right after checking that it was said.
+
+If any part of a sentence needs a question, none of it goes through. That way,
+half a command is never saved.
+
+## What it checks for each action
+
+| Action | Check |
+|---|---|
+| `log_sets` | Everything in the flowchart above |
+| `fix_last` | Numbers that weren't said are removed. If nothing is left to change, Inko says it isn't sure |
+| `set_goal` | The target must have been said and be possible. A goal for sets also needs a clear exercise |
+| `undo_last`, `get_summary` | Nothing, because they carry no numbers |
+| `ask_user` | Becomes a question: off topic, or unclear |
+
+### Limits
+
+| Number | Most allowed |
+|---|---|
+| Sets | 20 |
+| Reps | 200 |
+| Weight | 600 kg |
+| Goal, sets in a day | 50 |
+| Goal, gym days in a week | 7 |
+
+Pounds are converted to kg, so 135 lb becomes 61.23 kg.
+
+## Examples
+
+These show what `check.ts` does when 105B gives each answer.
+
+| You say | 105B answers | Result |
+|---|---|---|
+| Bench 60 kilo 8 reps | 1 set, 8 reps, 60 kg | Accepted |
+| Bench 60 kilo 8 reps | 1 set, 8 reps, **80 kg** | 1 set, 8 reps, no weight |
+| Bench 8 reps | **4 sets**, 8 reps | "How many?" |
+| Woh wali machine pe 3 sets kiye | 3 sets, exercise unclear | "Which exercise?" |
+| Bench 900 kilo | 1 set, 900 kg | Say it again |
+| Bench press 10 count, sorry, 5 counts | 10 reps **and** 5 reps | Say it again |
+| Bench press 10 count, sorry, 5 counts | 5 reps | Accepted |
+
+In the second example, the code doesn't put 60 back. It never guesses, and a
+missing weight is easier to notice than a wrong one.
+
+## What it can't catch
+
+- **Saaras mishearing.** If you say 60 and Saaras writes 7, the 7 counts as said.
+- **Swapped numbers.** "60 reps at 8 kg" passes, because both numbers were said and
+  both are possible.
+- **The wrong exercise.** If you say squat and 105B picks deadlift, it passes. The
+  code checks that an exercise was chosen, not that it matches your words.
+- **Correction words it doesn't know.** It looks for a fixed list, such as
+  "sorry", "nahi", "illa" and "I mean".
+
+So the app must always show the result and make it easy to fix.
+
+## Code
+
+- [check.ts](../../apps/api/src/actions/check.ts): the checks
+- [numbers.ts](../../apps/api/src/actions/numbers.ts): finds the numbers that were said
+- [tools.ts](../../apps/api/src/actions/tools.ts): the format check
+- [check.test.ts](../../apps/api/test/check.test.ts): the tests. Run them with
+  `npm test`

@@ -69,6 +69,8 @@ If one part of a sentence needs a question, none of it goes through.
 **Example:** you say "Bench 8 reps" and 105B answers 8 reps at 60 kg. The 8 was
 said, so it stays. The 60 wasn't, so it is removed.
 
+For how this works step by step, with a flowchart, see [CHECKS.md](CHECKS.md).
+
 ## Results
 
 We first wrote 40 sentences in Hindi, English and Hinglish, each with the answer a
