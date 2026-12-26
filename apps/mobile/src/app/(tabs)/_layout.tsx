@@ -6,7 +6,7 @@ import { Icon, type IconName } from "../../components/ui";
 import { useStore } from "../../store";
 import { colors } from "../../theme";
 
-const TAB_HEIGHT = 58;
+const TAB_HEIGHT = 62;
 
 function tab(title: string, icon: IconName) {
   return {
@@ -39,7 +39,7 @@ export default function TabsLayout() {
             height: TAB_HEIGHT + insets.bottom,
             paddingTop: 6,
           },
-          tabBarLabelStyle: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+          tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontFamily: "Baloo2_600SemiBold" },
           sceneStyle: { backgroundColor: colors.bg },
         }}
       >

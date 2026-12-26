@@ -86,7 +86,7 @@ const s = themedStyles(() => ({
     borderRadius: radius.lg,
     backgroundColor: colors.card,
   },
-  name: { color: colors.text, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 },
+  name: { color: colors.text, fontSize: 20, fontWeight: "800" },
   muscles: { flexDirection: "row", gap: 3, marginTop: 4 },
   meta: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
   play: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", paddingLeft: 3, backgroundColor: colors.accent },

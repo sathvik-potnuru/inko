@@ -23,3 +23,13 @@ export function useStartWorkout() {
     );
   };
 }
+
+/** Opens the workout with the mic already listening. Starts an empty workout if none is going. */
+export function useSpeakSet() {
+  const router = useRouter();
+  return () => {
+    const { active, startWorkout } = useStore.getState();
+    if (!active) startWorkout();
+    router.push({ pathname: "/workout", params: { listen: "1" } });
+  };
+}

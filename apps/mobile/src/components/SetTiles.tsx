@@ -318,6 +318,6 @@ const s = themedStyles(() => ({
     backgroundColor: colors.cardRaised,
   },
   bigEditing: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  bigText: { fontSize: 40, lineHeight: 48, fontWeight: "800", color: colors.text, letterSpacing: -1.5, fontVariant: ["tabular-nums"] },
+  bigText: { fontSize: 40, lineHeight: 48, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
   bigLabel: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
 }));

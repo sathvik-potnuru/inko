@@ -1,5 +1,5 @@
 /** The workout in progress, full screen. Swipe down or tap the arrow to shrink it to a bar. */
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/Text";
@@ -20,6 +20,8 @@ import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 
 const REST_CHOICES = [0, 30, 60, 90, 120, 150, 180, 240, 300];
+
+const FIRST_EXAMPLE = "Lat pulldown 40 kilo, 10 reps";
 
 /** Shows people how to say a set, using the exercise they're on. */
 function exampleToSay(exercise: WorkoutExercise, workouts: Workout[], unit: Unit): string | undefined {
@@ -150,10 +152,10 @@ export default function WorkoutScreen() {
             </View>
           ))}
         </View>
-        <Text style={s.progressText}>
+        <View style={{ flexDirection: "row", gap: space.sm }}>
           <Text style={s.clock}>{formatClock((now - new Date(active.startedAt).getTime()) / 1000)}</Text>
-          {`   ${doneSets} of ${allSets} sets · ${formatVolume(workoutVolume(active), unit)}`}
-        </Text>
+          <Text style={s.progressText}>{`${doneSets} of ${allSets} sets · ${formatVolume(workoutVolume(active), unit)}`}</Text>
+        </View>
       </View>
 
       <ScrollView
@@ -325,12 +327,19 @@ function BottomBar({ bottom, current }: { bottom: number; current: WorkoutExerci
   const keypadOpen = useKeypadOpen();
   const workouts = useStore((s) => s.workouts);
   const unit = useStore((s) => s.profile.unit);
+  const router = useRouter();
+  const { listen } = useLocalSearchParams<{ listen?: string }>();
+  const [listenNow] = useState(listen === "1");
+  // Cleared so reloading the page doesn't turn the mic on again.
+  useEffect(() => {
+    if (listen) router.setParams({ listen: undefined });
+  }, [listen, router]);
   return (
     <View style={[s.bottomBar, keypadOpen && { display: "none" }]} pointerEvents="box-none">
       <RestBar bottom={voiceAvailable ? 0 : bottom} />
       {voiceAvailable ? (
         <View style={[s.voice, { paddingBottom: bottom + space.md }]}>
-          <VoiceBar example={current ? exampleToSay(current, workouts, unit) : undefined} />
+          <VoiceBar example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} />
         </View>
       ) : null}
     </View>
@@ -374,13 +383,14 @@ const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   kicker: { fontSize: 10, fontWeight: "700", color: colors.textFaint, letterSpacing: 1 },
-  name: { color: colors.text, fontSize: 19, fontWeight: "800", paddingVertical: 0, letterSpacing: -0.3 },
+  name: { color: colors.text, fontSize: 19, fontWeight: "800", paddingVertical: 0 },
   progress: { paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
   segments: { flexDirection: "row", gap: 4 },
   segment: { height: 6, borderRadius: 3, backgroundColor: colors.cardRaised, overflow: "hidden" },
   segmentFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
   progressText: { color: colors.textMuted, fontSize: 14, fontVariant: ["tabular-nums"] },
-  clock: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  /** Fixed width, because Baloo's digits differ in width and would push the text after them. */
+  clock: { minWidth: 40, color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   muscleBar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
   closed: {
     flexDirection: "row",
@@ -397,7 +407,7 @@ const s = themedStyles(() => ({
   closedCount: { color: colors.textMuted, fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
   block: { marginBottom: space.sm, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.lg },
   blockHead: { flexDirection: "row", alignItems: "center", gap: space.md },
-  exName: { color: colors.text, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+  exName: { color: colors.text, fontSize: 22, fontWeight: "800" },
   exMuscle: { color: colors.textMuted, fontSize: 13, marginTop: 1 },
   exMenu: { flexDirection: "row", gap: space.sm },
   notes: { color: colors.text, fontSize: 14, paddingVertical: 4 },
@@ -427,6 +437,6 @@ const s = themedStyles(() => ({
     overflow: "hidden",
   },
   restFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: colors.accentSoft },
-  restClock: { color: colors.text, fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  restClock: { minWidth: 48, color: colors.text, fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] },
   restButton: { paddingHorizontal: space.sm },
 }));

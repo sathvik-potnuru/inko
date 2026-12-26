@@ -82,7 +82,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 17 | Discard | A workout can be discarded from its header (bin icon), from the bottom of the workout, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
 | 19 | Home views | Home's title is a dropdown: **Home** (default) or **Community** (workouts from people you follow and your groups). Community shows **sample data** until sign-in and friends exist (`src/lib/community.ts`). |
-| 20 | Font | Inter, through `components/Text.tsx`. Import Text and TextInput from there, not from react-native. |
+| 20 | Font | Baloo 2, through `components/Text.tsx`: friendlier than Inter, and Hindi and English come from the same font. Import Text and TextInput from there, not from react-native. |
 | 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. |
 | 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are tiles, and one exercise is open at a time (`components/SetTiles.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
@@ -94,8 +94,8 @@ screen and can be shrunk to a bar above the tabs.
 
 | Screen | What it does |
 |---|---|
-| Welcome | First start only: name and weekly goal |
-| Home | Dropdown Home / Community. Home: weekly goal ring, this week's days, streak, Start workout, Inko's nudge, routines, recent workouts. Community: groups, feed filtered by All / Following / Groups |
+| Welcome | First start only: name and weekly goal. The greeting changes every 5 seconds: English, Telugu, Hindi |
+| Home | Dropdown Home / Community. Home: weekly goal ring, this week's days, streak, Start workout, a mic button that opens a workout already listening, Inko's nudge, routines, recent workouts. Community: groups, feed filtered by All / Following / Groups |
 | Train | Routines (tap to edit or delete, round button to start), start without a routine, exercise library |
 | Active workout | Mic button; a progress strip with one part per exercise; one exercise open at a time with its sets as tiles and the current set in large numbers; the rest as one-line rows; set types; rest timer; notes; finish or discard |
 | Workout summary | Time, volume, sets, PRs reached, sets per muscle |
@@ -109,7 +109,6 @@ screen and can be shrunk to a bar above the tabs.
 
 **Voice** (the mic button on the active workout is done)
 - "Start push one" / "start pull one" starts a saved routine by its name.
-- Speaking a set with no workout open starts a session automatically.
 - Routine names are said the way they're written: "start push one" → **Push 1**.
 - Inko speaks a short summary after a workout (Bulbul).
 - Language and voice settings in Me.

@@ -1,14 +1,37 @@
 /** First screen on a new install: asks for a name, then opens Home. */
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Text, TextInput } from "../components/Text";
+import { TELUGU, Text, TextInput } from "../components/Text";
 import { Button } from "../components/ui";
 import { useStore } from "../store";
 import { colors, radius, space, themedStyles } from "../theme";
 
 const GOALS = [2, 3, 4, 5, 6];
+
+/** Inko says hello in each language in turn, English first. */
+const GREETINGS = [
+  { hello: "Hi there!", lead: "I'm Inko, your gym buddy. I'll remember every set. You just lift." },
+  { hello: "నమస్తే!", lead: "నేను Inko, నీ జిమ్ బడ్డీని. ప్రతి set నేను గుర్తుంచుకుంటాను, నువ్వు లిఫ్ట్ చెయ్యి చాలు.", font: TELUGU },
+  { hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।" },
+];
+const GREETING_MS = 5000;
+
+function Greeting() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setIndex((i) => (i + 1) % GREETINGS.length), GREETING_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const { hello, lead, font } = GREETINGS[index]!;
+  return (
+    <View style={s.greeting}>
+      <Text style={[s.hello, font && { fontFamily: font.title }]}>{hello}</Text>
+      <Text style={[s.lead, font && { fontFamily: font.text }]}>{lead}</Text>
+    </View>
+  );
+}
 
 export default function Welcome() {
   const router = useRouter();
@@ -36,10 +59,7 @@ export default function Welcome() {
         <Text style={s.wordmark}>inko</Text>
       </View>
 
-      <View style={{ gap: space.sm }}>
-        <Text style={s.hello}>नमस्ते!</Text>
-        <Text style={s.lead}>मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।</Text>
-      </View>
+      <Greeting />
 
       <View style={s.form}>
         <Text style={s.label}>What should I call you?</Text>
@@ -83,9 +103,11 @@ const s = themedStyles(() => ({
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
   logo: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   logoText: { color: colors.onAccent, fontSize: 20, fontWeight: "800" },
-  wordmark: { color: colors.text, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  hello: { color: colors.text, fontSize: 34, fontWeight: "800", letterSpacing: -1 },
-  lead: { color: colors.textMuted, fontSize: 16, lineHeight: 23 },
+  wordmark: { color: colors.text, fontSize: 22, fontWeight: "800" },
+  /** Tall enough for the longest greeting, so the form below never moves. */
+  greeting: { minHeight: 136, gap: space.xs },
+  hello: { color: colors.text, fontSize: 34, lineHeight: 52, fontWeight: "800" },
+  lead: { color: colors.textMuted, fontSize: 16, lineHeight: 26 },
   form: { gap: space.sm, marginTop: space.md },
   label: { color: colors.text, fontSize: 15, fontWeight: "600" },
   input: {

@@ -162,7 +162,7 @@ const s = themedStyles(() => ({
   avatarText: { fontSize: 14, fontWeight: "800" },
   name: { color: colors.text, fontSize: 15, fontWeight: "700" },
   when: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
-  title: { color: colors.text, fontSize: 18, fontWeight: "800", marginTop: space.xs, letterSpacing: -0.3 },
+  title: { color: colors.text, fontSize: 18, fontWeight: "800", marginTop: space.xs },
   note: { color: colors.text, fontSize: 14 },
   stats: { flexDirection: "row", paddingVertical: space.sm },
   statLabel: { color: colors.textMuted, fontSize: 12 },

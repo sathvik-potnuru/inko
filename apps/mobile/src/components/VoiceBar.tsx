@@ -50,8 +50,11 @@ interface Note {
 /** Long enough to read. Questions and problems stay until the next tap. */
 const GOOD_NOTE_MS = 8000;
 
-/** @param example a set to say, shown on the button so people know what to try */
-export function VoiceBar({ example }: { example?: string }) {
+/**
+ * @param example a set to say, shown on the button so people know what to try
+ * @param listenNow starts recording as soon as the screen opens (Home's mic button)
+ */
+export function VoiceBar({ example, listenNow = false }: { example?: string; listenNow?: boolean }) {
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
   const mounted = useRef(true);
@@ -117,6 +120,13 @@ export function VoiceBar({ example }: { example?: string }) {
     },
     (text) => setNote({ text, tone: "bad" }),
   );
+
+  const listened = useRef(false);
+  useEffect(() => {
+    if (!listenNow || listened.current) return;
+    listened.current = true;
+    void recorder.start();
+  }, [listenNow, recorder]);
 
   const undo = () => {
     const { active } = useStore.getState();
@@ -232,6 +242,6 @@ const s = themedStyles(() => ({
   micLabel: { flexShrink: 1 },
   micExample: { color: colors.onAccent, opacity: 0.8, fontSize: 13, fontWeight: "500", marginTop: 1 },
   liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.onRecording, marginLeft: space.sm },
-  liveTime: { color: colors.onRecording, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  liveTime: { minWidth: 40, color: colors.onRecording, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
   micText: { color: colors.onAccent, fontSize: 17, fontWeight: "800" },
 }));

@@ -5,14 +5,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { DialogHost } from "../components/Dialog";
 import { Keypad } from "../components/Keypad";
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-  Text,
-} from "../components/Text";
+import { fontFiles, Text } from "../components/Text";
 import { boot } from "../db/persist";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
@@ -20,13 +13,7 @@ import { colors, font, MAX_WIDTH, setScheme, themedStyles } from "../theme";
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
-  const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
-  });
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
 
   const choice = useStore((st) => st.theme);
   const phone = useColorScheme() === "light" ? "light" : "dark";

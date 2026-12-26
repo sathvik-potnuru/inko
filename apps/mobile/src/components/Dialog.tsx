@@ -95,7 +95,7 @@ const s = themedStyles(() => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  title: { fontSize: 19, fontWeight: "700", color: colors.text, letterSpacing: -0.3 },
+  title: { fontSize: 19, fontWeight: "700", color: colors.text },
   message: { fontSize: 15, color: colors.textMuted, lineHeight: 21 },
   buttons: { flexDirection: "row", gap: space.sm, marginTop: space.md },
   button: { paddingVertical: 13, borderRadius: radius.md, alignItems: "center" },

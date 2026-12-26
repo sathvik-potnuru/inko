@@ -208,7 +208,7 @@ export const styles = themedStyles(() => ({
   section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.xl, marginBottom: space.md, minHeight: 28 },
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, gap: 6 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
-  statValue: { fontSize: 22, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"], letterSpacing: -0.5 },
+  statValue: { fontSize: 22, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   empty: { alignItems: "center", gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.lg },

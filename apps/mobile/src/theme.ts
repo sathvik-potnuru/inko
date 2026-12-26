@@ -124,8 +124,8 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
 
 export const font = themedStyles(() => ({
-  title: { fontSize: 28, fontWeight: "800", color: colors.text, letterSpacing: -0.6 },
-  heading: { fontSize: 17, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  title: { fontSize: 28, fontWeight: "800", color: colors.text },
+  heading: { fontSize: 17, fontWeight: "700", color: colors.text },
   body: { fontSize: 15, color: colors.text, lineHeight: 21 },
   small: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
   tiny: { fontSize: 11, color: colors.textMuted, fontWeight: "600", letterSpacing: 0.4 },

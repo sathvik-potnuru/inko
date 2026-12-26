@@ -204,6 +204,6 @@ const s = themedStyles(() => ({
   block: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, marginBottom: space.lg },
   head: { flexDirection: "row", alignItems: "center" },
   muscleBar: { width: 4, height: 24, borderRadius: 2, marginRight: space.md },
-  exName: { flex: 1, color: colors.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
+  exName: { flex: 1, color: colors.text, fontSize: 19, fontWeight: "800" },
   rest: { color: colors.accent, fontSize: 13, fontWeight: "600", marginVertical: space.sm },
 }));

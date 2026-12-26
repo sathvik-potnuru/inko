@@ -9,7 +9,7 @@ import { Button, Card, Empty, Icon, Screen, SectionTitle } from "../../component
 import { WorkoutCard } from "../../components/WorkoutCard";
 import { exerciseById } from "../../lib/exercises";
 import { dayKey, daysThisWeek, trainedDays, weekStart, weekStreak } from "../../lib/stats";
-import { useStartWorkout } from "../../lib/useStartWorkout";
+import { useSpeakSet, useStartWorkout } from "../../lib/useStartWorkout";
 import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore } from "../../store";
 import { colors, font, radius, space, themedStyles } from "../../theme";
@@ -97,6 +97,7 @@ const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 function HomeFeed() {
   const router = useRouter();
   const start = useStartWorkout();
+  const speak = useSpeakSet();
   const profile = useStore((st) => st.profile);
   const workouts = useStore((st) => st.workouts);
   const routines = useStore((st) => st.routines);
@@ -154,10 +155,20 @@ function HomeFeed() {
         style={{ marginTop: space.md }}
       />
       {voiceAvailable ? (
-        <View style={s.voiceHint}>
-          <Icon name="mic-outline" size={15} color={colors.textMuted} />
-          <Text style={font.small}>In a workout, tap the mic to log sets by voice.</Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Log a set by voice"
+          onPress={speak}
+          style={({ pressed }) => [s.voice, pressed && { opacity: 0.7 }]}
+        >
+          <View style={s.voiceIcon}>
+            <Icon name="mic" size={22} color={colors.onAccent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={font.heading}>Tap and speak</Text>
+            <Text style={font.small}>“Lat pulldown 40 kilo, 10 reps”</Text>
+          </View>
+        </Pressable>
       ) : null}
 
       <View style={s.inko}>
@@ -219,7 +230,18 @@ function greeting() {
 }
 
 const s = themedStyles(() => ({
-  voiceHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: space.sm },
+  voice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    marginTop: space.md,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+  },
+  voiceIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.sm },
   switcher: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 },
   me: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardRaised, alignItems: "center", justifyContent: "center" },
