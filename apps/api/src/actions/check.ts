@@ -1,4 +1,4 @@
-import type { Action, Question, SetGroup } from "@inko/shared";
+import { EXERCISES, type Action, type Question, type SetGroup } from "@inko/shared";
 import { numbersSaid } from "./numbers";
 import type { RawAction } from "./tools";
 
@@ -72,7 +72,8 @@ function checkOne(
           (group): SetGroup => ({
             // "Bench 60 kilo, 8 reps" means one set, although nobody says "one".
             sets: group.sets === 1 ? 1 : required(group.sets, said, LIMITS.sets),
-            reps: optional(group.reps, said, LIMITS.reps),
+            // "Plank 60 seconds" is a time. The model has only reps to put it in.
+            reps: TIMED.has(raw.exercise_id ?? "") ? null : optional(group.reps, said, LIMITS.reps),
             weight_kg: weightInKg(group.weight, group.unit, said),
           }),
         ),
@@ -180,6 +181,42 @@ function refuseReplacedNumbers(raw: RawAction[], sentence: string): void {
       if (keptOld && keptNew) throw new NeedsAnswer("check_number");
     }
   }
+}
+
+// Words that show the person really is changing something they said before.
+const CHANGE =
+  /(?<![\p{L}\p{M}])(?:no|not|wrong|change|fix|correct|instead|should|galat|badlo|badal|nahin?|गलत|ग़लत|बदलो|बदल|தப்பு|மாத்து|மாற்று)(?![\p{L}\p{M}])/iu;
+
+/** Exercises counted in seconds, not reps. */
+const TIMED = new Set<string>(EXERCISES.filter((e) => "kind" in e && e.kind === "duration").map((e) => e.id));
+
+// Longest names first, so "bench press" isn't cut short to "bench".
+const EXERCISE_BY_NAME = new Map(EXERCISES.flatMap((e) => [e.name, ...e.aliases].map((name) => [name.toLowerCase(), e.id] as const)));
+const EXERCISE_NAMES = new RegExp(
+  `(?<![\\p{L}\\p{M}])(?:${[...EXERCISE_BY_NAME.keys()].sort((a, b) => b.length - a.length).join("|")})(?![\\p{L}\\p{M}])`,
+  "giu",
+);
+
+/**
+ * Spots a new set that is about to replace a saved one.
+ *
+ * After a bench set, the model once read "Bench 70 kilo" as a change to that
+ * set. Someone correcting themselves says so ("nahi", "galat"), or leaves the
+ * exercise out ("65 kilo tha"). Naming the exercise with no such word is how a
+ * new set sounds. A saved weight that was replaced silently may never be noticed.
+ *
+ * It knows only the English exercise names, which is how Saaras writes them.
+ *
+ * @param waitingFor the exercise whose reps Inko just asked for, or null. Naming
+ *   that one is an answer ("bench 8 reps"). Naming another is still a new set:
+ *   "Plank 60 seconds" was once saved as 60 reps of bench.
+ */
+export function looksLikeNewSet(raw: RawAction[], sentence: string, waitingFor: string | null = null): boolean {
+  if (!raw.some((action) => action.type === "fix_last")) return false;
+  const text = sentence.normalize("NFC");
+  const corrects = CHANGE.test(text) || text.search(CORRECTION) >= 0;
+  const named = [...text.matchAll(EXERCISE_NAMES)].map(([name]) => EXERCISE_BY_NAME.get(name.toLowerCase()));
+  return !corrects && named.some((id) => id !== waitingFor);
 }
 
 /** Splits at commas and full stops, but not inside a number such as 7.5. */

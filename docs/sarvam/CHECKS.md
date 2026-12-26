@@ -32,7 +32,8 @@ If the format is wrong, we ask 105B once more. If it is wrong again, Inko says
 
 ## How to use it
 
-The server calls one function, `checkActions`, after every answer from 105B:
+The server calls `understand`, in [understand.ts](../../apps/api/src/understand.ts).
+It asks 105B, then passes the answer to `checkActions`:
 
 ```ts
 const suggested = await chooseActions(transcript, options); // from 105B
@@ -43,7 +44,7 @@ const result = checkActions(suggested, transcript, lastExerciseId);
 |---|---|
 | `suggested` | The actions 105B chose |
 | `transcript` | What the person said or typed |
-| `lastExerciseId` | The exercise of the last entry. Always empty until we have a database |
+| `lastExerciseId` | The exercise of the last entry. Empty if nothing was said yet in this workout |
 
 It gives back either actions or a question, never both:
 
@@ -124,6 +125,21 @@ These show what `check.ts` does when 105B gives each answer.
 In the second example, the code doesn't put 60 back. It never guesses, and a
 missing weight is easier to notice than a wrong one.
 
+## A new set must not replace the last one
+
+After a bench set, 105B read "Bench 70 kilo" as a change to that set, so a saved
+weight would have been replaced. People who correct themselves say so ("nahi",
+"galat") or leave the exercise out ("65 kilo tha").
+
+So if 105B wants to change the last set, but the sentence names an exercise and has
+no correction word, we ask 105B again without telling it about the last set. If it
+still wants a change, Inko asks the person. The same happens while Inko waits for
+missing reps, if the sentence names a different exercise. This costs a second request, only in
+this case.
+
+We first tried one more line in the instructions. It fixed this sentence but made
+others worse, so we took it out.
+
 ## What it can't catch
 
 - **Saaras mishearing.** If you say 60 and Saaras writes 7, the 7 counts as said.
@@ -134,11 +150,17 @@ missing weight is easier to notice than a wrong one.
 - **Correction words it doesn't know.** It looks for a fixed list, such as
   "sorry", "nahi", "illa" and "I mean".
 
+- **105B changing its mind.** The same sentence can get a different answer on
+  another day. Our 8 untuned corrections scored between 5 and 8 in repeated runs. The
+  worst miss read "Bench press 12 count, மன்னிக்கவும், 10 count" as a change to the
+  last set, which would alter a saved set if there is one.
+
 So the app must always show the result and make it easy to fix.
 
 ## Code
 
 - [check.ts](../../apps/api/src/actions/check.ts): the checks
+- [understand.ts](../../apps/api/src/understand.ts): asks 105B, and asks again if needed
 - [numbers.ts](../../apps/api/src/actions/numbers.ts): finds the numbers that were said
 - [tools.ts](../../apps/api/src/actions/tools.ts): the format check
 - [check.test.ts](../../apps/api/test/check.test.ts): the tests. Run them with

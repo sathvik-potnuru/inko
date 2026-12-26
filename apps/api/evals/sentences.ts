@@ -1,5 +1,4 @@
-import type { Action, Question } from "@inko/shared";
-import type { CommandContext } from "../src/sarvam/llm";
+import type { Action, CommandContext, Question } from "@inko/shared";
 
 /**
  * Sentences with the answer a person would expect: 40 everyday ones, then 20
@@ -122,4 +121,25 @@ export const UNSEEN_CORRECTIONS: Example[] = [
   { say: "Push-ups 20, sorry 25 reps", state: squats2, expect: [log("push_up", [[1, 25, null]])] },
   { say: "Incline bench nahi flat bench 60 kilo 8 reps", expect: [log("flat_barbell_bench", [[1, 8, 60]])] },
   { say: "Squat 100 kilo 5 reps, galti se bola, 3 reps", expect: [log("back_squat", [[1, 3, 100]])] },
+];
+
+/**
+ * A new set of the exercise that was just logged. Inko once read "Bench 70
+ * kilo" as a change to the last bench set, which replaced a saved weight. The
+ * last three really are changes, so they must stay changes.
+ */
+export const NEXT_SETS: Example[] = [
+  { say: "Bench 70 kilo", state: bench1, expect: [log("flat_barbell_bench", [[1, null, 70]])] },
+  { say: "Bench 70 kilo 6 reps", state: bench1, expect: [log("flat_barbell_bench", [[1, 6, 70]])] },
+  { say: "Bench press 8 reps", state: bench1, expect: [log("flat_barbell_bench", [[1, 8, null]])] },
+  { say: "Squat 90 kilo", state: squats2, expect: [log("back_squat", [[1, null, 90]])] },
+  { say: "Squats 5 reps ho gaye", state: squats2, expect: [log("back_squat", [[1, 5, null]])] },
+  { say: "Bench 65 kg, 8 reps हो गए।", state: bench1, expect: [log("flat_barbell_bench", [[1, 8, 65]])] },
+  { say: "10 more reps at 60 kilo", state: bench1, expect: [log("flat_barbell_bench", [[1, 10, 60]])] },
+  // Inko is waiting for the bench reps, but these are about another exercise.
+  { say: "Plank 60 seconds", state: { ...bench1, inko_just_asked: "reps" }, expect: [log("plank", [[1, null, null]])] },
+  { say: "Squat 80 kilo 5 reps", state: { ...bench1, inko_just_asked: "reps" }, expect: [log("back_squat", [[1, 5, 80]])] },
+  { say: "No, bench was 70 kilo", state: bench1, expect: [fix({ weight_kg: 70 })] },
+  { say: "Bench galat hai, 65 kilo tha", state: bench1, expect: [fix({ weight_kg: 65 })] },
+  { say: "Change the bench to 12 reps", state: bench1, expect: [fix({ reps: 12 })] },
 ];

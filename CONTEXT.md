@@ -14,8 +14,8 @@ A gym tracker that **works like Hevy and doesn't look like it**: workout
 sessions, routines, set tables, rest timer, exercise history, PRs, calendar and
 stats. It's dark only, with Inko's own coral accent.
 
-We build the **touch version first**. Voice comes once the touch app is solid,
-and it fills in the same set rows that touch does.
+We built the **touch version first**. Voice fills in the same set rows that
+touch does.
 
 ---
 
@@ -26,7 +26,7 @@ and it fills in the same set rows that touch does.
 | App | Expo (React Native) + TypeScript, Expo Router | One codebase for Android and web |
 | Offline database | SQLite on the phone (`expo-sqlite`, `apps/mobile/src/db`) | Holds workouts, routines, the workout in progress and the sync queue; works with no internet |
 | App state | Zustand (`apps/mobile/src/store.ts`) | What the screens read; loaded from SQLite at start and written back on every change |
-| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Holds the Sarvam key, turns speech into text, and later picks the action and speaks the reply |
+| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Holds the Sarvam key, turns speech into text and picks the action. Later it also speaks the reply |
 | Database and login | Supabase (Postgres + Auth) | Guest login now; keeps a copy of every workout and routine |
 | Shared code | `packages/shared` | Exercise list and the types the app and server both use |
 | Sharing the web app | Cloudflare (static export of the Expo web build) | A link anyone can open |
@@ -40,7 +40,7 @@ Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works of
    v
 Supabase (save_workout / save_routine functions, row-level security)
    ^
-   |  later: the Hono server reads it for voice commands and the buddy call
+   |  later: the Hono server reads it for the buddy call
 Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 ```
 
@@ -50,6 +50,9 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 - **Supabase keeps a copy.** Each change goes into a queue that is sent when
   the app is online and Supabase keys are set. Without keys, the app runs
   fully on the phone. That's how it runs until the Supabase account exists.
+- **Voice changes are made on the phone.** The app sends a clip and a short
+  description of the workout. The server answers with actions, and the app
+  applies them (`apps/mobile/src/lib/voice.ts`). The server saves nothing.
 - **The app talks to Supabase directly** for plain saving, with row-level
   security so each person only reaches their own rows. **Hono is only for
   Sarvam**, because the Sarvam key must never be in the app.
@@ -91,7 +94,7 @@ screen and can be shrunk to a bar above the tabs.
 | Welcome | First start only: name and weekly goal |
 | Home | Dropdown Home / Community. Home: weekly goal ring, this week's days, streak, Start workout, Inko's nudge, routines, recent workouts. Community: groups, feed filtered by All / Following / Groups |
 | Train | Start an empty workout, routines (create, edit, start, delete), exercise library |
-| Active workout | Timer, total volume and set count; set table (Set, Previous, kg, Reps, tick); set types; rest timer; notes; finish or discard |
+| Active workout | Mic button; timer, total volume and set count; set table (Set, Previous, kg, Reps, tick); set types; rest timer; notes; finish or discard |
 | Workout summary | Time, volume, sets, PRs reached, sets per muscle |
 | Exercise detail | Best numbers, estimated max chart, every past set, next-weight suggestion |
 | Progress | Stat tiles, weekly volume chart, month calendar, sets per muscle, recent PRs, workout history |
@@ -101,8 +104,7 @@ screen and can be shrunk to a bar above the tabs.
 
 ## Later (agreed, not built yet)
 
-**Voice, after the touch app is done**
-- Mic button on the active workout. Saying a set fills in and ticks the next row.
+**Voice** (the mic button on the active workout is done)
 - "Start push one" / "start pull one" starts a saved routine by its name.
 - Speaking a set with no workout open starts a session automatically.
 - Routine names are said the way they're written: "start push one" → **Push 1**.

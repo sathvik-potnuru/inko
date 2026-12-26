@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeKeypad, useKeypadOpen } from "../components/Keypad";
 import { ScrollIntoViewContext, SetTable } from "../components/SetTable";
 import { useKeypadScroll } from "../components/useKeypadScroll";
+import { VoiceBar } from "../components/VoiceBar";
 import { Button, Empty, Icon, IconButton } from "../components/ui";
 import { exerciseById, MUSCLE_LABEL } from "../lib/exercises";
 import { formatClock, formatRest, formatVolume } from "../lib/format";
@@ -14,6 +15,7 @@ import { showDialog } from "../components/Dialog";
 import { buzz, confirm, useNow } from "../lib/platform";
 import { previousSets, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { WorkoutExercise } from "../lib/types";
+import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space } from "../theme";
 
@@ -25,7 +27,7 @@ export default function WorkoutScreen() {
   const active = useStore((s) => s.active);
   const unit = useStore((s) => s.profile.unit);
   const now = useNow();
-  const keypad = useKeypadScroll(200);
+  const keypad = useKeypadScroll(voiceAvailable ? 300 : 200);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   if (!active) {
@@ -140,7 +142,7 @@ export default function WorkoutScreen() {
         </ScrollIntoViewContext.Provider>
       </ScrollView>
 
-      <RestBar bottom={insets.bottom} />
+      <BottomBar bottom={insets.bottom} />
     </View>
   );
 }
@@ -236,10 +238,27 @@ function ExerciseBlock({ exercise, first, last }: { exercise: WorkoutExercise; f
   );
 }
 
+/**
+ * The rest timer with the mic under it. The keypad takes this spot while it's
+ * open. The bar is only hidden then, so the timer and a recording keep running.
+ */
+function BottomBar({ bottom }: { bottom: number }) {
+  const keypadOpen = useKeypadOpen();
+  return (
+    <View style={[s.bottomBar, keypadOpen && { display: "none" }]} pointerEvents="box-none">
+      <RestBar bottom={voiceAvailable ? 0 : bottom} />
+      {voiceAvailable ? (
+        <View style={[s.voice, { paddingBottom: bottom + space.md }]}>
+          <VoiceBar />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Counts down the rest between sets. Buzzes when it's time for the next set. */
 function RestBar({ bottom }: { bottom: number }) {
   const rest = useStore((s) => s.rest);
-  const keypadOpen = useKeypadOpen();
   const now = useNow(250);
   const buzzed = useRef<number | null>(null);
   const left = rest ? Math.ceil((rest.endsAt - now) / 1000) : 0;
@@ -252,8 +271,7 @@ function RestBar({ bottom }: { bottom: number }) {
     }
   }, [rest, left]);
 
-  // The keypad takes this spot while it's open; the timer keeps running.
-  if (!rest || left <= 0 || keypadOpen) return null;
+  if (!rest || left <= 0) return null;
   const progress = Math.min(1, Math.max(0, left / rest.totalSeconds));
   const { adjustRest, stopRest } = useStore.getState();
 
@@ -299,11 +317,9 @@ const s = StyleSheet.create({
   notes: { color: colors.text, fontSize: 14, paddingVertical: 6, marginTop: space.sm },
   restChip: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginBottom: space.sm },
   restText: { color: colors.accent, fontSize: 13, fontWeight: "600" },
+  bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  voice: { backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingTop: space.md },
   rest: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: colors.cardRaised,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,

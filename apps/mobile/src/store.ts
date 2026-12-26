@@ -36,6 +36,8 @@ interface Actions {
   /** Keeps ticked sets only. Returns the saved workout's id, or null if nothing was ticked. */
   finishWorkout(): string | null;
   updateActive(patch: Partial<Pick<Workout, "name" | "notes">>): void;
+  /** Used by voice, which works out the whole new workout itself. Ignored if another workout is going. */
+  replaceActive(workout: Workout): void;
   addExercises(exerciseIds: string[]): void;
   removeExercise(workoutExerciseId: string): void;
   moveExercise(workoutExerciseId: string, by: -1 | 1): void;
@@ -168,6 +170,10 @@ export const useStore = create<Store>()((set, get) => {
 
     updateActive(patch) {
       set((s) => (s.active ? { active: { ...s.active, ...patch } } : {}));
+    },
+
+    replaceActive(workout) {
+      set((s) => (s.active?.id === workout.id ? { active: workout } : {}));
     },
 
     addExercises(ids) {

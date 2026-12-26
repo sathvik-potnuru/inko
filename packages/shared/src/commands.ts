@@ -18,6 +18,20 @@ export const SPEECH_LANGUAGES = [
 ] as const;
 export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
 
+/**
+ * What the app already knows, sent with each command so that "nahi, 10 reps"
+ * can mean the last set. It holds no name or user ID on purpose.
+ */
+export interface CommandContext {
+  /** Ticked sets in the current workout. */
+  today: Array<{ exercise_id: string; sets: number }>;
+  goals: Array<{ kind: "day_sets" | "week_days"; exercise_id: string | null; target: number }>;
+  /** The last thing logged by voice, if it can still be changed. */
+  last_command: { exercise_id: string; sets_added: number } | null;
+  /** Set when Inko is waiting for a missing number. */
+  inko_just_asked: "reps" | "weight" | null;
+}
+
 /** Every problem the app needs to show a message for. */
 export type CommandErrorCode =
   | "bad_request" // the app sent something malformed: a bug, not the user's fault

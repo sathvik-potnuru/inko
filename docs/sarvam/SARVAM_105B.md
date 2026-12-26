@@ -16,7 +16,7 @@ enough. For the flowcharts, see [FLOW.md](FLOW.md).
 |---|---|
 | Instructions | For example, "use only numbers the speaker said" |
 | Our 42 exercises and their other names | So "bench" becomes `flat_barbell_bench` |
-| Today's sets, goals and the last entry | So "10 reps the" knows what to fix. Empty until we have a database |
+| Today's sets, goals and the last entry | So "10 reps the" knows what to fix. The app sends this from the current workout |
 | The sentence, and the numbers our code found in it | Our code reads words like "saath" (60) more reliably than the model |
 
 We don't send the person's name or ID.
@@ -36,8 +36,8 @@ calling.
 | `ask_user` | Off topic, or not clear | "Aaj mausam kaisa hai?" |
 
 A short list means fewer mistakes, and a sentence can never trigger something we
-didn't allow. Inko recognises all six, but doesn't carry them out yet because
-there is no database.
+didn't allow. The app carries out logging, fixing and undoing. It says that goals
+and summaries come later.
 
 ## Settings
 
@@ -125,5 +125,5 @@ The first run got 33 of 40.
 - [tools.ts](../../apps/api/src/actions/tools.ts): the six actions
 - [numbers.ts](../../apps/api/src/actions/numbers.ts): finds numbers in a sentence
 - [check.ts](../../apps/api/src/actions/check.ts): the checks
-- [sentences.ts](../../apps/api/evals/sentences.ts): the 60 test sentences. Run
+- [sentences.ts](../../apps/api/evals/sentences.ts): the 72 test sentences. Run
   them with `npm run eval`

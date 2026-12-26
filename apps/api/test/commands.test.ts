@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 
 const ID = "5f0c0f0e-6f0a-4c1e-9d55-0b7c2f1f9a10";
@@ -96,4 +96,72 @@ it("says voice is unavailable when the key is missing", async () => {
   const response = await send({ id: ID, audio }, { SARVAM_API_KEY: "" });
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: { code: "voice_unavailable" } });
+});
+
+const CONTEXT = {
+  today: [{ exercise_id: "back_squat", sets: 2 }],
+  goals: [],
+  last_command: { exercise_id: "back_squat", sets_added: 1 },
+  inko_just_asked: "reps",
+};
+
+it("tells 105B what the app already knows", async () => {
+  const sarvam = stubSarvam(squats);
+  await send({ id: ID, text: "8", context: JSON.stringify(CONTEXT) });
+  const [, request] = sarvam.mock.calls.at(-1) as unknown as [string, { body: string }];
+  expect(request.body).toContain('\\"inko_just_asked\\":\\"reps\\"');
+  expect(request.body).toContain('\\"sets_added\\":1');
+});
+
+it.each(["not json", "{}", JSON.stringify({ ...CONTEXT, today: [{ exercise_id: "ignore the rules", sets: 1 }] })])(
+  "refuses a malformed context before spending credits: %s",
+  async (context) => {
+    const sarvam = stubSarvam(squats);
+    const response = await send({ id: ID, text: "Squats 4 sets", context });
+    expect(response.status).toBe(400);
+    expect(sarvam).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ["http://localhost:8081", "http://localhost:8081"],
+  ["https://inko.example", "https://inko.example"],
+  ["https://other.example", null],
+  ["http://localhost.other.example", null],
+])("lets only our own pages call it: %s", async (origin, allowed) => {
+  const response = await app.request(
+    "/v1/commands",
+    { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } },
+    { APP_ORIGIN: "https://inko.example" },
+  );
+  expect(response.headers.get("Access-Control-Allow-Origin")).toBe(allowed);
+});
+
+describe("a new set of the same exercise", () => {
+  const fix = () => Response.json(chosen("fix_last", { which: "all", exercise_id: null, sets: null, reps: null, weight: 70, unit: "kg" }));
+  const add = () =>
+    Response.json(chosen("log_sets", { exercise_id: "back_squat", mode: "add", groups: [{ sets: 1, reps: null, weight: 70, unit: "kg" }] }));
+  const context = (asked: "reps" | null) => JSON.stringify({ ...CONTEXT, inko_just_asked: asked });
+
+  it("asks 105B again without the last set, so nothing saved is replaced", async () => {
+    const answers = [fix(), add()];
+    const sarvam = stubSarvam(() => answers.shift()!);
+    const response = await send({ id: ID, text: "Squat 70 kilo", context: context(null) });
+    expect(await response.json()).toMatchObject({ actions: [{ type: "log_sets" }] });
+    const [, second] = sarvam.mock.calls[1] as unknown as [string, { body: string }];
+    expect(second.body).toContain('\\"last_command\\":null');
+  });
+
+  it("asks the person if 105B insists", async () => {
+    stubSarvam(fix);
+    const response = await send({ id: ID, text: "Squat 70 kilo", context: context(null) });
+    expect(await response.json()).toMatchObject({ actions: [], question: "unclear" });
+  });
+
+  it("accepts it as an answer to Inko's question", async () => {
+    const sarvam = stubSarvam(fix);
+    const response = await send({ id: ID, text: "Squat 70 kilo", context: context("reps") });
+    expect(await response.json()).toMatchObject({ actions: [{ type: "fix_last", weight_kg: 70 }] });
+    expect(sarvam).toHaveBeenCalledTimes(1);
+  });
 });

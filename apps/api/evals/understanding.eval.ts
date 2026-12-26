@@ -1,15 +1,18 @@
 import type { Action } from "@inko/shared";
 import { expect, it } from "vitest";
-import { checkActions, type CheckResult } from "../src/actions/check";
-import { chooseActions, EMPTY_CONTEXT, type ChooseOptions } from "../src/sarvam/llm";
-import { CORRECTIONS, EXAMPLES, UNSEEN_CORRECTIONS, type Example } from "./sentences";
+import type { CheckResult } from "../src/actions/check";
+import { EMPTY_CONTEXT, type ChooseOptions } from "../src/sarvam/llm";
+import { understand } from "../src/understand";
+import { CORRECTIONS, EXAMPLES, NEXT_SETS, UNSEEN_CORRECTIONS, type Example } from "./sentences";
 
 /**
- * Sends all 60 sentences to the real Sarvam API. Run it with `npm run eval`
+ * Sends all 72 sentences to the real Sarvam API. Run it with `npm run eval`
  * after changing the instructions. It uses credits (well under ₹2 a run), so it
  * is separate from `npm test`.
  *
- * Wait a minute between runs: Sarvam allows 60 requests a minute.
+ * Sarvam's docs allow 60 requests a minute, but we were refused well below that. So
+ * when Sarvam is busy it waits and tries again, and a run can take a few minutes.
+ * To check one group quickly, add `-- -t "next sets"`.
  */
 
 // The server's types don't include Node's `process`, and only this file needs it.
@@ -17,6 +20,18 @@ declare const process: { env: Record<string, string | undefined> };
 const apiKey = process.env.SARVAM_API_KEY ?? "";
 const model = (process.env.EVAL_MODEL ?? "sarvam-105b") as ChooseOptions["model"];
 const AT_ONCE = 8;
+/** Time between sentences, to stay under Sarvam's limit. */
+const GAP_MS = 1200;
+const BUSY_WAIT_MS = 15_000;
+const BUSY_TRIES = 8;
+
+let nextStart = 0;
+/** Waits for this sentence's turn. */
+async function takeTurn(): Promise<void> {
+  const start = Math.max(Date.now(), nextStart);
+  nextStart = start + GAP_MS;
+  await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+}
 
 interface Outcome {
   example: Example;
@@ -25,9 +40,24 @@ interface Outcome {
 }
 
 async function tryExample(example: Example): Promise<Outcome> {
-  const startedAt = Date.now();
-  const got = await chooseActions(example.say, { apiKey, model, context: { ...EMPTY_CONTEXT, ...example.state } })
-    .then((raw) => checkActions(raw, example.say, example.state?.last_command?.exercise_id))
+  await takeTurn();
+  let startedAt = Date.now();
+  const ask = () => understand(example.say, { ...EMPTY_CONTEXT, ...example.state }, { apiKey, model });
+  const got = await ask()
+    .catch(async (error) => {
+      // A busy server says nothing about how well 105B understands.
+      for (let tries = 0; tries < BUSY_TRIES && String(error).includes("sarvam_busy"); tries++) {
+        await new Promise((resolve) => setTimeout(resolve, BUSY_WAIT_MS));
+        await takeTurn();
+        startedAt = Date.now();
+        try {
+          return await ask();
+        } catch (next) {
+          error = next;
+        }
+      }
+      throw error;
+    })
     .catch((error) => ({ error: String(error) }));
   return { example, got, ms: Date.now() - startedAt };
 }
@@ -39,7 +69,8 @@ it.each([
   { name: "everyday sentences", examples: EXAMPLES, atLeast: 36 },
   { name: "corrections", examples: CORRECTIONS, atLeast: 11 },
   { name: "unseen corrections", examples: UNSEEN_CORRECTIONS, atLeast: 7 },
-])("understands $name, saving nothing wrong", { timeout: 60_000 }, async ({ name, examples, atLeast }) => {
+  { name: "next sets", examples: NEXT_SETS, atLeast: 11 },
+])("understands $name, saving nothing wrong", { timeout: 300_000 }, async ({ name, examples, atLeast }) => {
   const outcomes: Outcome[] = [];
   const waiting = [...examples];
   await Promise.all(

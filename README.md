@@ -18,11 +18,16 @@ typed text, turns speech into words with Saaras V4, and uses Sarvam 105B to choo
 an action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
 answer: a number that wasn't in the sentence is never accepted.
 
-The two are not connected yet: the app has no mic button, and the server saves
-nothing. Connecting them comes next, then spoken replies.
+**Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
+tap again. The app fills in and ticks the next row, starts the rest timer, and shows
+what it heard with an Undo button. You can also correct the last set by voice. The
+server saves nothing; the app does. Tested in a browser with recorded clips, not yet
+on a phone or in a gym. Goals and summaries by voice, and spoken replies, come later.
 
-On our 40 test sentences in Hindi, English and Hinglish, the last run got 39
-right, with none that would have saved wrong data. Understanding took about 0.4
+On our 40 test sentences in Hindi, English and Hinglish, the last run got 38
+right, with none that would have saved wrong data. Sentences where people correct
+themselves are harder: of 8 that we never tuned for, it got 6 right, and 1 could have
+changed the wrong set. Understanding took about 0.4
 seconds. We used these sentences to improve the instructions, so expect a
 somewhat lower score on new ones.
 
@@ -62,12 +67,16 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 3. `npm run dev:api`
 4. Open http://localhost:8790, tap **Speak** and say a set, or type it.
 
-This voice test page uses the same route the app will use. Without a key it
+This voice test page uses the same route as the app. Without a key it
 still records and reaches the server, then says the key is missing.
 
 `npm run check` runs the type checks and tests for the server and the app. It needs
 no key. `npm run eval` sends the test sentences to the real Sarvam API and uses a
 few credits.
+
+To use the mic in the app, keep the server running next to `npm run dev:web`. For a
+phone on the same Wi-Fi, start it with `npm run dev:api -- --ip 0.0.0.0`, which lets
+other devices on that Wi-Fi reach it, so don't do this on a public network.
 
 Don't put the server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.

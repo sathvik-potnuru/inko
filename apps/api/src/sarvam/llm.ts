@@ -1,4 +1,4 @@
-import { EXERCISES } from "@inko/shared";
+import { EXERCISES, type CommandContext } from "@inko/shared";
 import { z } from "zod";
 import { numbersSaid } from "../actions/numbers";
 import { readToolCall, TOOLS, type RawAction } from "../actions/tools";
@@ -35,14 +35,6 @@ Rules:
 
 Exercises:
 ${exerciseList}`;
-
-/** What Inko already knows. It contains no name or user ID on purpose. */
-export interface CommandContext {
-  today: Array<{ exercise_id: string; sets: number }>;
-  goals: Array<{ kind: "day_sets" | "week_days"; exercise_id: string | null; target: number }>;
-  last_command: { exercise_id: string; sets_added: number } | null;
-  inko_just_asked: "reps" | "weight" | null;
-}
 
 export const EMPTY_CONTEXT: CommandContext = {
   today: [],

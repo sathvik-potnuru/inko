@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkActions } from "../src/actions/check";
+import { checkActions, looksLikeNewSet } from "../src/actions/check";
 import { numbersSaid } from "../src/actions/numbers";
 import type { RawAction } from "../src/actions/tools";
 
@@ -83,6 +83,11 @@ describe("checkActions", () => {
     expect(checked(three, "plank kiya")).toBe("how_many");
   });
 
+  it("never saves seconds as reps", () => {
+    const plank = log({ reps: 60 }, { exercise_id: "plank" });
+    expect(checkActions([plank], "Plank 60 seconds").actions[0]).toMatchObject({ groups: [{ sets: 1, reps: null }] });
+  });
+
   it("keeps a repeated rep count as separate sets", () => {
     const ten = { sets: 1, reps: 10, weight: null, unit: null };
     const { actions } = checkActions([log({}, { groups: [ten, ten] })], "bench 10, 10");
@@ -143,5 +148,26 @@ describe("checkActions", () => {
   it("returns nothing if any part of the sentence needs an answer", () => {
     const result = checkActions([log({ reps: 8 }), log({}, { exercise_id: "unclear" })], "bench 8 reps, phir woh");
     expect(result).toEqual({ actions: [], question: "which_exercise" });
+  });
+});
+
+describe("a new set must not replace the last one", () => {
+  const change = { type: "fix_last", which: "all", exercise_id: null, sets: null, reps: null, weight: 70, unit: "kg" } as const;
+
+  it.each(["Bench 70 kilo", "Bench press 70 kg", "BENCH 70"])("spots a new set: %s", (sentence) =>
+    expect(looksLikeNewSet([change], sentence)).toBe(true),
+  );
+
+  it.each(["No, bench was 70 kilo", "Bench galat hai, 70 kilo tha", "Change the bench to 70 kilo", "Bench नहीं, 70 किलो", "70 kilo tha"])(
+    "leaves a real correction alone: %s",
+    (sentence) => expect(looksLikeNewSet([change], sentence)).toBe(false),
+  );
+
+  it("tells an answer from a set of another exercise while Inko waits", () => {
+    const waiting = "flat_barbell_bench";
+    expect(looksLikeNewSet([change], "Bench press 8 reps", waiting)).toBe(false);
+    expect(looksLikeNewSet([change], "8", waiting)).toBe(false);
+    expect(looksLikeNewSet([change], "Plank 60 seconds", waiting)).toBe(true);
+    expect(looksLikeNewSet([change], "Incline bench 8 reps", waiting)).toBe(true);
   });
 });

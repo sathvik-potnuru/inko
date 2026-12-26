@@ -43,21 +43,22 @@ flowchart TD
     check -- "Weight or reps not said" --> drop["Remove that number"]
     check -- "All good" --> show["Show the action"]
     drop --> show
-    show -.-> save[("Save in the database")]
+    show --> save[("App fills in and<br/>ticks the set")]
     save -.-> bulbul["Bulbul<br/>speaks the reply"]
 
     classDef sarvam fill:#dbe7ff,stroke:#2f5fd0,color:#10224f
     classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
     classDef planned fill:#f4f4f4,stroke:#888,color:#444,stroke-dasharray:5 5
     class saaras,llm sarvam
-    class record,server,kind,numbers,check,drop,ask,show ours
-    class save,bulbul planned
+    class record,server,kind,numbers,check,drop,ask,show,save ours
+    class bulbul planned
 ```
 
 For what happens inside "Our checks", see [CHECKS.md](CHECKS.md).
 
-An answer to a question is handled as a new sentence for now. Inko will remember
-what it asked once the database is built.
+If only the reps are missing, the app remembers that it asked, so you can answer
+just "8". An answer to any other question is handled as a new sentence, so say the
+whole set again.
 
 ## One sentence, step by step
 

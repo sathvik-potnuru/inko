@@ -1,19 +1,24 @@
 import {
+  EXERCISES,
   SPEECH_LANGUAGES,
+  type CommandContext,
   type CommandError,
   type CommandErrorCode,
   type CommandResult,
 } from "@inko/shared";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { z } from "zod";
-import { checkActions } from "./actions/check";
 import { SarvamError } from "./sarvam/client";
-import { chooseActions, EMPTY_CONTEXT } from "./sarvam/llm";
+import { EMPTY_CONTEXT } from "./sarvam/llm";
 import { transcribe } from "./sarvam/saaras";
+import { understand } from "./understand";
 
 /** Secrets that Cloudflare passes in. They never reach the app or the repo. */
 interface Env {
   SARVAM_API_KEY?: string;
+  /** The web app's address once it is online, such as "https://inko.pages.dev". */
+  APP_ORIGIN?: string;
 }
 
 // 30 seconds of uncompressed stereo audio is about 5.8 MB. Phones and browsers
@@ -33,16 +38,59 @@ const HTTP_STATUS = {
 
 const app = new Hono<{ Bindings: Env }>();
 
+const exerciseId = z.enum(EXERCISES.map((e) => e.id) as [string, ...string[]]);
+
+/** The context comes from the app, so it is checked like any other input. */
+const contextSchema: z.ZodType<CommandContext> = z.object({
+  today: z.array(z.object({ exercise_id: exerciseId, sets: z.int().min(1).max(200) })).max(50),
+  goals: z
+    .array(
+      z.object({
+        kind: z.enum(["day_sets", "week_days"]),
+        exercise_id: exerciseId.nullable(),
+        target: z.int().min(1).max(50),
+      }),
+    )
+    .max(20),
+  last_command: z.object({ exercise_id: exerciseId, sets_added: z.int().min(1).max(200) }).nullable(),
+  inko_just_asked: z.enum(["reps", "weight"]).nullable(),
+});
+
+/** Reads the optional `context` field. Returns null if it is malformed. */
+function readContext(field: string | File | null | undefined): CommandContext | null {
+  if (field === null || field === undefined) return EMPTY_CONTEXT;
+  if (typeof field !== "string") return null;
+  try {
+    return contextSchema.safeParse(JSON.parse(field)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Browsers block a page from calling another address unless that address says
+// yes. The web app runs on its own port, so it needs this. The Android app
+// isn't a web page, so the rule doesn't apply there.
+// This is not a login: it only stops other websites, not scripts.
+const LOCAL_PAGE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+app.use(
+  "/v1/*",
+  cors({
+    origin: (origin, c) => (LOCAL_PAGE.test(origin) || origin === c.env.APP_ORIGIN ? origin : null),
+    allowMethods: ["POST"],
+  }),
+);
+
 /** Lets us check that the server is up without using Sarvam credits. */
 app.get("/health", (c) => c.json({ ok: true }));
 
 /**
  * Handles one command, sent as a form with `id` (a UUID) and either `audio` or
  * `text`. Typed text skips Saaras, then follows exactly the same steps. Audio
- * can come with `language`, one of SPEECH_LANGUAGES.
+ * can come with `language`, one of SPEECH_LANGUAGES. `context` is JSON in the
+ * CommandContext format, so that "nahi, 10 reps" knows what it refers to.
  *
- * The steps are: hear, understand, check. Saving and speaking the reply will be
- * added to this same route, so nothing is stored yet.
+ * The steps are: hear, understand, check. The app saves the result on the
+ * phone, so this server stores nothing.
  *
  * TODO before deploying: login and daily limits. Without them, anyone with the
  * link could spend our Sarvam credits.
@@ -58,7 +106,8 @@ app.post("/v1/commands", async (c) => {
   const audio = form?.get("audio");
   const text = form?.get("text");
   const language = z.enum(SPEECH_LANGUAGES).safeParse(form?.get("language") ?? "unknown");
-  if (!id.success || !language.success) return fail("bad_request");
+  const context = readContext(form?.get("context"));
+  if (!id.success || !language.success || !context) return fail("bad_request");
 
   const sarvam = { apiKey: c.env.SARVAM_API_KEY ?? "" };
   const startedAt = Date.now();
@@ -78,15 +127,12 @@ app.post("/v1/commands", async (c) => {
     }
     const heardAt = Date.now();
 
-    // TODO with the database: pass today's sets and the last command, so that
-    // "10 more" and "nahi, 10 reps" know what they refer to.
-    const context = EMPTY_CONTEXT;
-    const suggested = await chooseActions(transcript, { ...sarvam, context });
+    const understood = await understand(transcript, context, sarvam);
     return c.json({
       id: id.data,
       transcript,
       lang,
-      ...checkActions(suggested, transcript, context.last_command?.exercise_id),
+      ...understood,
       timings_ms: { stt: heardAt - startedAt, llm: Date.now() - heardAt },
     } satisfies CommandResult);
   } catch (error) {

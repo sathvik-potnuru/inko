@@ -50,12 +50,12 @@ export function buildKeyterms(personalExercises: readonly string[] = []): string
  * Turns a recorder's audio label into one listed in Sarvam's docs.
  *
  * Chrome says "audio/webm;codecs=opus", but the docs list plain "audio/webm".
- * Phones may say "audio/m4a", which the docs list as "audio/mp4". Only the
- * label changes. The audio itself is not converted.
+ * Phones have several names for the same file, such as "audio/m4a", which the
+ * docs list as "audio/mp4". Only the label changes. The audio itself is not converted.
  */
 export function cleanAudioType(type: string): string {
   const base = (type.split(";")[0] ?? "").trim().toLowerCase();
-  return base === "audio/m4a" ? "audio/mp4" : base;
+  return ["audio/m4a", "audio/x-m4a", "audio/mp4a-latm"].includes(base) ? "audio/mp4" : base;
 }
 
 /**

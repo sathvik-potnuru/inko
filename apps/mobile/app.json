@@ -38,7 +38,14 @@
         }
       ],
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Inko listens only while you record a set.",
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "scheme": "inko",
     "backgroundColor": "#0E0F13"
