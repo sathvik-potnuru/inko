@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { colors, fonts } from "../theme";
+import { Pressable, TextInput, View } from "react-native";
+import { fonts, themed, useColors } from "../theme";
 import { Txt } from "./ui";
 
 /** Text, not a number, so "62." can be typed on the way to "62.5". */
@@ -18,6 +18,8 @@ export function Stepper({ label, unit, value, onChange, step, min, max, decimal 
   label: string; unit?: string; value: NumberText; onChange: (value: NumberText) => void;
   step: number; min: number; max: number; decimal?: boolean;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   const move = (by: number) => {
     const n = toNumber(value);
     const next = n === null || Number.isNaN(n) ? Math.max(min, by > 0 ? step : min) : n + by;
@@ -50,9 +52,9 @@ export function Stepper({ label, unit, value, onChange, step, min, max, decimal 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  button: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.yellow, alignItems: "center", justifyContent: "center" },
+  button: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" },
   sign: { fontSize: 26, lineHeight: 34 },
-  input: { width: 84, height: 52, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.ink, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 0 },
-});
+  input: { width: 84, height: 52, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.text, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, padding: 0 },
+}));

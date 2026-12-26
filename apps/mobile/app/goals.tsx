@@ -53,7 +53,7 @@ export default function Goals() {
           <Txt bold>Delete every set and goal on this device? This can't be undone.</Txt>
           <View style={styles.row}>
             <Button label="Keep it" kind="plain" style={{ flex: 1 }} onPress={() => setConfirming(false)} />
-            <Button label="Delete" style={{ flex: 1 }} onPress={deleteEverything} />
+            <Button label="Delete" kind="danger" style={{ flex: 1 }} onPress={deleteEverything} />
           </View>
         </Card>
       ) : (

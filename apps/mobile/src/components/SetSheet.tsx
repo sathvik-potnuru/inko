@@ -1,7 +1,7 @@
 import { applyActions, describeSet, editSet, exerciseName, lastSetOf, LIMITS, removeSet, type LoggedSet } from "@inko/shared";
 import { useState } from "react";
 import { useStore } from "../store";
-import { colors } from "../theme";
+import { useColors } from "../theme";
 import { ExercisePicker } from "./ExercisePicker";
 import { Sheet } from "./Sheet";
 import { Stepper, toNumber, toText } from "./Stepper";
@@ -16,6 +16,7 @@ const outside = (n: number | null, min: number, max: number, whole: boolean) =>
 
 /** Adds sets, or changes one. The last numbers are filled in to save taps. */
 export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose: () => void }) {
+  const colors = useColors();
   const { state, change } = useStore();
   const editing = target.type === "edit" ? target.set : null;
   const firstId = editing?.exercise_id ?? (target.type === "add" ? target.exerciseId : undefined) ?? null;
@@ -76,7 +77,7 @@ export function SetSheet({ target, onClose }: { target: SetSheetTarget; onClose:
       <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={LIMITS.reps} />
       {editing ? null : <Stepper label="Sets" value={sets} onChange={setSets} step={1} min={1} max={LIMITS.sets} />}
       {problem
-        ? <Txt style={{ color: colors.red }}>{problem}</Txt>
+        ? <Txt style={{ color: colors.danger }}>{problem}</Txt>
         : <Txt muted>Leave weight or reps empty if you don't know them.</Txt>}
       <Button label={editing ? "Save changes" : "Save"} onPress={save} disabled={problem !== null} />
       <Button label="Change exercise" kind="plain" onPress={() => setPicking(true)} />

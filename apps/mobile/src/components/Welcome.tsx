@@ -1,12 +1,14 @@
 import { applyActions } from "@inko/shared";
 import { useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 import { useStore } from "../store";
-import { colors, fonts } from "../theme";
+import { fonts, themed, useColors } from "../theme";
 import { Mascot } from "./Mascot";
 import { Button, DayPicker, Heading, Page, Txt } from "./ui";
 
 export function Welcome() {
+  const styles = useStyles();
+  const colors = useColors();
   const { change } = useStore();
   const [name, setName] = useState("");
   const [days, setDays] = useState(4);
@@ -39,6 +41,6 @@ export function Welcome() {
   );
 }
 
-const styles = StyleSheet.create({
-  input: { height: 54, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 18, color: colors.ink },
-});
+const useStyles = themed((colors) => ({
+  input: { height: 54, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 18, color: colors.text },
+}));

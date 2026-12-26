@@ -1,16 +1,18 @@
 import { describeSet, exerciseName, goalProgress, repeatLast, streak, trainedDays, undoLast, weekOf } from "@inko/shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { DayLog } from "../src/components/DayLog";
 import { SetSheet, type SetSheetTarget } from "../src/components/SetSheet";
 import { Toast } from "../src/components/Toast";
 import { Bar, Button, Card, Heading, Page, Txt } from "../src/components/ui";
 import { useStore } from "../src/store";
-import { colors } from "../src/theme";
+import { themed, useColors } from "../src/theme";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function Today() {
+  const styles = useStyles();
+  const colors = useColors();
   const { state, today, change } = useStore();
   const [sheet, setSheet] = useState<SetSheetTarget | null>(null);
   const days = trainedDays(state);
@@ -52,7 +54,7 @@ export default function Today() {
             <View key={day} style={{ alignItems: "center", gap: 4 }} aria-label={`${day}, ${done ? "trained" : "not trained"}`}>
               <Txt bold={day === today} muted={day !== today}>{LETTERS[i]}</Txt>
               <View style={[styles.dot, done && styles.done, day === today && styles.today]}>
-                {done ? <Txt bold style={{ color: "#FFFFFF" }}>✓</Txt> : null}
+                {done ? <Txt bold style={{ color: colors.onMark }}>✓</Txt> : null}
               </View>
             </View>
           );
@@ -82,12 +84,12 @@ export default function Today() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  streak: { backgroundColor: colors.yellow, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: "hidden" },
+  streak: { color: colors.onLime, backgroundColor: colors.lime, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: "hidden" },
   week: { flexDirection: "row", justifyContent: "space-between" },
   dot: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  done: { backgroundColor: colors.green, borderColor: colors.green },
-  today: { borderColor: colors.ink, borderWidth: 2.5 },
+  done: { backgroundColor: colors.mark, borderColor: colors.mark },
+  today: { borderColor: colors.text, borderWidth: 2.5 },
   actions: { flexDirection: "row", gap: 10 },
-});
+}));

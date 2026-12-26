@@ -1,12 +1,14 @@
 import { searchExercises, type Exercise } from "@inko/shared";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, TextInput } from "react-native";
+import { FlatList, Pressable, TextInput } from "react-native";
 import { useStore } from "../store";
-import { colors, fonts } from "../theme";
+import { fonts, themed, useColors } from "../theme";
 import { Txt } from "./ui";
 
 /** Search, with the exercises this person used most recently at the top. */
 export function ExercisePicker({ onPick }: { onPick: (id: string) => void }) {
+  const styles = useStyles();
+  const colors = useColors();
   const { state } = useStore();
   const [query, setQuery] = useState("");
   const list = useMemo(() => {
@@ -45,8 +47,8 @@ export function ExercisePicker({ onPick }: { onPick: (id: string) => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  search: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 17, color: colors.ink },
+const useStyles = themed((colors) => ({
+  search: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 17, color: colors.text },
   list: { height: 380, flexShrink: 1 },
   item: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderColor: colors.line },
-});
+}));

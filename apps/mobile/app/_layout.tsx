@@ -3,20 +3,20 @@ import { Baloo2_700Bold } from "@expo-google-fonts/baloo-2/700Bold";
 import { useFonts } from "expo-font";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { Mascot } from "../src/components/Mascot";
 import { Txt } from "../src/components/ui";
 import { Welcome } from "../src/components/Welcome";
 import { StoreProvider, useStore } from "../src/store";
-import { colors, fonts } from "../src/theme";
+import { fonts, useColors } from "../src/theme";
 
 export default function Layout() {
   const [loaded, failed] = useFonts({ Baloo2_500Medium, Baloo2_700Bold });
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <StoreProvider fallback={(load) => <Waiting text={load === "failed" ? "Inko couldn't read your saved log. Nothing was changed. Close the app and open it again." : null} />}>
         {/* If the font can't load, the system font is fine. */}
         {loaded || failed ? <Screens /> : <Waiting text={null} />}
@@ -26,8 +26,11 @@ export default function Layout() {
 }
 
 function Waiting({ text }: { text: string | null }) {
+  const colors = useColors();
+  // The web page is built before we know the theme, so CSS colours it instead.
+  const backgroundColor = Platform.OS === "web" ? undefined : colors.bg;
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32, backgroundColor: colors.paper }}>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32, backgroundColor }}>
       <Mascot />
       {text ? <Txt style={{ textAlign: "center" }}>{text}</Txt> : null}
     </View>
@@ -48,6 +51,7 @@ const CalendarIcon = icon("M4 6h16v14H4zM4 11h16M8 3v4M16 3v4");
 const GoalsIcon = icon("M6 21V4M6 4h12l-3 4 3 4H6");
 
 function Screens() {
+  const colors = useColors();
   const { state } = useStore();
   const { bottom } = useSafeAreaInsets();
   if (state.name === null) return <Welcome />;
@@ -55,7 +59,8 @@ function Screens() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.red,
+        sceneStyle: { backgroundColor: colors.bg },
+        tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { height: 64 + bottom, paddingTop: 4, backgroundColor: colors.card, borderTopColor: colors.line },
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 20 },

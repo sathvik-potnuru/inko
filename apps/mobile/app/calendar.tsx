@@ -1,18 +1,20 @@
 import { addMonths, monthGrid, streak, trainedDays } from "@inko/shared";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { DayLog } from "../src/components/DayLog";
 import { SetSheet, type SetSheetTarget } from "../src/components/SetSheet";
 import { Toast } from "../src/components/Toast";
 import { Button, Card, Heading, Page, Txt } from "../src/components/ui";
 import { useStore } from "../src/store";
-import { colors } from "../src/theme";
+import { themed, useColors } from "../src/theme";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 export default function Calendar() {
+  const styles = useStyles();
+  const colors = useColors();
   const { state, today } = useStore();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export default function Calendar() {
                   onPress={() => setPicked(d)}
                   style={[styles.cell, done && styles.done, d === day && styles.picked]}
                 >
-                  <Txt bold={done || d === today} style={{ color: done ? "#FFFFFF" : d > today ? "#A9A48F" : colors.ink }}>
+                  <Txt bold={done || d === today} style={{ color: done ? colors.onMark : d > today ? colors.faint : colors.text }}>
                     {Number(d.slice(8))}
                   </Txt>
                 </Pressable>
@@ -71,6 +73,7 @@ export default function Calendar() {
 }
 
 function Arrow({ label, sign, onPress, disabled }: { label: string; sign: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable role="button" aria-label={label} disabled={disabled} onPress={onPress} style={[styles.arrow, disabled && { opacity: 0.25 }]}>
       <Txt bold style={{ fontSize: 28, lineHeight: 34 }}>{sign}</Txt>
@@ -78,10 +81,10 @@ function Arrow({ label, sign, onPress, disabled }: { label: string; sign: string
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   cell: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  done: { backgroundColor: colors.green },
-  picked: { borderWidth: 2.5, borderColor: colors.ink },
+  done: { backgroundColor: colors.mark },
+  picked: { borderWidth: 2.5, borderColor: colors.text },
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-});
+}));

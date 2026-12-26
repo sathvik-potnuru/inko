@@ -6,11 +6,11 @@ const config: ExpoConfig = {
   version: "0.1.0",
   scheme: "inko",
   orientation: "portrait",
-  userInterfaceStyle: "light",
+  userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   android: {
     package: "com.inko.gym",
-    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FBF5E6" },
+    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#121410" },
   },
   ios: { bundleIdentifier: "com.inko.gym", supportsTablet: false },
   web: { output: "static", favicon: "./assets/favicon.png" },

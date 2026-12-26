@@ -1,12 +1,13 @@
 import { describeSet, exerciseName, setsByExercise } from "@inko/shared";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useStore } from "../store";
-import { colors } from "../theme";
+import { themed } from "../theme";
 import type { SetSheetTarget } from "./SetSheet";
 import { Card, Heading, Txt } from "./ui";
 
 /** Every set of one day. Tap a set to change it. */
 export function DayLog({ day, open }: { day: string; open: (target: SetSheetTarget) => void }) {
+  const styles = useStyles();
   const { state } = useStore();
   return setsByExercise(state, day).map(({ exercise_id, sets }) => (
     <Card key={exercise_id}>
@@ -38,9 +39,9 @@ export function DayLog({ day, open }: { day: string; open: (target: SetSheetTarg
   ));
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   top: { flexDirection: "row", alignItems: "center" },
-  add: { minHeight: 44, paddingHorizontal: 14, borderRadius: 14, justifyContent: "center", backgroundColor: colors.yellow },
+  add: { minHeight: 44, paddingHorizontal: 14, borderRadius: 14, justifyContent: "center", backgroundColor: colors.raised },
   set: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 14, borderTopWidth: 1, borderColor: colors.line },
   value: { flex: 1, fontSize: 19 },
-});
+}));
