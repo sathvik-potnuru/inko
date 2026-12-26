@@ -187,3 +187,40 @@ describe("reply language", () => {
     expect(ask("te")).toContain("ఎన్ని reps చేశావు?");
   });
 });
+
+describe("what Inko says aloud", () => {
+  const speech = (groups: SetGroup[], lang: "en" | "hi" | "te" = "en", unit: "kg" | "lb" = "kg") =>
+    applyVoice(push(), [], [said(groups)], { ...SETTINGS, unit }, lang).speech;
+
+  it.each([
+    ["one set", [group({ reps: 8, weight_kg: 62.5 })], "Flat barbell bench, 62.5 kilos, 8 reps. Set 1."],
+    ["one kilo and one rep", [group({ reps: 1, weight_kg: 1 })], "Flat barbell bench, 1 kilo, 1 rep. Set 1."],
+    ["equal sets", [group({ sets: 3, reps: 8, weight_kg: 60 })], "Flat barbell bench, 3 sets, 60 kilos, 8 reps. 3 sets done."],
+    ["different sets", [group({ reps: 10, weight_kg: 60 }), group({ reps: 8, weight_kg: 60 })], "Flat barbell bench, 60 kilos, 10 reps, 60 kilos, 8 reps. 2 sets done."],
+    ["missing reps", [group({ weight_kg: 60 })], "Flat barbell bench, 60 kilos. How many reps?"],
+  ])("%s", (_name, groups, expected) => {
+    expect(speech(groups)).toBe(expected);
+  });
+
+  it("uses the person's language and unit", () => {
+    expect(speech([group({ weight_kg: 60 })], "hi")).toBe("Flat barbell bench, 60 किलो. कितने reps थे?");
+    expect(speech([group({ weight_kg: 60 })], "te")).toBe("Flat barbell bench, 60 కిలోలు. ఎన్ని reps చేశావు?");
+    expect(speech([group({ reps: 5, weight_kg: 61.23 })], "en", "lb")).toBe("Flat barbell bench, 135 pounds, 5 reps. Set 1.");
+  });
+
+  it("always has the same numbers as the screen, without symbols Bulbul misreads", () => {
+    const first = ok(push(), [], said([group({ sets: 2, reps: 8, weight_kg: 60 })]));
+    const replies = [
+      first,
+      ok(first.workout, first.history, fix({ reps: 10 })),
+      ok(first.workout, first.history, fix({ sets: 3, weight_kg: 65 })),
+      ok(first.workout, first.history, { type: "undo_last" }),
+      applyVoice(push(), [], [said([group({ sets: 3 })], { exercise_id: "plank" })], SETTINGS),
+    ];
+    const numbers = (text: string) => text.match(/\d+(\.\d+)?/g) ?? [];
+    for (const { message, speech } of replies) {
+      expect(numbers(speech)).toEqual(numbers(message));
+      expect(speech).not.toMatch(/×|\bkg\b|\blb\b/);
+    }
+  });
+});

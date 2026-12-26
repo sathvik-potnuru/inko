@@ -3,9 +3,10 @@
  * Gym words (workout, set, reps) and exercise names stay in English in every
  * language. Languages without texts here get English.
  */
-import type { CommandErrorCode, Question } from "@inko/shared";
+import type { CommandErrorCode, Question, ReplyLang } from "@inko/shared";
+import type { Unit } from "./types";
 
-export type ReplyLang = "en" | "hi" | "te";
+export type { ReplyLang };
 
 /**
  * Picks the reply language. The script is checked first, because Sarvam can
@@ -28,6 +29,8 @@ const en = {
   howManyReps: "How many reps?",
   howManyRepsLast: "How many reps? Say them for the last one, or fill them in by hand.",
   setsDone: (n: number) => `${sets(n)} done.`,
+  /** A weight for Bulbul to read. It says "kg" as "kilogram", which nobody says at the gym. */
+  spokenWeight: (n: string, unit: Unit) => `${n} ${unit === "lb" ? "pound" : "kilo"}${n === "1" ? "" : "s"}`,
   okay: "Okay.",
   putBack: "Changed back",
   removed: "Removed",
@@ -67,6 +70,7 @@ const hi: VoiceText = {
   howManyReps: "कितने reps थे?",
   howManyRepsLast: "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से भर दो।",
   setsDone: (n) => `${sets(n)} हो गए।`,
+  spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "पाउंड" : "किलो"}`,
   okay: "ठीक है।",
   putBack: "पहले जैसा कर दिया",
   removed: "हटा दिया",
@@ -104,6 +108,7 @@ const te: VoiceText = {
   howManyReps: "ఎన్ని reps చేశావు?",
   howManyRepsLast: "ఎన్ని reps చేశావు? చివరి set వి చెప్పు, లేదా చేత్తో నింపు.",
   setsDone: (n) => `${sets(n)} అయ్యాయి.`,
+  spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"}`,
   okay: "సరే.",
   putBack: "ముందులా మార్చాను",
   removed: "తీసేశాను",

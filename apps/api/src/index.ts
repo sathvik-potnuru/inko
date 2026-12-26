@@ -1,14 +1,18 @@
 import {
   EXERCISES,
+  MAX_SPEECH_LENGTH,
+  REPLY_LANGUAGES,
   SPEECH_LANGUAGES,
   type CommandContext,
   type CommandError,
   type CommandErrorCode,
   type CommandResult,
+  type SpeechRequest,
 } from "@inko/shared";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { speak } from "./sarvam/bulbul";
 import { SarvamError } from "./sarvam/client";
 import { EMPTY_CONTEXT } from "./sarvam/llm";
 import { transcribe } from "./sarvam/saaras";
@@ -139,6 +143,32 @@ app.post("/v1/commands", async (c) => {
     if (!(error instanceof SarvamError)) throw error;
     // Log the code and status only. What people say stays private.
     console.error("command_failed", { code: error.code, status: error.status });
+    return fail(error.code);
+  }
+});
+
+const speechSchema: z.ZodType<SpeechRequest> = z.object({
+  text: z.string().trim().min(1).max(MAX_SPEECH_LENGTH),
+  lang: z.enum(REPLY_LANGUAGES),
+});
+
+/**
+ * Reads one reply aloud, sent as JSON in the SpeechRequest format. The app
+ * writes the reply, because only the app knows what was saved.
+ *
+ * TODO before deploying: the same login and daily limits as /v1/commands. This
+ * route speaks any short text, so without them strangers could use it for free.
+ */
+app.post("/v1/speech", async (c) => {
+  const fail = (code: CommandErrorCode) => c.json({ error: { code } } satisfies CommandError, HTTP_STATUS[code]);
+  const request = speechSchema.safeParse(await c.req.json().catch(() => null));
+  if (!request.success) return fail("bad_request");
+  try {
+    const audio = await speak(request.data.text, request.data.lang, { apiKey: c.env.SARVAM_API_KEY ?? "" });
+    return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (!(error instanceof SarvamError)) throw error;
+    console.error("speech_failed", { code: error.code, status: error.status });
     return fail(error.code);
   }
 });

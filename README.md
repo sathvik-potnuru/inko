@@ -21,8 +21,9 @@ answer: a number that wasn't in the sentence is never accepted.
 **Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
 tap again. The app fills in and ticks the next row, starts the rest timer, and shows
 what it heard with an Undo button. You can also correct the last set by voice. The
-server saves nothing; the app does. Tested in a browser with recorded clips, not yet
-on a phone or in a gym. Goals and summaries by voice, and spoken replies, come later.
+server saves nothing; the app does. Inko then says the result aloud in English, Hindi
+or Telugu. Tested in a browser with recorded clips and tried on an Android phone, not
+yet in a gym. Goals and summaries by voice come later.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 38
 right, with none that would have saved wrong data. Sentences where people correct
@@ -47,7 +48,8 @@ Needs Node.js 22.19 or newer.
 
 1. `npm install`
 2. `npm run dev:web` opens the app in the browser at http://localhost:8081.
-   Or run `npm run dev:mobile` and scan the QR code with Expo Go on Android.
+3. To use your phone, follow
+   [Test on your phone with Expo Go](LAUNCH.md#test-on-your-phone-with-expo-go).
 
 Without Supabase keys the app keeps everything in SQLite on the device, which
 is fine for trying it out. To also copy data to Supabase:
@@ -75,8 +77,9 @@ no key. `npm run eval` sends the test sentences to the real Sarvam API and uses 
 few credits.
 
 To use the mic in the app, keep the server running next to `npm run dev:web`. For a
-phone on the same Wi-Fi, start it with `npm run dev:api -- --ip 0.0.0.0`, which lets
-other devices on that Wi-Fi reach it, so don't do this on a public network.
+phone, start it with `npm run dev:api:phone` instead, which lets other devices on the
+same Wi-Fi reach it. Don't do this on a public network. The full steps are in
+[LAUNCH.md](LAUNCH.md#test-on-your-phone-with-expo-go).
 
 Don't put the server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.
@@ -87,7 +90,7 @@ the link could spend the credits.
 |---|---|---|
 | Saaras V4 | Turns speech into text | [Working](apps/api/src/sarvam/saaras.ts) |
 | Sarvam 105B | Understands the request and picks the action | [Working](apps/api/src/sarvam/llm.ts) |
-| Bulbul | Speaks the reply | Planned |
+| Bulbul V4 Flash | Speaks the reply | [Working](apps/api/src/sarvam/bulbul.ts) |
 | Voice Agents | The in-app buddy call when you skip a workout | Planned |
 
 ## App screens

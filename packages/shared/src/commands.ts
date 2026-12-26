@@ -57,6 +57,19 @@ export interface CommandResult {
   timings_ms: { stt: number; llm: number };
 }
 
+/** Languages Inko answers in. Anything else gets an English reply. */
+export const REPLY_LANGUAGES = ["en", "hi", "te"] as const;
+export type ReplyLang = (typeof REPLY_LANGUAGES)[number];
+
+/** Longer than any reply about a few exercises, and it limits what one request costs. */
+export const MAX_SPEECH_LENGTH = 500;
+
+/** Asks the server to read one reply aloud. The answer is an MP3, or a CommandError. */
+export interface SpeechRequest {
+  text: string;
+  lang: ReplyLang;
+}
+
 /** Sent when a command could not be handled. */
 export interface CommandError {
   error: { code: CommandErrorCode };

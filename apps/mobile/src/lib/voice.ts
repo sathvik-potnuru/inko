@@ -11,7 +11,7 @@
  */
 import type { Action, CommandContext, FixLast, LogSets } from "@inko/shared";
 import { exerciseById, exerciseKind } from "./exercises";
-import { formatWeight } from "./format";
+import { formatNumber, formatWeight, toDisplayWeight } from "./format";
 import { newId } from "./id";
 import { VOICE_TEXT, type ReplyLang, type VoiceText } from "./voiceText";
 import type { Profile, Unit, Workout, WorkoutExercise, WorkoutSet } from "./types";
@@ -38,9 +38,18 @@ export interface VoiceEntry {
   needsReps: boolean;
 }
 
+/**
+ * A reply in two forms. "60 kg × 8" is quick to read, but Bulbul says it as
+ * "sixty kilogram times eight", so `speech` has "60 kilos, 8 reps" instead.
+ */
+interface Reply {
+  message: string;
+  speech: string;
+}
+
 export type VoiceResult =
-  | { ok: true; workout: Workout; history: VoiceEntry[]; message: string; asking: boolean; canUndo: boolean; restSeconds: number }
-  | { ok: false; message: string };
+  | ({ ok: true; workout: Workout; history: VoiceEntry[]; asking: boolean; canUndo: boolean; restSeconds: number } & Reply)
+  | ({ ok: false } & Reply);
 
 export type VoiceSettings = Pick<Profile, "unit" | "defaultRestSeconds">;
 
@@ -48,6 +57,12 @@ export type VoiceSettings = Pick<Profile, "unit" | "defaultRestSeconds">;
 class CannotDo extends Error {}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A sentence that is fine to read and to hear. */
+const same = (text: string): Reply => ({ message: text, speech: text });
+const join = (parts: Reply[]): Reply => ({
+  message: parts.map((p) => p.message).join(" "),
+  speech: parts.map((p) => p.speech).join(" "),
+});
 const countsAsSet = (s: WorkoutSet) => s.done && s.type !== "warmup";
 
 /** What the server needs to know to understand the next sentence. */
@@ -99,7 +114,7 @@ export function applyVoice(
     if (first.type === "fix_last") return fix(workout, mine, first, settings.unit, text);
     return undo(workout, mine, text);
   } catch (e) {
-    if (e instanceof CannotDo) return { ok: false, message: e.message };
+    if (e instanceof CannotDo) return { ok: false, ...same(e.message) };
     throw e;
   }
 }
@@ -112,7 +127,7 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
   let workout = start;
   const changes: SetChange[] = [];
   const addedRows: string[] = [];
-  const messages: string[] = [];
+  const replies: Reply[] = [];
   // Rows this sentence already filled. Without reps they stay unticked, so they
   // would look free to the next set.
   const used = new Set<string>();
@@ -170,15 +185,15 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
     }
     workout = replaceRow(workout, row);
     last = { exerciseId: action.exercise_id, exerciseRowId: row.id, setIds };
-    messages.push(describe(row, setIds, unit, text));
+    replies.push(describe(row, setIds, unit, text));
     if (kind === "reps" && action.groups.some((g) => g.weight_kg !== null)) {
-      messages.push(text.weightNotSaved(name));
+      replies.push(same(text.weightNotSaved(name)));
     }
   }
 
   const entry: VoiceEntry = { workoutId: workout.id, changes, addedRows, last: last!, needsReps };
-  if (needsReps) messages.push(messages.length > 1 ? text.howManyRepsLast : text.howManyReps);
-  return { ok: true, workout, history: [...history, entry], message: messages.join(" "), asking: needsReps, canUndo: true, restSeconds };
+  if (needsReps) replies.push(same(replies.length > 1 ? text.howManyRepsLast : text.howManyReps));
+  return { ok: true, workout, history: [...history, entry], ...join(replies), asking: needsReps, canUndo: true, restSeconds };
 }
 
 /** A row voice may fill: not ticked, and not a warm-up the person planned. */
@@ -186,19 +201,30 @@ function isFree(s: WorkoutSet): boolean {
   return !s.done && s.type !== "warmup";
 }
 
-/** "Flat barbell bench, 60 kg × 8. Set 2." */
-function describe(row: WorkoutExercise, setIds: string[], unit: Unit, reply: VoiceText): string {
-  const { name } = exerciseById(row.exerciseId);
+/** Reads "Flat barbell bench, 60 kg × 8. Set 2." and sounds like "…, 60 kilos, 8 reps. Set 2." */
+function describe(row: WorkoutExercise, setIds: string[], unit: Unit, reply: VoiceText): Reply {
   const sets = row.sets.filter((s) => setIds.includes(s.id));
-  const detail = (s: WorkoutSet) => {
-    const weight = s.weightKg === null ? "" : formatWeight(s.weightKg, unit);
-    if (!s.done) return weight;
-    return weight ? `${weight} × ${s.reps}` : plural(s.reps ?? 0, "rep");
+  const reps = (s: WorkoutSet) => plural(s.reps ?? 0, "rep");
+  return {
+    message: summarise(row, sets, reply, (s) => {
+      const weight = s.weightKg === null ? "" : formatWeight(s.weightKg, unit);
+      if (!s.done) return weight;
+      return weight ? `${weight} × ${s.reps}` : reps(s);
+    }),
+    speech: summarise(row, sets, reply, (s) => {
+      const weight = s.weightKg === null ? "" : reply.spokenWeight(formatNumber(toDisplayWeight(s.weightKg, unit)), unit);
+      return [weight, s.done ? reps(s) : ""].filter(Boolean).join(", ");
+    }),
   };
+}
+
+/** @param detail puts one set's weight and reps into words */
+function summarise(row: WorkoutExercise, sets: WorkoutSet[], reply: VoiceText, detail: (s: WorkoutSet) => string): string {
+  const { name } = exerciseById(row.exerciseId);
   const details = sets.map(detail);
-  const same = details.every((d) => d === details[0]);
-  const text = same ? details[0]! : details.join(", ");
-  const parts = [name, sets.length > 1 && same ? plural(sets.length, "set") : "", text].filter(Boolean).join(", ");
+  const allSame = details.every((d) => d === details[0]);
+  const text = allSame ? details[0]! : details.join(", ");
+  const parts = [name, sets.length > 1 && allSame ? plural(sets.length, "set") : "", text].filter(Boolean).join(", ");
   const total = row.sets.filter(countsAsSet).length;
   if (!sets.every((s) => s.done)) return `${parts}.`;
   return sets.length > 1 ? `${parts}. ${reply.setsDone(total)}` : `${parts}. Set ${total}.`;
@@ -259,7 +285,7 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit,
     ok: true,
     workout: replaceRow(start, fixed),
     history: [...history, next],
-    message: `${text.okay} ${describe(fixed, setIds, unit, text)}${needsReps ? ` ${text.howManyReps}` : ""}`,
+    ...join([same(text.okay), describe(fixed, setIds, unit, text), ...(needsReps ? [same(text.howManyReps)] : [])]),
     asking: needsReps,
     canUndo: true,
     restSeconds: newlyDone ? row.restSeconds : 0,
@@ -298,7 +324,7 @@ function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResu
     ok: true,
     workout: { ...start, exercises },
     history: rest,
-    message: `${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: ${text.howManyReps}` : ""}`,
+    ...same(`${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: ${text.howManyReps}` : ""}`),
     asking: waiting !== null,
     canUndo: rest.length > 0,
     restSeconds: 0,

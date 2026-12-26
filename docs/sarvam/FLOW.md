@@ -2,7 +2,6 @@
 
 - **Blue:** Sarvam does this step
 - **Green:** our own code does it
-- **Dashed grey:** planned, not built yet
 
 ## 1. From Saaras to Sarvam 105B
 
@@ -44,14 +43,12 @@ flowchart TD
     check -- "All good" --> show["Show the action"]
     drop --> show
     show --> save[("App fills in and<br/>ticks the set")]
-    save -.-> bulbul["Bulbul<br/>speaks the reply"]
+    save --> bulbul["Bulbul V4 Flash<br/>speaks the reply"]
 
     classDef sarvam fill:#dbe7ff,stroke:#2f5fd0,color:#10224f
     classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
-    classDef planned fill:#f4f4f4,stroke:#888,color:#444,stroke-dasharray:5 5
-    class saaras,llm sarvam
+    class saaras,llm,bulbul sarvam
     class record,server,kind,numbers,check,drop,ask,show,save ours
-    class bulbul planned
 ```
 
 For what happens inside "Our checks", see [CHECKS.md](CHECKS.md).
@@ -70,8 +67,8 @@ whole set again.
 | 4. Understand | Sarvam 105B | `log_sets`: flat barbell bench, 1 set, 8 reps, 60 kg |
 | 5. Check | Our code | 60 and 8 were both said, so keep them |
 | 6. Show | Page | "Add 1 set of Flat barbell bench, 60 kg, 8 reps" |
-| 7. Save | Database | Not built yet |
-| 8. Speak | Bulbul | Not built yet |
+| 7. Save | The app | Fills in and ticks the set on the phone |
+| 8. Speak | Bulbul V4 Flash | "Flat barbell bench, 60 किलो, 8 reps. Set 1." |
 
 More detail: [Saaras](SAARAS.md), [Sarvam 105B](SARVAM_105B.md) and
 [our checks](CHECKS.md).

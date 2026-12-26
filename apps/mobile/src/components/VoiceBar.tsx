@@ -1,12 +1,14 @@
 /**
  * The mic at the bottom of a workout. Tap, say the set, tap again. The set is
- * filled in and ticked, and a card shows what Inko heard, with Undo next to it.
+ * filled in and ticked, a card shows what Inko heard with Undo next to it, and
+ * Inko says the result aloud.
  */
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
+import { hush, say, unlockSpeaker } from "../lib/speak";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { applyVoice, undoVoice, voiceContext, type VoiceEntry, type VoiceResult } from "../lib/voice";
 import { replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
@@ -24,6 +26,8 @@ const useVoiceHistory = create<{ entries: VoiceEntry[]; lang: ReplyLang }>(() =>
 
 /** Problems where sending the same clip again can help. */
 const CAN_RETRY = new Set<string>(["sarvam_busy", "offline"]);
+/** Problems that would stop the voice too, so Inko only shows them. */
+const CANNOT_SPEAK = new Set<string>(["sarvam_busy", "offline", "voice_unavailable"]);
 
 interface Note {
   text: string;
@@ -49,6 +53,7 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     mounted.current = true;
     return () => {
       mounted.current = false;
+      hush();
     };
   }, []);
 
@@ -93,19 +98,24 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     if (!reply.ok) {
       buzz("warning");
       const retry = CAN_RETRY.has(reply.code) ? { uri, workoutId } : undefined;
-      setNote({ text: text.problems[reply.code] ?? text.problems.not_understood, tone: "bad", heard: reply.transcript, retry });
+      const problem = text.problems[reply.code] ?? text.problems.not_understood;
+      setNote({ text: problem, tone: "bad", heard: reply.transcript, retry });
+      if (!CANNOT_SPEAK.has(reply.code)) void say(problem, spoken);
       return;
     }
     const { transcript, actions, question } = reply.result;
     if (question) {
       buzz("warning");
       setNote({ text: text.questions[question], tone: "ask", heard: transcript });
+      void say(text.questions[question], spoken);
       return;
     }
     // Read the workout again: the person may have edited it while waiting.
     const { active, profile } = useStore.getState();
     if (active?.id !== workoutId) return;
-    finish(applyVoice(active, useVoiceHistory.getState().entries, actions, profile, spoken), transcript);
+    const result = applyVoice(active, useVoiceHistory.getState().entries, actions, profile, spoken);
+    finish(result, transcript);
+    void say(result.speech, spoken);
   };
 
   const recorder = useClipRecorder(
@@ -123,15 +133,24 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     void recorder.start();
   }, [listenNow, recorder]);
 
+  /** Silent, because someone who taps Undo is already looking at the screen. */
   const undo = () => {
+    hush();
     const { active } = useStore.getState();
     if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang));
+  };
+
+  const close = () => {
+    hush();
+    setNote(null);
   };
 
   const recording = recorder.state === "recording";
   const waiting = thinking || recorder.state === "opening" || recorder.state === "closing";
   const press = () => {
     buzz("tap");
+    unlockSpeaker();
+    hush(); // Or the mic would record Inko.
     if (recording) return void recorder.stop();
     setNote(null);
     void recorder.start();
@@ -148,7 +167,7 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
           </View>
           {note.undo ? <Button label="Undo" small onPress={undo} /> : null}
           {note.retry ? <Button label="Retry" small onPress={() => void send(note.retry!.uri, note.retry!.workoutId)} /> : null}
-          <IconButton name="close" label="Close message" onPress={() => setNote(null)} />
+          <IconButton name="close" label="Close message" onPress={close} />
         </View>
       ) : null}
 
