@@ -62,6 +62,7 @@ every answer.
 | The number is possible: up to 20 sets, 200 reps, 600 kg | Ask to say it again |
 | No sets were added that nobody mentioned | Ask "How many?" |
 | A correction changes something | Say it isn't clear |
+| A number replaced with "sorry" or "nahi" was dropped | Ask to say it again |
 
 If one part of a sentence needs a question, none of it goes through.
 
@@ -70,7 +71,7 @@ said, so it stays. The 60 wasn't, so it is removed.
 
 ## Results
 
-We wrote 40 sentences in Hindi, English and Hinglish, each with the answer a
+We first wrote 40 sentences in Hindi, English and Hinglish, each with the answer a
 person would expect.
 
 | Model | Right | Would save wrong data | Usual time |
@@ -80,6 +81,23 @@ person would expect.
 
 The second model is faster, but it lost the weight on "Bench 60 kilo, 10, 8, 6"
 in both runs. That is a common way to log sets, so we kept `sarvam-105b`.
+
+### When people correct themselves
+
+A real person said "Bench press 10 count, sorry, 5 counts பண்ணு", and Inko
+understood two sets instead of one set of 5. We added a rule for this, a check in
+our own code, and 20 new test sentences. We didn't tune the rule on 8 of them.
+
+| Sentences | Before | After |
+|---|---|---|
+| Corrections | 6 of 12 | 11 of 12 |
+| Corrections kept aside | 1 of 8 | 8 of 8, then 7 of 8 |
+| Everyday sentences | 39 of 40 | 40 of 40, then 39 of 40 |
+
+We ran the new rule twice, and the answers changed slightly between runs. "Bench
+60 kilo, 10, 8, sorry 7, 6" still isn't understood, so our code asks the person to
+say it again. In the second run, one kept-aside sentence was read as a change to
+an earlier entry instead of a new set.
 
 ### What we fixed along the way
 
@@ -105,5 +123,5 @@ The first run got 33 of 40.
 - [tools.ts](../../apps/api/src/actions/tools.ts): the six actions
 - [numbers.ts](../../apps/api/src/actions/numbers.ts): finds numbers in a sentence
 - [check.ts](../../apps/api/src/actions/check.ts): the checks
-- [sentences.ts](../../apps/api/evals/sentences.ts): the 40 test sentences. Run
+- [sentences.ts](../../apps/api/evals/sentences.ts): the 60 test sentences. Run
   them with `npm run eval`

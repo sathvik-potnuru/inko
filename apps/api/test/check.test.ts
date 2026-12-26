@@ -115,6 +115,26 @@ describe("checkActions", () => {
     expect(checkActions([log({}, { groups })], "bench 60, 70, 80 kilo, 10 reps").question).toBeNull();
   });
 
+  // The first sentence is from a real person. Inko saved both 10 and 5.
+  it.each([
+    ["Bench press 10 count, sorry, 5 counts பண்ணு.", { reps: 10 }, { reps: 5 }],
+    ["Bench 60 kilo, 10, 8, sorry 7, 6", { reps: 8, weight: 60 }, { reps: 7, weight: 60 }],
+    ["Bench 60 இல்ல 70 kilo", { weight: 60 }, { weight: 70 }],
+    ["Bench 7.5 kilo, नहीं, 10 kilo", { weight: 7.5 }, { weight: 10 }],
+  ])("asks when a replaced number was kept: %s", (sentence, old, replacement) => {
+    const groups = [old, replacement].map((g) => ({ sets: 1, reps: null, weight: null, unit: null, ...g }));
+    expect(checkActions([log({}, { groups })], sentence).question).toBe("check_number");
+  });
+
+  it.each([
+    ["Bench press 10 count, sorry, 5 counts", [{ reps: 5 }]],
+    ["Sorry, bench 60 kilo, 10, 8", [{ reps: 10, weight: 60 }, { reps: 8, weight: 60 }]],
+    ["Bench 60 kilo, 10, 8, sorry 7, 6", [{ reps: 10, weight: 60 }, { reps: 7, weight: 60 }, { reps: 6, weight: 60 }]],
+  ])("accepts a correction that was understood: %s", (sentence, sets) => {
+    const groups = sets.map((g: object) => ({ sets: 1, reps: null, weight: null, unit: null, ...g }));
+    expect(checkActions([log({}, { groups })], sentence).question).toBeNull();
+  });
+
   it("ignores the current exercise in a fix", () => {
     const raw: RawAction = { type: "fix_last", which: "all", exercise_id: "deadlift", sets: null, reps: 10, weight: null, unit: null };
     expect(checkActions([raw], "nahi 10 reps", "deadlift").actions[0]).toMatchObject({ exercise_id: null, reps: 10 });

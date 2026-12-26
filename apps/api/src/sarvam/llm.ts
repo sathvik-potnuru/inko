@@ -18,13 +18,14 @@ const INSTRUCTIONS = `You turn one spoken gym sentence into actions. The speaker
 Rules:
 - Always answer with one or more tool calls. Never write a reply.
 - Use only numbers the speaker said. If reps or weight were not said, use null.
+- First, look for a correction inside the sentence. People change their mind while speaking: they say a value, then "sorry", "no no", "nahi", "illa", "I mean", "matlab", "wait", "actually" or the same idea in any language, then the right value. The new value replaces the old one of the same kind (reps, weight, sets or exercise). Drop the old value completely and keep everything else. It is still one new set, so use log_sets once, never fix_last. "Row 40 kilo, sorry, 50 kilo, 9 reps" is one group: weight 50, reps 9. "Dips 15 reps, no, 11 reps" is one group: reps 11. "Row 40 kilo, 12, 9, sorry 8" is two groups: reps 12 and 8.
 - log_sets: "60 kilo, 10, 8, 6" is three groups with sets 1, weight 60 and reps 10, 8, 6. "4 sets of 10" and "4 sets" are one group with sets 4.
 - numbers_said lists the numbers in the sentence, already converted from words. Take numbers from there.
 - Each log_sets call is for one exercise. Two exercises need two calls, each with its own numbers. "Curl 10 kilo 12 reps, phir dips 15 reps" is a call for curl with one group (10 kg, 12 reps) and a call for dips with one group (15 reps). Never add groups the speaker did not mention.
 - "sirf", "total", "ab tak", "only" or the same idea in another language: mode is day_total. Otherwise mode is add.
 - If the speaker does not name an exercise, use the one in last_command. If there is none, use "unclear".
 - If inko_just_asked is set, read the sentence as the answer first and use fix_last.
-- "nahi", "galat", "change", or a corrected number or exercise: fix_last with which "all". Use "last_set" only if the speaker names one set.
+- fix_last is only for the entry in last_command, when the sentence itself has just the change and no new set: "nahi, 10 reps the", "galat", "change". Use which "all". Use "last_set" only if the speaker names one set.
 - "hata do", "undo", "remove", "delete": undo_last.
 - A plan or target ("goal", "karna hai", "jaana hai") is set_goal. Something already done is log_sets.
 - A plain word means the common version: "bench" is flat_barbell_bench, "squat" is back_squat. If the spoken name is listed below, use that exercise.

@@ -2,10 +2,10 @@ import type { Action } from "@inko/shared";
 import { expect, it } from "vitest";
 import { checkActions, type CheckResult } from "../src/actions/check";
 import { chooseActions, EMPTY_CONTEXT, type ChooseOptions } from "../src/sarvam/llm";
-import { EXAMPLES, type Example } from "./sentences";
+import { CORRECTIONS, EXAMPLES, UNSEEN_CORRECTIONS, type Example } from "./sentences";
 
 /**
- * Sends the 40 sentences to the real Sarvam API. Run it with `npm run eval`
+ * Sends all 60 sentences to the real Sarvam API. Run it with `npm run eval`
  * after changing the instructions. It uses credits (well under ₹2 a run), so it
  * is separate from `npm test`.
  *
@@ -35,9 +35,13 @@ async function tryExample(example: Example): Promise<Outcome> {
 /** Every number that would be saved, in order. */
 const numbersIn = (actions: Action[]): string[] => JSON.stringify(actions).match(/(?<=:)\d+(\.\d+)?/g) ?? [];
 
-it("understands at least 36 of 40, saving nothing wrong", { timeout: 60_000 }, async () => {
+it.each([
+  { name: "everyday sentences", examples: EXAMPLES, atLeast: 36 },
+  { name: "corrections", examples: CORRECTIONS, atLeast: 11 },
+  { name: "unseen corrections", examples: UNSEEN_CORRECTIONS, atLeast: 7 },
+])("understands $name, saving nothing wrong", { timeout: 60_000 }, async ({ name, examples, atLeast }) => {
   const outcomes: Outcome[] = [];
-  const waiting = [...EXAMPLES];
+  const waiting = [...examples];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let next = waiting.shift(); next; next = waiting.shift()) outcomes.push(await tryExample(next));
@@ -77,10 +81,9 @@ it("understands at least 36 of 40, saving nothing wrong", { timeout: 60_000 }, a
   const times = outcomes.map((o) => o.ms).sort((a, b) => a - b);
   const bad = outcomes.filter(savesWrongData);
   console.log(
-    `${model}: ${outcomes.length - wrong.length}/${outcomes.length} right, ${bad.length} would save wrong data, ` +
+    `${model}, ${name}: ${outcomes.length - wrong.length}/${outcomes.length} right, ${bad.length} would save wrong data, ` +
       `middle time ${times[Math.floor(times.length / 2)]} ms, slowest ${times.at(-1)} ms`,
   );
-  expect(EXAMPLES).toHaveLength(40);
   expect(bad.map((o) => o.example.say)).toEqual([]);
-  expect(outcomes.length - wrong.length).toBeGreaterThanOrEqual(36);
+  expect(outcomes.length - wrong.length).toBeGreaterThanOrEqual(atLeast);
 });

@@ -43,6 +43,7 @@ export function checkActions(
   const said = numbersSaid(sentence);
   const allGroups = raw.flatMap((action) => (action.type === "log_sets" ? action.groups : []));
   try {
+    refuseReplacedNumbers(raw, sentence);
     return { actions: raw.map((action) => checkOne(action, said, allGroups, lastExerciseId)), question: null };
   } catch (error) {
     if (error instanceof NeedsAnswer) return { actions: [], question: error.question };
@@ -136,6 +137,54 @@ function withoutMadeUpSets(groups: RawGroup[], said: number[], allGroups: RawGro
     throw new NeedsAnswer("how_many");
   }
   return groups;
+}
+
+// Words people use when they correct themselves. \b works only for English
+// letters, so the pattern checks for letters of any script on both sides.
+const CORRECTION =
+  /(?<![\p{L}\p{M}])(?:sorry|i mean|no no|actually|wait|matlab|nahi|nahin|illa|illai|सॉरी|नहीं|मतलब|சாரி|மன்னிக்கவும்|இல்ல|இல்லை)(?![\p{L}\p{M}])/giu;
+
+/**
+ * Asks again if the model kept a number the speaker replaced.
+ *
+ * In "10 count, sorry, 5 counts" the 5 replaces the 10. Both were said, so the
+ * other checks accept both. This one looks at the phrases on each side of
+ * "sorry": if one exercise got a number from both sides for the same thing, such
+ * as reps, the old number was probably kept.
+ *
+ * It only asks and never picks the number itself, because a wrong guess would be
+ * saved silently.
+ */
+function refuseReplacedNumbers(raw: RawAction[], sentence: string): void {
+  // Every value that would be saved, such as "flat_barbell_bench reps" -> 10, 5.
+  const saved = new Map<string, Set<number>>();
+  for (const action of raw) {
+    if (action.type !== "log_sets") continue;
+    for (const group of action.groups) {
+      for (const key of ["sets", "reps", "weight"] as const) {
+        const value = group[key];
+        if (value === null) continue;
+        const name = `${action.exercise_id} ${key}`;
+        saved.set(name, (saved.get(name) ?? new Set()).add(value));
+      }
+    }
+  }
+
+  const text = sentence.normalize("NFC");
+  for (const match of text.matchAll(CORRECTION)) {
+    const before = numbersSaid(phrases(text.slice(0, match.index)).at(-1) ?? "");
+    const after = numbersSaid(phrases(text.slice(match.index + match[0].length))[0] ?? "");
+    for (const values of saved.values()) {
+      const keptOld = before.some((n) => values.has(n) && !after.includes(n));
+      const keptNew = after.some((n) => values.has(n) && !before.includes(n));
+      if (keptOld && keptNew) throw new NeedsAnswer("check_number");
+    }
+  }
+}
+
+/** Splits at commas and full stops, but not inside a number such as 7.5. */
+function phrases(text: string): string[] {
+  return text.split(/[,.;]\s/).filter((part) => /[\p{L}\p{N}]/u.test(part));
 }
 
 function knownExercise(id: string | null): string {
