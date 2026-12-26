@@ -78,7 +78,7 @@ export function applyVoice(workout: Workout, history: VoiceEntry[], actions: Act
   const mine = history.filter((h) => h.workoutId === workout.id);
   try {
     const [first] = actions;
-    if (!first) throw new CannotDo("Samajh nahi aaya. Try saying it another way.");
+    if (!first) throw new CannotDo("समझ नहीं आया। दूसरे तरीके से बोलो।");
     if (actions.some((a) => a.type === "set_goal")) throw new CannotDo("Goals by voice come later. Set your weekly goal in Me.");
     if (actions.some((a) => a.type === "get_summary")) throw new CannotDo("Spoken summaries come later. Tap Finish to see this workout's summary.");
 
@@ -168,7 +168,7 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
   }
 
   const entry: VoiceEntry = { workoutId: workout.id, changes, addedRows, last: last!, needsReps };
-  if (needsReps) messages.push(messages.length > 1 ? "Reps kitne the? Say it for the last one, or tick by hand." : "Reps kitne the?");
+  if (needsReps) messages.push(messages.length > 1 ? "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से टिक करो।" : "कितने reps थे?");
   return { ok: true, workout, history: [...history, entry], message: messages.join(" "), asking: needsReps, canUndo: true, restSeconds };
 }
 
@@ -250,7 +250,7 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit)
     ok: true,
     workout: replaceRow(start, fixed),
     history: [...history, next],
-    message: `Theek hai. ${describe(fixed, setIds, unit)}${needsReps ? " Reps kitne the?" : ""}`,
+    message: `ठीक है। ${describe(fixed, setIds, unit)}${needsReps ? " कितने reps थे?" : ""}`,
     asking: needsReps,
     canUndo: true,
     restSeconds: newlyDone ? row.restSeconds : 0,
@@ -289,7 +289,7 @@ function undo(start: Workout, history: VoiceEntry[]): VoiceResult {
     ok: true,
     workout: { ...start, exercises },
     history: rest,
-    message: `${stillThere ? "Pehle jaisa kar diya" : "Hata diya"}: ${name}.${waiting ? ` ${exerciseById(waiting).name}, reps kitne the?` : ""}`,
+    message: `${stillThere ? "पहले जैसा कर दिया" : "हटा दिया"}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: कितने reps थे?` : ""}`,
     asking: waiting !== null,
     canUndo: rest.length > 0,
     restSeconds: 0,

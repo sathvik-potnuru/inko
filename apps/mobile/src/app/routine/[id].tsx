@@ -5,7 +5,7 @@ import { ScrollView, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeKeypad } from "../../components/Keypad";
-import { ScrollIntoViewContext, SetTable } from "../../components/SetTable";
+import { ScrollIntoViewContext, SetTiles } from "../../components/SetTiles";
 import { useKeypadScroll } from "../../components/useKeypadScroll";
 import { Button, Empty, Icon, IconButton } from "../../components/ui";
 import { exerciseById } from "../../lib/exercises";
@@ -13,7 +13,7 @@ import { formatRest } from "../../lib/format";
 import { confirm, notify } from "../../lib/platform";
 import type { RoutineExercise } from "../../lib/types";
 import { useStore } from "../../store";
-import { colors, font, radius, space, themedStyles } from "../../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
 
 const REST_CHOICES = [0, 30, 60, 90, 120, 150, 180, 240, 300];
 
@@ -111,6 +111,7 @@ export default function RoutineEditor() {
             draft.exercises.map((e, i) => (
               <View key={e.id} style={s.block}>
                 <View style={s.head}>
+                  <View style={[s.muscleBar, { backgroundColor: muscleColors[exerciseById(e.exerciseId).muscleGroup] }]} />
                   <Text style={s.exName}>{exerciseById(e.exerciseId).name}</Text>
                   {i > 0 ? (
                     <IconButton
@@ -141,7 +142,7 @@ export default function RoutineEditor() {
                 >
                   <Icon name="timer-outline" size={14} color={colors.accent} /> Rest {formatRest(e.restSeconds)}
                 </Text>
-                <SetTable
+                <SetTiles
                   tableId={e.id}
                   exerciseId={e.exerciseId}
                   rows={e.sets}
@@ -150,13 +151,7 @@ export default function RoutineEditor() {
                     editExercise(e.id, (x) => ({ ...x, sets: x.sets.map((st, j) => (j === k ? { ...st, ...patch } : st)) }))
                   }
                   onRemove={(k) => editExercise(e.id, (x) => ({ ...x, sets: x.sets.filter((_, j) => j !== k) }))}
-                />
-                <Button
-                  label="Add set"
-                  icon="add"
-                  small
-                  style={{ marginTop: space.sm }}
-                  onPress={() =>
+                  onAdd={() =>
                     editExercise(e.id, (x) => {
                       const last = x.sets[x.sets.length - 1];
                       return {
@@ -208,6 +203,7 @@ const s = themedStyles(() => ({
   notes: { color: colors.text, fontSize: 15, paddingVertical: space.sm, marginBottom: space.md },
   block: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, marginBottom: space.lg },
   head: { flexDirection: "row", alignItems: "center" },
-  exName: { flex: 1, color: colors.accent, fontSize: 17, fontWeight: "700" },
+  muscleBar: { width: 4, height: 24, borderRadius: 2, marginRight: space.md },
+  exName: { flex: 1, color: colors.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
   rest: { color: colors.accent, fontSize: 13, fontWeight: "600", marginVertical: space.sm },
 }));

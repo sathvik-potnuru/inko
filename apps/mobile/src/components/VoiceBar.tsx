@@ -4,8 +4,9 @@
  */
 import type { CommandErrorCode, Question } from "@inko/shared";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Animated, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
+import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { applyVoice, undoVoice, voiceContext, type VoiceEntry, type VoiceResult } from "../lib/voice";
@@ -13,16 +14,16 @@ import { sendClip } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
-import { Button, Icon, IconButton } from "./ui";
+import { Button, Icon, IconButton, type IconName } from "./ui";
 
 /** Kept outside the screen so Undo still works after shrinking the workout. */
 const useVoiceHistory = create<{ entries: VoiceEntry[] }>(() => ({ entries: [] }));
 
 const PROBLEMS: Record<CommandErrorCode | "offline", string> = {
   bad_request: "That recording couldn't be read. Try again.",
-  no_speech: "Sunai nahi diya. Phir se bolo.",
+  no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
   too_long: "Too long. Say one set at a time.",
-  not_understood: "Samajh nahi aaya. Try saying it another way.",
+  not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
   sarvam_busy: "Inko is slow right now. Your clip is kept.",
   voice_unavailable: "Voice isn't working right now. Enter the set by hand.",
   offline: "Can't reach Inko. Your clip is kept.",
@@ -31,8 +32,8 @@ const PROBLEMS: Record<CommandErrorCode | "offline", string> = {
 const CAN_RETRY = new Set<string>(["sarvam_busy", "offline"]);
 
 const QUESTIONS: Record<Question, string> = {
-  off_topic: "Main workout track karta hoon. Set batao.",
-  unclear: "Samajh nahi aaya. Try saying it another way.",
+  off_topic: "मैं workout ट्रैक करता हूँ। Set बताओ।",
+  unclear: "समझ नहीं आया। दूसरे तरीके से बोलो।",
   which_exercise: "Which exercise? Say the whole set again.",
   how_many: "How many? Say the whole set again.",
   check_number: "That number doesn't look right. Say the whole set again.",
@@ -49,7 +50,8 @@ interface Note {
 /** Long enough to read. Questions and problems stay until the next tap. */
 const GOOD_NOTE_MS = 8000;
 
-export function VoiceBar() {
+/** @param example a set to say, shown on the button so people know what to try */
+export function VoiceBar({ example }: { example?: string }) {
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
   const mounted = useRef(true);
@@ -134,6 +136,7 @@ export function VoiceBar() {
     <View style={{ gap: space.sm }}>
       {note ? (
         <View style={[s.note, { borderColor: noteColor(note.tone) }]} accessibilityLiveRegion="polite">
+          <Icon name={NOTE_ICON[note.tone]} size={22} color={noteColor(note.tone)} />
           <View style={{ flex: 1, gap: 2 }}>
             {note.heard ? <Text style={font.small}>“{note.heard}”</Text> : null}
             <Text style={s.noteText}>{note.text}</Text>
@@ -155,12 +158,19 @@ export function VoiceBar() {
         {waiting ? (
           <ActivityIndicator color={colors.onAccent} />
         ) : (
-          <Icon name={recording ? "stop" : "mic"} size={22} color={recording ? colors.onRecording : colors.onAccent} />
+          <Icon name={recording ? "stop" : "mic"} size={24} color={recording ? colors.onRecording : colors.onAccent} />
         )}
         {recording ? (
           <Listening startedAt={recorder.startedAt} />
         ) : (
-          <Text style={s.micText}>{thinking ? "Samajh raha hoon…" : waiting ? "Wait…" : "Tap and speak"}</Text>
+          <View style={s.micLabel}>
+            <Text style={s.micText}>{thinking ? "समझ रहा हूँ…" : waiting ? "Wait…" : "Tap and speak"}</Text>
+            {example && !waiting ? (
+              <Text style={s.micExample} numberOfLines={1}>
+                “{example}”
+              </Text>
+            ) : null}
+          </View>
         )}
       </Pressable>
     </View>
@@ -170,9 +180,31 @@ export function VoiceBar() {
 function Listening({ startedAt }: { startedAt: number }) {
   const now = useNow(250);
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-  return <Text style={[s.micText, { color: colors.onRecording }]}>Speak now… {seconds}s · tap to stop</Text>;
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const native = Platform.OS !== "web";
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.25, duration: 600, useNativeDriver: native }),
+        Animated.timing(pulse, { toValue: 1, duration: 600, useNativeDriver: native }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <>
+      <View style={s.micLabel}>
+        <Text style={[s.micText, { color: colors.onRecording }]}>Speak now…</Text>
+        <Text style={[s.micExample, { color: colors.onRecording }]}>Tap to stop</Text>
+      </View>
+      <Animated.View style={[s.liveDot, { opacity: pulse }]} />
+      <Text style={s.liveTime}>{formatClock(seconds)}</Text>
+    </>
+  );
 }
 
+const NOTE_ICON: Record<Note["tone"], IconName> = { good: "checkmark-circle", ask: "help-circle", bad: "alert-circle" };
 const noteColor = (tone: Note["tone"]) => ({ good: colors.success, ask: colors.warmup, bad: colors.danger })[tone];
 
 const s = themedStyles(() => ({
@@ -190,11 +222,16 @@ const s = themedStyles(() => ({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: space.sm,
-    minHeight: 58,
+    gap: space.md,
+    minHeight: 62,
+    paddingHorizontal: space.xl,
     borderRadius: radius.pill,
     backgroundColor: colors.accent,
   },
   micOn: { backgroundColor: colors.recording },
+  micLabel: { flexShrink: 1 },
+  micExample: { color: colors.onAccent, opacity: 0.8, fontSize: 13, fontWeight: "500", marginTop: 1 },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.onRecording, marginLeft: space.sm },
+  liveTime: { color: colors.onRecording, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
   micText: { color: colors.onAccent, fontSize: 17, fontWeight: "800" },
 }));

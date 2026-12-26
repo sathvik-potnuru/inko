@@ -133,13 +133,13 @@ describe("fixing and undoing", () => {
   it("says what undo really did", () => {
     const { workout, history } = start();
     const fixed = ok(workout, history, fix({ reps: 10 }));
-    expect(ok(fixed.workout, fixed.history, { type: "undo_last" }).message).toMatch(/^Pehle jaisa/);
+    expect(ok(fixed.workout, fixed.history, { type: "undo_last" }).message).toMatch(/^पहले जैसा/);
 
     const asked = ok(push(), [], said([group({ weight_kg: 70 })]));
     const answered = ok(asked.workout, asked.history, fix({ reps: 6 }));
     const back = ok(answered.workout, answered.history, { type: "undo_last" });
     expect(back.asking).toBe(true);
-    expect(back.message).toContain("reps kitne the?");
+    expect(back.message).toContain("कितने reps थे?");
     expect(ok(back.workout, back.history, { type: "undo_last" }).workout).toEqual(push());
   });
 

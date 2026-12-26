@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Text } from "../../components/Text";
-import { Button, Card, Empty, Icon, IconButton, Screen, SectionTitle, type IconName } from "../../components/ui";
+import { Button, Empty, Icon, Screen, SectionTitle } from "../../components/ui";
 import { exerciseById } from "../../lib/exercises";
-import { confirm } from "../../lib/platform";
+import type { Routine } from "../../lib/types";
 import { useStartWorkout } from "../../lib/useStartWorkout";
 import { useStore } from "../../store";
-import { colors, font, radius, space, themedStyles } from "../../theme";
+import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
 
 export default function Train() {
   const router = useRouter();
@@ -15,81 +15,81 @@ export default function Train() {
 
   return (
     <Screen title="Train">
-      <Button label="Start empty workout" icon="add" variant="primary" onPress={() => start()} />
-
-      <View style={s.row}>
-        <Tile icon="clipboard-outline" label="New routine" onPress={() => router.push("/routine/new")} />
-        <Tile icon="search-outline" label="Exercises" onPress={() => router.push("/exercises")} />
-      </View>
-
-      <SectionTitle>{`My routines (${routines.length})`}</SectionTitle>
+      <SectionTitle right={<Button label="New" icon="add" variant="ghost" small onPress={() => router.push("/routine/new")} />}>
+        Pick a routine
+      </SectionTitle>
       {routines.length === 0 ? (
         <Empty
           icon="clipboard-outline"
-          title="Plan your workouts"
-          body="A routine is a saved list of exercises and sets, like Push day or Leg day. Start it with one tap."
-          action={<Button small variant="primary" label="Create routine" onPress={() => router.push("/routine/new")} />}
+          title="No routines yet"
+          body="Save the workouts you repeat, like Push day or Leg day, and start them in one tap."
         />
       ) : (
         routines.map((r) => (
-          <Card key={r.id} style={s.card}>
-            <View style={s.head}>
-              <Text style={[font.heading, { flex: 1 }]} numberOfLines={1}>
-                {r.name}
-              </Text>
-              <IconButton name="create-outline" label={`Edit ${r.name}`} onPress={() => router.push(`/routine/${r.id}`)} />
-              <IconButton
-                name="trash-outline"
-                label={`Delete ${r.name}`}
-                color={colors.danger}
-                onPress={() =>
-                  confirm("Delete routine?", `"${r.name}" will be deleted for good. Workouts you already did stay.`, "Delete", () =>
-                    useStore.getState().deleteRoutine(r.id),
-                  )
-                }
-              />
-            </View>
-            <Text style={font.small} numberOfLines={2}>
-              {r.exercises.length
-                ? r.exercises.map((e) => exerciseById(e.exerciseId).name).join(" · ")
-                : "No exercises yet"}
-            </Text>
-            <Text style={s.meta}>
-              {r.exercises.length} exercises · {r.exercises.reduce((n, e) => n + e.sets.length, 0)} sets
-            </Text>
-            <Button label="Start routine" icon="play" variant="primary" small onPress={() => start(r.id)} style={{ marginTop: space.xs }} />
-          </Card>
+          <RoutineRow key={r.id} routine={r} onOpen={() => router.push(`/routine/${r.id}`)} onStart={() => start(r.id)} />
         ))
       )}
+
+      <Button label="Start without a routine" icon="flash-outline" variant="outline" onPress={() => start()} style={{ marginTop: space.md }} />
+
+      <Pressable accessibilityRole="button" onPress={() => router.push("/exercises")} style={s.library}>
+        <Icon name="search" size={18} color={colors.textMuted} />
+        <Text style={s.libraryText}>Exercise library</Text>
+        <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+      </Pressable>
     </Screen>
   );
 }
 
-function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+/** Tap the row to see or change the routine. The round button starts it. */
+function RoutineRow({ routine, onOpen, onStart }: { routine: Routine; onOpen: () => void; onStart: () => void }) {
+  const sets = routine.exercises.reduce((n, e) => n + e.sets.length, 0);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, pressed && { opacity: 0.7 }]}>
-      <View style={s.tileIcon}>
-        <Icon name={icon} size={18} color={colors.accent} />
-      </View>
-      <Text style={s.tileText}>{label}</Text>
-    </Pressable>
+    <View style={s.row}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${routine.name}`} onPress={onOpen} style={{ flex: 1, gap: 6 }}>
+        <Text style={s.name} numberOfLines={1}>
+          {routine.name}
+        </Text>
+        <Text style={font.small} numberOfLines={2}>
+          {routine.exercises.map((e) => exerciseById(e.exerciseId).name).join(", ") || "No exercises yet"}
+        </Text>
+        {/* One part per exercise, as wide as its sets and in its muscle's colour. */}
+        <View style={s.muscles}>
+          {routine.exercises.map((e) => (
+            <View
+              key={e.id}
+              style={{
+                flex: Math.max(1, e.sets.length),
+                height: 5,
+                borderRadius: 3,
+                backgroundColor: muscleColors[exerciseById(e.exerciseId).muscleGroup] ?? colors.accent,
+              }}
+            />
+          ))}
+        </View>
+        <Text style={s.meta}>{sets} sets</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Start ${routine.name}`} onPress={onStart} style={s.play}>
+        <Icon name="play" size={22} color={colors.onAccent} />
+      </Pressable>
+    </View>
   );
 }
 
 const s = themedStyles(() => ({
-  row: { flexDirection: "row", gap: space.md, marginTop: space.md },
-  tile: {
-    flex: 1,
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space.md,
-    backgroundColor: colors.card,
+    gap: space.lg,
+    padding: space.lg,
+    marginBottom: space.md,
     borderRadius: radius.lg,
-    padding: space.md,
+    backgroundColor: colors.card,
   },
-  tileIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
-  tileText: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  card: { marginBottom: space.md, gap: space.sm },
-  head: { flexDirection: "row", alignItems: "center", gap: 2 },
-  meta: { color: colors.textFaint, fontSize: 12, fontWeight: "600" },
+  name: { color: colors.text, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 },
+  muscles: { flexDirection: "row", gap: 3, marginTop: 4 },
+  meta: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
+  play: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", paddingLeft: 3, backgroundColor: colors.accent },
+  library: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.lg, paddingHorizontal: space.xs, marginTop: space.sm },
+  libraryText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
 }));

@@ -37,8 +37,8 @@ export default function Welcome() {
       </View>
 
       <View style={{ gap: space.sm }}>
-        <Text style={s.hello}>Namaste!</Text>
-        <Text style={s.lead}>Main Inko hoon, tumhara gym buddy. I'll remember every set so you can just lift.</Text>
+        <Text style={s.hello}>नमस्ते!</Text>
+        <Text style={s.lead}>मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।</Text>
       </View>
 
       <View style={s.form}>

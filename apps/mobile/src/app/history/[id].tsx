@@ -58,7 +58,7 @@ export default function WorkoutDetail() {
         {summary ? (
           <View style={s.hero}>
             <Icon name="trophy" size={40} color={colors.accent} />
-            <Text style={font.title}>Badhiya! Workout #{count}</Text>
+            <Text style={font.title}>बढ़िया! Workout #{count}</Text>
             <Text style={font.small}>{workout.name}</Text>
           </View>
         ) : (
@@ -108,14 +108,16 @@ export default function WorkoutDetail() {
         <SectionTitle>Exercises</SectionTitle>
         {workout.exercises.map((e) => (
           <Card key={e.id} style={{ marginBottom: space.md }} onPress={() => router.push(`/exercise/${e.exerciseId}`)}>
-            <Text style={[font.heading, { color: colors.accent, marginBottom: 6 }]}>{exerciseById(e.exerciseId).name}</Text>
+            <Text style={[font.heading, { marginBottom: space.sm }]}>{exerciseById(e.exerciseId).name}</Text>
             {e.notes ? <Text style={[font.small, { marginBottom: 6 }]}>{e.notes}</Text> : null}
-            {e.sets.map((st, i) => (
-              <View key={st.id} style={s.setRow}>
-                <Text style={[font.small, { width: 28 }]}>{st.type === "warmup" ? "W" : st.type === "failure" ? "F" : st.type === "drop" ? "D" : i + 1}</Text>
-                <Text style={[font.body, font.number]}>{setText(st, e.exerciseId, unit)}</Text>
-              </View>
-            ))}
+            <View style={s.sets}>
+              {e.sets.map((st) => (
+                <View key={st.id} style={s.set}>
+                  {st.type !== "normal" ? <Text style={font.tiny}>{st.type === "warmup" ? "Warm-up" : st.type === "failure" ? "Failure" : "Drop set"}</Text> : null}
+                  <Text style={s.setText}>{setText(st, e.exerciseId, unit)}</Text>
+                </View>
+              ))}
+            </View>
           </Card>
         ))}
 
@@ -158,5 +160,7 @@ const s = themedStyles(() => ({
   muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
   track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
   fill: { height: 8, borderRadius: radius.pill },
-  setRow: { flexDirection: "row", alignItems: "center", paddingVertical: 3 },
+  sets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  set: { justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.cardRaised },
+  setText: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
 }));

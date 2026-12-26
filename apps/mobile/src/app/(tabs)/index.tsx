@@ -10,6 +10,7 @@ import { WorkoutCard } from "../../components/WorkoutCard";
 import { exerciseById } from "../../lib/exercises";
 import { dayKey, daysThisWeek, trainedDays, weekStart, weekStreak } from "../../lib/stats";
 import { useStartWorkout } from "../../lib/useStartWorkout";
+import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore } from "../../store";
 import { colors, font, radius, space, themedStyles } from "../../theme";
 
@@ -21,15 +22,15 @@ const VIEWS: { id: View_; label: string; icon: "home-outline" | "people-outline"
 
 /** What Inko says on Home. Plain rules for now; Sarvam 105B can write these later. */
 function inkoSays(trainedToday: boolean, done: number, goal: number, anyWorkouts: boolean): string {
-  if (!anyWorkouts) return "Pehla workout shuru karo. Main sab yaad rakhunga.";
-  if (trainedToday) return "Aaj ka workout ho gaya. Badhiya!";
-  if (done >= goal) return "Is hafte ka goal pura! Aaj ka din bonus hai.";
+  if (!anyWorkouts) return "पहला workout शुरू करो। मैं सब याद रखूँगा।";
+  if (trainedToday) return "आज का workout हो गया। बढ़िया!";
+  if (done >= goal) return "इस हफ़्ते का goal पूरा! आज का दिन बोनस है।";
   const shifted = new Date(Date.now() - 4 * 3_600_000);
   const daysLeft = 7 - ((shifted.getDay() + 6) % 7);
   const needed = goal - done;
-  if (needed > daysLeft) return "Is hafte goal mushkil hai, par aaj ek workout toh banta hai.";
-  if (needed === daysLeft) return "Ab har din zaroori hai. Aaj chalein?";
-  return `Is hafte ${needed} din aur. Aaj start karein?`;
+  if (needed > daysLeft) return "इस हफ़्ते goal मुश्किल है, पर आज एक workout तो बनता है।";
+  if (needed === daysLeft) return "अब हर दिन ज़रूरी है। आज चलें?";
+  return `इस हफ़्ते ${needed} दिन और। आज शुरू करें?`;
 }
 
 export default function Home() {
@@ -152,6 +153,12 @@ function HomeFeed() {
         onPress={() => (active ? router.push("/workout") : start())}
         style={{ marginTop: space.md }}
       />
+      {voiceAvailable ? (
+        <View style={s.voiceHint}>
+          <Icon name="mic-outline" size={15} color={colors.textMuted} />
+          <Text style={font.small}>In a workout, tap the mic to log sets by voice.</Text>
+        </View>
+      ) : null}
 
       <View style={s.inko}>
         <View style={s.inkoAvatar}>
@@ -212,6 +219,7 @@ function greeting() {
 }
 
 const s = themedStyles(() => ({
+  voiceHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: space.sm },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.sm },
   switcher: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 },
   me: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardRaised, alignItems: "center", justifyContent: "center" },

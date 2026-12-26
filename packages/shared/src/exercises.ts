@@ -14,6 +14,8 @@ export interface Exercise {
   /** Other things people call it. A plain word maps to the common version. */
   aliases: readonly string[];
   kind?: ExerciseKind;
+  /** Often done with no added weight, so a set can be saved without one. */
+  bodyweight?: boolean;
 }
 
 /**
@@ -30,12 +32,12 @@ export const EXERCISES: readonly Exercise[] = [
   { id: "chest_fly", name: "Chest fly", muscleGroup: "chest", aliases: ["fly"] },
   { id: "cable_crossover", name: "Cable crossover", muscleGroup: "chest", aliases: ["crossover"] },
   { id: "push_up", name: "Push-up", muscleGroup: "chest", aliases: ["pushups"], kind: "reps" },
-  { id: "dip", name: "Dip", muscleGroup: "chest", aliases: ["dips"] },
+  { id: "dip", name: "Dip", muscleGroup: "chest", aliases: ["dips"], bodyweight: true },
   { id: "deadlift", name: "Deadlift", muscleGroup: "back", aliases: [] },
   { id: "barbell_row", name: "Barbell row", muscleGroup: "back", aliases: ["bent over row"] },
   { id: "dumbbell_row", name: "Dumbbell row", muscleGroup: "back", aliases: [] },
   { id: "lat_pulldown", name: "Lat pulldown", muscleGroup: "back", aliases: ["pulldown"] },
-  { id: "pull_up", name: "Pull-up", muscleGroup: "back", aliases: ["pullups"] },
+  { id: "pull_up", name: "Pull-up", muscleGroup: "back", aliases: ["pullups"], bodyweight: true },
   { id: "seated_cable_row", name: "Seated cable row", muscleGroup: "back", aliases: ["cable row"] },
   { id: "t_bar_row", name: "T-bar row", muscleGroup: "back", aliases: [] },
   { id: "back_squat", name: "Back squat", muscleGroup: "legs", aliases: ["squat", "squats"] },
