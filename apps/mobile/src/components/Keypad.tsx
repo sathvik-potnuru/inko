@@ -28,6 +28,8 @@ export interface KeypadTarget {
   placeholder: number | null;
   decimal: boolean;
   step: number;
+  /** The largest number allowed. A key that would go past it does nothing. */
+  max: number;
   /** "Next" or "Done" on the big button. */
   nextLabel: string;
   onChange(value: number | null): void;
@@ -40,12 +42,14 @@ interface KeypadState {
   text: string;
   /** True until the first key press, which then replaces the old number. */
   fresh: boolean;
+  /** True after a key was refused, so the keypad can say why. */
+  tooBig: boolean;
 }
 
-const useKeypadStore = create<KeypadState>(() => ({ target: null, text: "", fresh: true }));
+const useKeypadStore = create<KeypadState>(() => ({ target: null, text: "", fresh: true, tooBig: false }));
 
 export function openKeypad(target: KeypadTarget) {
-  useKeypadStore.setState({ target, text: target.value === null ? "" : formatNumber(target.value), fresh: true });
+  useKeypadStore.setState({ target, text: target.value === null ? "" : formatNumber(target.value), fresh: true, tooBig: false });
 }
 
 export function closeKeypad() {
@@ -87,16 +91,23 @@ function press(key: string) {
     if (decimals !== undefined && decimals.length >= 2) return;
     next = next === "0" ? key : next + key;
   }
-  useKeypadStore.setState({ text: next, fresh: false });
-  target.onChange(parse(next));
+  const value = parse(next);
+  // Deleting is always allowed, so an old number that is too big can be fixed.
+  if (key !== "back" && value !== null && value > target.max) {
+    useKeypadStore.setState({ tooBig: true });
+    buzz("warning");
+    return;
+  }
+  useKeypadStore.setState({ text: next, fresh: false, tooBig: false });
+  target.onChange(value);
 }
 
 function stepBy(direction: 1 | -1) {
   const { target, text } = useKeypadStore.getState();
   if (!target) return;
   const base = parse(text) ?? target.placeholder ?? 0;
-  const value = Math.max(0, Math.round((base + direction * target.step) * 100) / 100);
-  useKeypadStore.setState({ text: formatNumber(value), fresh: true });
+  const value = Math.min(target.max, Math.max(0, Math.round((base + direction * target.step) * 100) / 100));
+  useKeypadStore.setState({ text: formatNumber(value), fresh: true, tooBig: false });
   target.onChange(value);
   buzz("tap");
 }
@@ -109,7 +120,7 @@ function next() {
 
 export function Keypad() {
   const insets = useSafeAreaInsets();
-  const { target, text } = useKeypadStore();
+  const { target, text, tooBig } = useKeypadStore();
 
   // On web, typing on the computer keyboard works as well.
   useEffect(() => {
@@ -155,7 +166,9 @@ export function Keypad() {
           <Text style={font.small} numberOfLines={1}>
             {target.title}
           </Text>
-          <Text style={[font.body, { fontWeight: "600" }]}>{target.label}</Text>
+          <Text style={[font.body, { fontWeight: "600" }, tooBig && { color: colors.danger }]}>
+            {tooBig ? `${target.max} is the most you can enter` : target.label}
+          </Text>
         </View>
         <Text style={[s.value, showPlaceholder && { color: colors.textFaint }]}>
           {showPlaceholder ? formatNumber(target.placeholder!) : text || "0"}

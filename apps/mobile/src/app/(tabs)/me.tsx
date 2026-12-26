@@ -25,7 +25,7 @@ function syncText(status: SyncStatus, waiting: number): string {
     case "synced":
       return waiting ? `${waiting} change${waiting > 1 ? "s" : ""} waiting to be saved.` : "Everything is saved to Supabase.";
     case "waiting":
-      return `Couldn't reach Supabase, will try again. ${status.error}`;
+      return `Some changes aren't saved to Supabase yet. Will try again. ${status.error}`;
   }
 }
 
@@ -119,7 +119,7 @@ export default function Me() {
           })
         }
       />
-      <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype · touch version</Text>
+      <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>
     </Screen>
   );
 }
