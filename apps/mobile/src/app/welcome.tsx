@@ -14,7 +14,7 @@ const GOALS = [2, 3, 4, 5, 6];
 const GREETINGS = [
   { hello: "Hi there!", lead: "I'm Inko, your gym buddy. I'll remember every set. You just lift." },
   { hello: "నమస్తే!", lead: "నేను Inko, నీ జిమ్ బడ్డీని. ప్రతి set నేను గుర్తుంచుకుంటాను, నువ్వు లిఫ్ట్ చెయ్యి చాలు." },
-  { hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।" },
+  { hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मुझे याद रहेगा, तुम बस लिफ़्ट करो।" },
 ];
 const GREETING_MS = 5000;
 

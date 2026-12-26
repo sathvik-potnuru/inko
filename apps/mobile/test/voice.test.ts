@@ -180,6 +180,35 @@ describe("reply language", () => {
     expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("en");
   });
 
+  // What Saaras really wrote and detected for spoken clips on 26 Dec.
+  it.each([
+    ["en-IN", "8 reps."],
+    ["en-IN", "Bench, 60 Kilo, 8REPS"],
+    ["en-IN", "A Reps"],
+    ["en-IN", "Last DiTisei"], // Telugu: "last ది తీసెయ్యి"
+    [null, "undo"],
+    ["ta-IN", "Bench 60 kg"],
+  ])("keeps the language of the conversation when a sentence doesn't show one: %s %s", (detected, words) => {
+    expect(replyLanguage(detected, words, "hi")).toBe("hi");
+    expect(replyLanguage(detected, words, "te")).toBe("te");
+    expect(replyLanguage(detected, words, "en")).toBe("en");
+    expect(replyLanguage(detected, words)).toBe("en");
+  });
+
+  it.each([
+    ["en-IN", "I did 3 sets of squats.", "en"],
+    ["en-IN", "Bench press 60 kilos for 8 reps.", "en"],
+    ["en-IN", "No, it was 10 reps.", "en"],
+    ["en-IN", "Remove the last one.", "en"],
+    ["hi-IN", "8.", "hi"],
+    ["hi-IN", "Bench 60 kg 8 reps.", "hi"],
+    ["te-IN", "8 reps.", "te"],
+    ["te-IN", "Last-ది తీసేయి.", "te"],
+    ["ta-IN", "Bench 60 kilo, 8 reps பண்ணேன்", "en"],
+  ])("switches as soon as a sentence shows its language: %s %s", (detected, words, expected) => {
+    for (const before of ["en", "hi", "te", null] as const) expect(replyLanguage(detected, words, before)).toBe(expected);
+  });
+
   it("asks for the reps in that language", () => {
     const ask = (lang: "en" | "hi" | "te") => applyVoice(push(), [], [said([group({ weight_kg: 60 })])], SETTINGS, lang).message;
     expect(ask("en")).toContain("How many reps?");

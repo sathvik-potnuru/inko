@@ -28,7 +28,6 @@ Needs **Node.js 22.19 or newer** and git.
 ```bash
 git clone https://github.com/sathvik-potnuru/inko.git
 cd inko
-git checkout core-application
 npm install
 npm run dev:web
 ```
@@ -41,8 +40,7 @@ Before pushing changes, run `npm run check` (type checks and tests).
 
 Expo Go runs the app straight from your computer, so you don't need to build an
 APK. Two servers must be running: one sends the app to the phone, the other
-handles voice. Until it's merged, voice on the phone needs the `spoken-replies`
-branch.
+handles voice.
 
 **Once**
 
@@ -217,7 +215,7 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 | The app opens but says "Can't reach Inko" | Start the voice server with `npm run dev:api:phone`, then open the `/health` address from step 4 on the phone. Then tap **Retry**: your clip is kept. |
 | `/health` works on the computer but not on the phone | Windows is blocking it. In PowerShell as administrator, run `New-NetFirewallRule -DisplayName "Inko phone testing" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8790,8081 -RemoteAddress LocalSubnet`. To undo it later, run `Remove-NetFirewallRule -DisplayName "Inko phone testing"`. |
 | It worked yesterday but not today | Your computer's address may have changed. Scan the new QR code. |
-| Inko shows the reply but makes no sound | Turn up the media volume, and check that no Bluetooth headset is connected. |
+| Inko shows the reply but makes no sound | Check that **Me → Spoken replies** is on. Turn up the media volume, and check that no Bluetooth headset is connected. |
 | Me says Supabase keys aren't set | Check `apps/mobile/.env` names match `.env.example`, then restart the dev server. |
 | Supabase says anonymous sign-ins are disabled | Step 2.2. |
 | Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |

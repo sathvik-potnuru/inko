@@ -3,7 +3,7 @@
  * app never talks to Sarvam itself: that needs a secret key, and anyone can
  * read a key out of an app.
  */
-import type { CommandContext, CommandError, CommandErrorCode, CommandResult, ReplyLang, SpeechRequest } from "@inko/shared";
+import type { CommandContext, CommandError, CommandErrorCode, CommandResult, SpeechRequest } from "@inko/shared";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
@@ -73,7 +73,7 @@ export async function sendClip(uri: string, context: CommandContext): Promise<Vo
  * @param cancel stops the request when the reply isn't wanted any more
  * @returns the MP3, or null if it failed, was cancelled or took too long
  */
-export async function fetchSpeech(text: string, lang: ReplyLang, cancel: AbortSignal): Promise<ArrayBuffer | null> {
+export async function fetchSpeech(request: SpeechRequest, cancel: AbortSignal): Promise<ArrayBuffer | null> {
   const stop = new AbortController();
   const abort = () => stop.abort();
   const timer = setTimeout(abort, SPEECH_TIMEOUT_MS);
@@ -82,7 +82,7 @@ export async function fetchSpeech(text: string, lang: ReplyLang, cancel: AbortSi
     const response = await fetch(`${SERVER}/v1/speech`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, lang } satisfies SpeechRequest),
+      body: JSON.stringify(request),
       signal: stop.signal,
     });
     return response.ok ? await response.arrayBuffer() : null;

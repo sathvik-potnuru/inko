@@ -1,4 +1,4 @@
-import type { ReplyLang } from "@inko/shared";
+import type { ReplyLang, Voice } from "@inko/shared";
 import { postToSarvam, type SarvamOptions } from "./client";
 
 /**
@@ -10,13 +10,14 @@ import { postToSarvam, type SarvamOptions } from "./client";
  */
 
 /**
- * One voice for each language. All are male, because Inko's Hindi is written
- * that way ("करता हूँ"). To use a female voice, change those sentences too.
+ * Bulbul's name for each voice. English and Hindi share one, so Inko is the same
+ * person in both, and it reads English faster than the English voices we tried.
+ * Bulbul has no Telugu version of these two.
  */
-const VOICES: Record<ReplyLang, { language_code: string; speaker: string }> = {
-  en: { language_code: "en-IN", speaker: "shubh_enhi_companion" },
-  hi: { language_code: "hi-IN", speaker: "shubh_hi_customer" },
-  te: { language_code: "te-IN", speaker: "charan_te_companion" },
+const SPEAKERS: Record<ReplyLang, Record<Voice, string>> = {
+  en: { male: "shubh_hi_customer", female: "aparna_hi_customer" },
+  hi: { male: "shubh_hi_customer", female: "aparna_hi_customer" },
+  te: { male: "charan_te_companion", female: "sravani_te_companion" },
 };
 
 /**
@@ -24,19 +25,22 @@ const VOICES: Record<ReplyLang, { language_code: string; speaker: string }> = {
  *
  * @param text what to say, with Hindi and Telugu in their own script
  * @param lang the language of the reply
+ * @param voice the voice the person chose
  * @returns the MP3, which starts arriving before Bulbul has finished it
  * @throws {SarvamError} for every expected failure
  */
 export async function speak(
   text: string,
   lang: ReplyLang,
+  voice: Voice,
   options: SarvamOptions,
 ): Promise<ReadableStream | null> {
   const response = await postToSarvam(
     "/text-to-speech/stream",
     {
       text,
-      ...VOICES[lang],
+      language_code: `${lang}-IN`,
+      speaker: SPEAKERS[lang][voice],
       // Without a name, Sarvam uses the older v3, which refuses these voices.
       model: "bulbul:v4-flash",
       // A little brisk, so a reply doesn't eat into the rest. Still clear in all three languages.
