@@ -4,7 +4,8 @@
  * The store keeps a queue of things that changed. Sending reads the latest
  * version from the store, so ten edits to one routine send it once. If a thing
  * is gone from the store, it was deleted, so it's deleted in Supabase too.
- * When a send fails, the queue stays and the next attempt starts from it.
+ * When a send fails, it stays in the queue for the next attempt. If Supabase
+ * refuses one thing, the others are still sent.
  */
 import { AppState } from "react-native";
 import { useStore } from "../store";
@@ -75,11 +76,17 @@ function routinePayload(r: Routine) {
   };
 }
 
+/** Supabase answered, but refused this one thing. */
+class Refused extends Error {}
+
 async function send(op: SyncOp, userId: string): Promise<void> {
   const db = supabase!;
   const state = useStore.getState();
-  const check = ({ error }: { error: { message: string } | null }) => {
-    if (error) throw new Error(error.message);
+  const check = ({ error }: { error: { message: string; code?: string } | null }) => {
+    if (!error) return;
+    // Postgres gives codes starting with 22 or 23 for data it won't accept, such
+    // as a number that is too high. Only this thing is affected.
+    throw /^2[23]/.test(error.code ?? "") ? new Refused(error.message) : new Error(error.message);
   };
 
   if (op.kind === "profile") {
@@ -115,10 +122,19 @@ export async function flush(): Promise<void> {
   try {
     const userId = await ensureGuest();
     if (!userId) throw new Error("Couldn't sign in as a guest");
+    let refused: Refused | null = null;
     for (const op of [...useStore.getState().syncQueue]) {
-      await send(op, userId);
-      useStore.getState().markSynced(op);
+      // Changed since this round began, so the next round sends it.
+      if (!useStore.getState().syncQueue.includes(op)) continue;
+      try {
+        await send(op, userId);
+        useStore.getState().markSynced(op);
+      } catch (e) {
+        if (!(e instanceof Refused)) throw e;
+        refused = e;
+      }
     }
+    if (refused) throw refused;
     setStatus({ state: "synced" });
   } catch (e) {
     setStatus({ state: "waiting", error: e instanceof Error ? e.message : String(e) });

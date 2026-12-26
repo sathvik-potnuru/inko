@@ -69,6 +69,7 @@ interface Actions {
 
   // Profile and sync
   updateProfile(patch: Partial<Profile>): void;
+  /** Removes an entry that was sent. Pass the entry itself, not a copy: a newer entry for the same thing stays. */
   markSynced(op: SyncOp): void;
   resetAll(): void;
 }
@@ -88,9 +89,20 @@ const INITIAL: Data = {
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);
 
-/** Adds an op to the queue once. Sync reads the latest data when it sends, so one entry per thing is enough. */
+/**
+ * Adds an op to the queue. Sync reads the latest data when it sends, so one entry
+ * per thing is enough. The new entry replaces the old one instead of being
+ * skipped: `markSynced` then sees that the thing changed again while it was being
+ * sent, and keeps it.
+ */
 function queue(q: SyncOp[], op: SyncOp): SyncOp[] {
-  return q.some((o) => sameOp(o, op)) ? q : [...q, op];
+  return [...q.filter((o) => !sameOp(o, op)), op];
+}
+
+/** For a workout without a name, such as "Morning workout". */
+function defaultName(startedAt: Date): string {
+  const hour = startedAt.getHours();
+  return hour < 12 ? "Morning workout" : hour < 17 ? "Afternoon workout" : "Evening workout";
 }
 
 function emptySet(type: SetType = "normal"): WorkoutSet {
@@ -129,13 +141,11 @@ export const useStore = create<Store>()((set, get) => {
     startWorkout(routineId) {
       if (get().active) return;
       const routine = routineId ? get().routines.find((r) => r.id === routineId) : undefined;
-      const hour = new Date().getHours();
-      const fallbackName = hour < 12 ? "Morning workout" : hour < 17 ? "Afternoon workout" : "Evening workout";
       set({
         rest: null,
         active: {
           id: newId(),
-          name: routine?.name ?? fallbackName,
+          name: routine?.name ?? defaultName(new Date()),
           routineId: routine?.id ?? null,
           startedAt: new Date().toISOString(),
           endedAt: null,
@@ -162,7 +172,9 @@ export const useStore = create<Store>()((set, get) => {
         .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
         .filter((e) => e.sets.length > 0);
       if (exercises.length === 0) return null;
-      const workout: Workout = { ...active, exercises, endedAt: new Date().toISOString() };
+      // The name box can be cleared, but Supabase needs a name.
+      const name = active.name.trim() || defaultName(new Date(active.startedAt));
+      const workout: Workout = { ...active, name, exercises, endedAt: new Date().toISOString() };
       set((s) => ({
         active: null,
         rest: null,
@@ -359,7 +371,7 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     markSynced(op) {
-      set((s) => ({ syncQueue: s.syncQueue.filter((o) => !sameOp(o, op)) }));
+      set((s) => ({ syncQueue: s.syncQueue.filter((o) => o !== op) }));
     },
 
     resetAll() {

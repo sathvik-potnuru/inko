@@ -9,6 +9,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, View, type HostInstance } from "react-native";
 import { exerciseById, exerciseKind } from "../lib/exercises";
 import { formatNumber, fromDisplayWeight, toDisplayWeight } from "../lib/format";
+import { maxFor } from "../lib/limits";
 import { buzz } from "../lib/platform";
 import type { PlannedSet, SetType, Unit, WorkoutSet } from "../lib/types";
 import { colors, font, radius, space, themedStyles } from "../theme";
@@ -118,6 +119,7 @@ export function SetTiles(props: {
       placeholder: read(prev?.[i], field, u),
       decimal: field === "weight",
       step: field === "weight" ? (u === "kg" ? 2.5 : 5) : field === "reps" ? 1 : 5,
+      max: maxFor(field, u),
       nextLabel: next ? "Next" : "Done",
       onChange: (n) =>
         latest.current.onChange(
