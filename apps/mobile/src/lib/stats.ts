@@ -1,0 +1,291 @@
+/**
+ * Every number the app shows about training: volume, PRs, streaks, charts.
+ * Plain functions over the saved workouts, so they are easy to test. The rules
+ * come from CONTEXT.md and INKO_BUILD_PLAN.md section 10.
+ */
+import type { MuscleGroup } from "@inko/shared";
+import { exerciseById, exerciseKind } from "./exercises";
+import { formatWeight } from "./format";
+import type { Unit, Workout, WorkoutSet } from "./types";
+
+const DAY_MS = 86_400_000;
+/** A day ends at 4 AM, so a late-night workout counts for the day it started. */
+const DAY_ENDS_AT_HOUR = 4;
+
+function shifted(iso: string | Date): Date {
+  const t = typeof iso === "string" ? new Date(iso).getTime() : iso.getTime();
+  return new Date(t - DAY_ENDS_AT_HOUR * 3_600_000);
+}
+
+function keyOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The training day a moment belongs to, as "2026-12-26". */
+export function dayKey(iso: string | Date): string {
+  return keyOf(shifted(iso));
+}
+
+/** Midnight on the Monday of the training week a moment belongs to. */
+export function weekStart(iso: string | Date): Date {
+  const d = shifted(iso);
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+function weekKey(iso: string | Date): string {
+  return keyOf(weekStart(iso));
+}
+
+/** A set counts once it's ticked. */
+export function doneSets(sets: WorkoutSet[]): WorkoutSet[] {
+  return sets.filter((s) => s.done);
+}
+
+/** Sets that count for PRs: ticked, and not warm-ups. */
+function workingSets(sets: WorkoutSet[]): WorkoutSet[] {
+  return sets.filter((s) => s.done && s.type !== "warmup");
+}
+
+export function setVolume(s: WorkoutSet): number {
+  return (s.weightKg ?? 0) * (s.reps ?? 0);
+}
+
+export function workoutVolume(w: Workout): number {
+  return w.exercises.reduce((sum, e) => sum + doneSets(e.sets).reduce((v, s) => v + setVolume(s), 0), 0);
+}
+
+export function workoutSetCount(w: Workout): number {
+  return w.exercises.reduce((n, e) => n + doneSets(e.sets).length, 0);
+}
+
+export function workoutDurationSeconds(w: Workout, now = Date.now()): number {
+  const end = w.endedAt ? new Date(w.endedAt).getTime() : now;
+  return Math.max(0, (end - new Date(w.startedAt).getTime()) / 1000);
+}
+
+/** weight × (1 + reps / 30), only for 1 to 12 reps. Always shown as "estimated". */
+export function estimatedMax(weightKg: number | null, reps: number | null): number | null {
+  if (!weightKg || !reps || reps < 1 || reps > 12) return null;
+  return weightKg * (1 + reps / 30);
+}
+
+/** Workouts that include an exercise, newest first, with only its ticked sets. */
+export function exerciseHistory(workouts: Workout[], exerciseId: string) {
+  return workouts
+    .filter((w) => w.endedAt)
+    .map((w) => ({
+      workout: w,
+      sets: w.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => doneSets(e.sets)),
+    }))
+    .filter((h) => h.sets.length > 0)
+    .sort((a, b) => b.workout.startedAt.localeCompare(a.workout.startedAt));
+}
+
+/** The sets from the last time this exercise was done, for the "Previous" column. */
+export function previousSets(workouts: Workout[], exerciseId: string): WorkoutSet[] {
+  return exerciseHistory(workouts, exerciseId)[0]?.sets ?? [];
+}
+
+export interface Bests {
+  heaviestKg: number | null;
+  bestEstimatedMaxKg: number | null;
+  bestSetVolumeKg: number | null;
+  mostReps: number | null;
+  longestSeconds: number | null;
+}
+
+export function bestsOf(sets: WorkoutSet[]): Bests {
+  const best = (values: (number | null)[]) => {
+    const real = values.filter((v): v is number => v !== null && v > 0);
+    return real.length ? Math.max(...real) : null;
+  };
+  const working = workingSets(sets);
+  return {
+    heaviestKg: best(working.map((s) => s.weightKg)),
+    bestEstimatedMaxKg: best(working.map((s) => estimatedMax(s.weightKg, s.reps))),
+    bestSetVolumeKg: best(working.map((s) => (s.weightKg && s.reps ? setVolume(s) : null))),
+    mostReps: best(working.map((s) => s.reps)),
+    longestSeconds: best(working.map((s) => s.seconds)),
+  };
+}
+
+export function exerciseBests(workouts: Workout[], exerciseId: string): Bests {
+  return bestsOf(exerciseHistory(workouts, exerciseId).flatMap((h) => h.sets));
+}
+
+export type PrKind = "heaviest" | "estimated_max" | "set_volume" | "most_reps" | "longest";
+
+export interface PersonalRecord {
+  exerciseId: string;
+  kind: PrKind;
+  /** kg for weights, reps for most_reps, seconds for longest. */
+  value: number;
+  workoutId: string;
+  at: string;
+}
+
+export const PR_LABEL: Record<PrKind, string> = {
+  heaviest: "Heaviest weight",
+  estimated_max: "Best estimated max",
+  set_volume: "Best set volume",
+  most_reps: "Most reps",
+  longest: "Longest hold",
+};
+
+export function formatPR(pr: PersonalRecord, unit: Unit): string {
+  if (pr.kind === "most_reps") return `${pr.value} reps`;
+  if (pr.kind === "longest") return `${pr.value}s`;
+  return formatWeight(pr.value, unit);
+}
+
+const PR_FIELDS: [PrKind, keyof Bests][] = [
+  ["heaviest", "heaviestKg"],
+  ["estimated_max", "bestEstimatedMaxKg"],
+  ["set_volume", "bestSetVolumeKg"],
+  ["most_reps", "mostReps"],
+  ["longest", "longestSeconds"],
+];
+
+/**
+ * PRs set in one workout: better than every earlier workout with that
+ * exercise. The first time you do an exercise sets no PR, and equal is not a PR.
+ * Most reps only counts for exercises without weight, so it doesn't reward
+ * going lighter.
+ */
+export function workoutPRs(workout: Workout, allWorkouts: Workout[]): PersonalRecord[] {
+  const earlier = allWorkouts.filter((w) => w.id !== workout.id && w.endedAt && w.startedAt < workout.startedAt);
+  const records: PersonalRecord[] = [];
+  const exerciseIds = [...new Set(workout.exercises.map((e) => e.exerciseId))];
+
+  for (const exerciseId of exerciseIds) {
+    const before = exerciseHistory(earlier, exerciseId).flatMap((h) => h.sets);
+    if (workingSets(before).length === 0) continue;
+    const kind = exerciseKind(exerciseId);
+    const now = bestsOf(workout.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets));
+    const then = bestsOf(before);
+
+    for (const [prKind, field] of PR_FIELDS) {
+      if (prKind === "most_reps" && kind !== "reps") continue;
+      if (prKind !== "most_reps" && prKind !== "longest" && kind !== "weight_reps") continue;
+      if (prKind === "longest" && kind !== "duration") continue;
+      const value = now[field];
+      const previous = then[field];
+      if (value !== null && (previous === null || value > previous + 1e-9)) {
+        records.push({ exerciseId, kind: prKind, value, workoutId: workout.id, at: workout.startedAt });
+      }
+    }
+  }
+  return records;
+}
+
+/** Every PR ever set, newest first. */
+export function allPRs(workouts: Workout[]): PersonalRecord[] {
+  return workouts
+    .filter((w) => w.endedAt)
+    .flatMap((w) => workoutPRs(w, workouts))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export function finished(workouts: Workout[]): Workout[] {
+  return workouts.filter((w) => w.endedAt);
+}
+
+/** Training days, as dayKey strings. */
+export function trainedDays(workouts: Workout[]): Set<string> {
+  return new Set(finished(workouts).map((w) => dayKey(w.startedAt)));
+}
+
+/** Days trained in the week that contains `now`. */
+export function daysThisWeek(workouts: Workout[], now = new Date()): number {
+  const thisWeek = weekKey(now);
+  return [...trainedDays(workouts)].filter((d) => weekKey(new Date(`${d}T12:00:00`)) === thisWeek).length;
+}
+
+/**
+ * Weeks in a row that met the weekly goal. The current week counts once it's
+ * met; until then it doesn't break the streak.
+ */
+export function weekStreak(workouts: Workout[], goal: number, now = new Date()): number {
+  const perWeek = new Map<string, number>();
+  for (const d of trainedDays(workouts)) {
+    const k = weekKey(new Date(`${d}T12:00:00`));
+    perWeek.set(k, (perWeek.get(k) ?? 0) + 1);
+  }
+  const cursor = weekStart(now);
+  let streak = (perWeek.get(keyOf(cursor)) ?? 0) >= goal ? 1 : 0;
+  for (;;) {
+    cursor.setDate(cursor.getDate() - 7);
+    if ((perWeek.get(keyOf(cursor)) ?? 0) >= goal) streak++;
+    else break;
+  }
+  return streak;
+}
+
+/** Volume and workout count for each of the last `weeks` weeks, oldest first. */
+export function weeklyTotals(workouts: Workout[], weeks = 8, now = new Date()) {
+  const start = weekStart(now);
+  return Array.from({ length: weeks }, (_, i) => {
+    const from = new Date(start);
+    from.setDate(from.getDate() - 7 * (weeks - 1 - i));
+    const key = keyOf(from);
+    const inWeek = finished(workouts).filter((w) => weekKey(w.startedAt) === key);
+    return {
+      weekStart: from,
+      volumeKg: inWeek.reduce((v, w) => v + workoutVolume(w), 0),
+      workouts: inWeek.length,
+    };
+  });
+}
+
+/** Ticked sets per muscle group, for workouts since `since`. */
+export function setsPerMuscle(workouts: Workout[], since: Date): Record<MuscleGroup, number> {
+  const counts: Record<MuscleGroup, number> = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0 };
+  for (const w of finished(workouts)) {
+    if (new Date(w.startedAt) < since) continue;
+    for (const e of w.exercises) counts[exerciseById(e.exerciseId).muscleGroup] += doneSets(e.sets).length;
+  }
+  return counts;
+}
+
+export interface Suggestion {
+  weightKg: number;
+  reps: number;
+  reason: string;
+}
+
+const roundTo2_5 = (kg: number) => Math.round(kg / 2.5) * 2.5;
+
+/**
+ * Next-weight suggestion for an 8 to 12 rep range (build plan section 10).
+ * Needs at least two workouts with the exercise.
+ */
+export function suggestNext(workouts: Workout[], exerciseId: string): Suggestion | null {
+  if (exerciseKind(exerciseId) !== "weight_reps") return null;
+  const history = exerciseHistory(workouts, exerciseId);
+  if (history.length < 2) return null;
+
+  const working = (sets: WorkoutSet[]) => sets.filter((s) => s.type !== "warmup" && s.weightKg && s.reps);
+  const last = working(history[0]!.sets);
+  const before = working(history[1]!.sets);
+  if (last.length === 0) return null;
+
+  const top = Math.max(...last.map((s) => s.weightKg!));
+  const atTop = last.filter((s) => s.weightKg === top);
+  const lowestReps = Math.min(...atTop.map((s) => s.reps!));
+  const legs = exerciseById(exerciseId).muscleGroup === "legs";
+
+  if (atTop.every((s) => s.reps! >= 12)) {
+    const step = legs ? 5 : 2.5;
+    return { weightKg: top + step, reps: 8, reason: `Every set reached 12 reps. Add ${step} kg.` };
+  }
+  const beforeLow = before.length > 0 && Math.min(...before.map((s) => s.reps!)) < 8;
+  if (lowestReps < 8 && beforeLow) {
+    return { weightKg: roundTo2_5(top * 0.9), reps: 8, reason: "Below 8 reps twice in a row. Go about 10% lighter." };
+  }
+  if (lowestReps < 8) {
+    return { weightKg: top, reps: 8, reason: "Stay at this weight and aim for 8 reps." };
+  }
+  return { weightKg: top, reps: Math.min(12, lowestReps + 1), reason: "Same weight, one more rep." };
+}

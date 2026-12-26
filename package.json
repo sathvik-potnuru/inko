@@ -11,8 +11,10 @@
   },
   "scripts": {
     "dev:api": "npm run dev -w @inko/api",
-    "test": "npm run test -w @inko/api",
-    "typecheck": "tsc --noEmit -p apps/api",
+    "dev:mobile": "npm run start -w @inko/mobile",
+    "dev:web": "npm run web -w @inko/mobile",
+    "test": "npm run test -w @inko/api && npm run test -w @inko/mobile",
+    "typecheck": "tsc --noEmit -p apps/api && npm run typecheck -w @inko/mobile",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {

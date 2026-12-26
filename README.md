@@ -6,13 +6,36 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 
 ## Status
 
-The first server step is built: it takes a voice clip, sends it to Saaras V4 and
-returns the text. It works with the real API on computer-generated Hindi and
-English clips, in about 0.4 seconds. Choosing the action, saving sets, spoken
-replies and the app come next.
+**App (branch `core-application`):** the touch version works on web and Android.
+It covers workouts with sets, ticks and a rest timer, routines, the exercise
+library, workout summaries with PRs, exercise history with charts, a calendar
+and stats. Numbers are entered with Inko's own keypad. Data is kept in SQLite on
+the phone and copied to Supabase when online, once Supabase keys are added. New
+installs start with three routines: Push 1, Pull 1 and Legs. Voice comes next. Decisions and the "later" list are
+in [CONTEXT.md](CONTEXT.md).
+
+**Server:** takes a voice clip, sends it to Saaras V4 and returns the text, in
+about 0.4 seconds.
 
 Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
 (7). We still need to test this with real voices.
+
+## Run the app
+
+Needs Node.js 22.19 or newer.
+
+1. `npm install`
+2. `npm run dev:web` opens the app in the browser at http://localhost:8081.
+   Or run `npm run dev:mobile` and scan the QR code with Expo Go on Android.
+
+Without Supabase keys the app keeps everything in SQLite on the device, which
+is fine for trying it out. To also copy data to Supabase:
+
+1. Create a Supabase project. In Authentication > Sign In / Providers, turn on
+   **Allow anonymous sign-ins**.
+2. Run `supabase/migrations/20261226000000_core_app.sql` in the SQL editor.
+3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the
+   project URL and the **publishable (anon)** key. Never the secret key.
 
 ## Run the server
 
@@ -26,7 +49,7 @@ Needs Node.js 22.19 or newer and a Sarvam API key.
 This voice test page uses the same route the app will use. Without a key it
 still records and reaches the server, then says the key is missing.
 
-`npm run check` runs the type check and tests. It needs no key.
+`npm run check` runs the type checks and tests for the server and the app. It needs no key.
 
 Don't put the server online yet. It has no login or daily limits, so anyone with
 the link could spend the credits.

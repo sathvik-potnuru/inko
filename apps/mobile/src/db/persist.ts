@@ -1,0 +1,126 @@
+/**
+ * Connects the store to SQLite. On start, `boot()` loads the database into the
+ * store. After that, every change to the store is written back in the
+ * background, one write at a time, in the order it happened.
+ *
+ * The store never waits for the database, so the screen stays instant.
+ */
+import { openDatabaseAsync } from "expo-sqlite";
+import { AppState } from "react-native";
+import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
+import type { Routine, Workout } from "../lib/types";
+import { useStore, type Store } from "../store";
+import * as repo from "./repo";
+
+let chain: Promise<void> = Promise.resolve();
+
+/** Runs database writes one after another, so two never overlap. */
+function write(db: repo.Db, task: (db: repo.Db) => Promise<void>) {
+  chain = chain.then(() => task(db)).catch((e) => console.warn("Couldn't save to the phone's database", e));
+}
+
+/** Writes what changed between two lists, matched by id. Unchanged items are the same object, so they're skipped. */
+function diff<T extends { id: string }>(
+  db: repo.Db,
+  next: T[],
+  prev: T[],
+  save: (db: repo.Db, item: T, index: number) => Promise<void>,
+  remove: (db: repo.Db, id: string) => Promise<void>,
+) {
+  const before = new Map(prev.map((x) => [x.id, x]));
+  const after = new Set(next.map((x) => x.id));
+  next.forEach((item, i) => {
+    if (before.get(item.id) !== item) write(db, (d) => save(d, item, i));
+  });
+  for (const old of prev) if (!after.has(old.id)) write(db, (d) => remove(d, old.id));
+}
+
+/** How long typing in a workout waits before it's saved. Short, so little is lost if the app closes. */
+const ACTIVE_SAVE_DELAY_MS = 300;
+
+function persistChanges(db: repo.Db): () => void {
+  let activeTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingActive: Workout | null = null;
+
+  const saveActiveNow = () => {
+    if (activeTimer) clearTimeout(activeTimer);
+    activeTimer = null;
+    const w = pendingActive;
+    pendingActive = null;
+    if (w) write(db, (d) => repo.saveWorkout(d, w));
+  };
+
+  const unsubscribe = useStore.subscribe((s: Store, prev: Store) => {
+    if (s.profile !== prev.profile) write(db, (d) => repo.saveProfile(d, s.profile));
+    if (s.routines !== prev.routines) diff<Routine>(db, s.routines, prev.routines, repo.saveRoutine, repo.deleteRoutine);
+    if (s.workouts !== prev.workouts) diff<Workout>(db, s.workouts, prev.workouts, (d, w) => repo.saveWorkout(d, w), repo.deleteWorkout);
+
+    if (s.active !== prev.active) {
+      if (s.active) {
+        // The workout in progress changes on every tap, so wait for a pause before saving it.
+        pendingActive = s.active;
+        if (activeTimer) clearTimeout(activeTimer);
+        activeTimer = setTimeout(saveActiveNow, ACTIVE_SAVE_DELAY_MS);
+      } else {
+        if (activeTimer) clearTimeout(activeTimer);
+        activeTimer = null;
+        pendingActive = null;
+        // Finished workouts were saved above with the list. A discarded one is removed.
+        const gone = prev.active;
+        if (gone && !s.workouts.some((w) => w.id === gone.id)) write(db, (d) => repo.deleteWorkout(d, gone.id));
+      }
+    }
+
+    if (s.syncQueue !== prev.syncQueue) write(db, (d) => repo.saveQueue(d, s.syncQueue));
+    if (s.rest !== prev.rest) write(db, (d) => repo.saveState(d, "rest", s.rest ? JSON.stringify(s.rest) : null));
+    if (s.routineDraft !== prev.routineDraft) {
+      write(db, (d) => repo.saveState(d, "routine_draft", s.routineDraft ? JSON.stringify(s.routineDraft) : null));
+    }
+  });
+
+  // Save the workout straight away when the app goes to the background.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state !== "active") saveActiveNow();
+  });
+
+  return () => {
+    unsubscribe();
+    appState.remove();
+  };
+}
+
+let booted: Promise<void> | null = null;
+
+/** Opens the database, loads it into the store and starts saving changes. Safe to call twice. */
+export function boot(): Promise<void> {
+  booted ??= (async () => {
+    const db = await openDatabaseAsync("inko.db");
+    await repo.migrate(db);
+    const data = await repo.loadAll(db);
+
+    useStore.setState({
+      profile: data.profile ?? useStore.getState().profile,
+      routines: data.routines,
+      workouts: data.workouts,
+      active: data.active,
+      syncQueue: data.syncQueue,
+      rest: data.state.rest ? JSON.parse(data.state.rest) : null,
+      routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
+    });
+    persistChanges(db);
+
+    // First start: add the sample routines once. Deleting them later keeps them deleted.
+    if (!data.state.samples_added) {
+      if (data.routines.length === 0) useStore.getState().addRoutines(sampleRoutines());
+      write(db, (d) => repo.saveState(d, "samples_added", "1"));
+    }
+    // 26 Dec: the samples now rest 30 s between sets. Update untouched ones once.
+    if (!data.state.samples_rest_30) {
+      const updated = samplesWithShortRest(useStore.getState().routines);
+      if (updated.length) useStore.getState().addRoutines(updated);
+      write(db, (d) => repo.saveState(d, "samples_rest_30", "1"));
+    }
+    if (!data.profile) write(db, (d) => repo.saveProfile(d, useStore.getState().profile));
+  })();
+  return booted;
+}
