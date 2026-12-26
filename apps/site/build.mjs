@@ -28,9 +28,9 @@ const app = join(dist, "app");
 const HEAD = `<title>Inko</title>
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8F5EE">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0D0F">
-<style>html { color-scheme: light dark; background: light-dark(#F8F5EE, #0D0D0F); }</style>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<style>html { color-scheme: light dark; background: light-dark(#FFFFFF, #000000); }</style>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js").catch(() => {});</script>
 </head>`;
 

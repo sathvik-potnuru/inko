@@ -1,9 +1,9 @@
 @font-face { font-family: "Baloo 2"; font-weight: 500; font-display: swap; src: url("/Baloo2_500Medium.ttf"); }
 @font-face { font-family: "Baloo 2"; font-weight: 700; font-display: swap; src: url("/Baloo2_700Bold.ttf"); }
 
-:root { color-scheme: dark; --bg: #0d0d0f; --text: #f6f6f8; --muted: #a3a3ad; --line: #36363d; --mark: #f2e2c0; --accent: #f2e2c0; --on-accent: #0d0d0f; }
-/* Ivory is too pale to see here, so the light theme turns the accent around. */
-@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #f8f5ee; --text: #0d0d0f; --muted: #5f5a4e; --line: #d8d0be; --mark: #6b5524; --accent: #0d0d0f; --on-accent: #f2e2c0; } }
+:root { color-scheme: dark; --bg: #000000; --text: #f6f6f8; --muted: #a3a3ad; --line: #36363d; --mark: #f2e2c0; --accent: #f2e2c0; --on-accent: #0d0d0f; }
+/* Ivory is too pale to see on white, so light mode uses bronze. */
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #ffffff; --text: #0d0d0f; --muted: #5f5a4e; --line: #d8d0be; --mark: #6b5524; --accent: #6b5524; --on-accent: #ffffff; } }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

@@ -13,7 +13,8 @@ answer: a number that wasn't in the sentence is never accepted.
 
 The app is a manual tracker for now: add, edit, delete, repeat and undo sets, set
 goals, and see a calendar and streak. It saves on the device. Its black and ivory
-colours follow the phone's light or dark setting. The web version can
+colours follow the phone's light or dark setting, or
+the choice made under Goals > Appearance. The web version can
 be installed and works offline. Voice isn't connected to the app yet, and the
 database and spoken replies are not built.
 

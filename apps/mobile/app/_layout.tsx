@@ -10,16 +10,25 @@ import { Mascot } from "../src/components/Mascot";
 import { Txt } from "../src/components/ui";
 import { Welcome } from "../src/components/Welcome";
 import { StoreProvider, useStore } from "../src/store";
-import { fonts, useColors } from "../src/theme";
+import { fonts, ThemeProvider, useColors, useTheme } from "../src/theme";
 
 export default function Layout() {
+  return (
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
+  );
+}
+
+function App() {
+  const { scheme, ready } = useTheme();
   const [loaded, failed] = useFonts({ Baloo2_500Medium, Baloo2_700Bold });
   return (
     <SafeAreaProvider>
-      <StatusBar style="auto" />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <StoreProvider fallback={(load) => <Waiting text={load === "failed" ? "Inko couldn't read your saved log. Nothing was changed. Close the app and open it again." : null} />}>
         {/* If the font can't load, the system font is fine. */}
-        {loaded || failed ? <Screens /> : <Waiting text={null} />}
+        {ready && (loaded || failed) ? <Screens /> : <Waiting text={null} />}
       </StoreProvider>
     </SafeAreaProvider>
   );

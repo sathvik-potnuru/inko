@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fonts, MAX_WIDTH, themed, useColors } from "../theme";
+import { fonts, MAX_WIDTH, themed, useColors, useTheme, type ThemeChoice } from "../theme";
 
 export function Txt({ children, style, bold, muted }: {
   children: ReactNode; style?: StyleProp<TextStyle>; bold?: boolean; muted?: boolean;
@@ -53,6 +53,19 @@ export function DayPicker({ value, onChange }: { value: number | null; onChange:
     <View style={{ flexDirection: "row", gap: 6 }}>
       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
         <Chip key={n} label={String(n)} selected={n === value} onPress={() => onChange(n)} />
+      ))}
+    </View>
+  );
+}
+
+const THEMES: ReadonlyArray<[ThemeChoice, string]> = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];
+
+export function ThemePicker() {
+  const { choice, choose } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: 6 }}>
+      {THEMES.map(([value, label]) => (
+        <Chip key={value} label={label} selected={value === choice} onPress={() => choose(value)} />
       ))}
     </View>
   );

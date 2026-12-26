@@ -5,7 +5,7 @@ import { ExercisePicker } from "../src/components/ExercisePicker";
 import { Sheet } from "../src/components/Sheet";
 import { Stepper, toNumber } from "../src/components/Stepper";
 import { Toast } from "../src/components/Toast";
-import { Bar, Button, Card, DayPicker, Heading, Page, Txt } from "../src/components/ui";
+import { Bar, Button, Card, DayPicker, Heading, Page, ThemePicker, Txt } from "../src/components/ui";
 import { useStore } from "../src/store";
 
 export default function Goals() {
@@ -48,6 +48,11 @@ export default function Goals() {
       <Button label="Add a goal for today" onPress={() => setAdding(true)} />
 
       <View style={{ height: 16 }} />
+      <Card>
+        <Heading>Appearance</Heading>
+        <ThemePicker />
+        <Txt muted>Auto follows your phone's setting.</Txt>
+      </Card>
       {confirming ? (
         <Card>
           <Txt bold>Delete every set and goal on this device? This can't be undone.</Txt>
