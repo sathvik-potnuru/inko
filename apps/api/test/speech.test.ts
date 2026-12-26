@@ -19,12 +19,15 @@ function stubSarvam(answer: () => Response) {
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
-  ["en", "en-IN", "shubh_enhi_companion"],
-  ["hi", "hi-IN", "shubh_hi_customer"],
-  ["te", "te-IN", "charan_te_companion"],
-])("reads a reply aloud in %s", async (lang, language_code, speaker) => {
+  ["en", "male", "en-IN", "shubh_hi_customer"],
+  ["en", "female", "en-IN", "aparna_hi_customer"],
+  ["hi", "male", "hi-IN", "shubh_hi_customer"],
+  ["hi", "female", "hi-IN", "aparna_hi_customer"],
+  ["te", "male", "te-IN", "charan_te_companion"],
+  ["te", "female", "te-IN", "sravani_te_companion"],
+])("reads a reply aloud in %s with a %s voice", async (lang, voice, language_code, speaker) => {
   const sarvam = stubSarvam(() => new Response("mp3 bytes"));
-  const response = await send({ text: " Bench, 60 kilos, 8 reps. ", lang });
+  const response = await send({ text: " Bench, 60 kilos, 8 reps. ", lang, voice });
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
   expect(await response.text()).toBe("mp3 bytes");
@@ -41,10 +44,11 @@ it.each([
 });
 
 it.each([
-  ["no text", { lang: "en" }],
-  ["empty text", { text: "  ", lang: "en" }],
-  ["very long text", { text: "a".repeat(MAX_SPEECH_LENGTH + 1), lang: "en" }],
-  ["a language Inko doesn't answer in", { text: "Hello", lang: "ta" }],
+  ["no text", { lang: "en", voice: "male" }],
+  ["empty text", { text: "  ", lang: "en", voice: "male" }],
+  ["very long text", { text: "a".repeat(MAX_SPEECH_LENGTH + 1), lang: "en", voice: "male" }],
+  ["a language Inko doesn't answer in", { text: "Hello", lang: "ta", voice: "male" }],
+  ["an unknown voice", { text: "Hello", lang: "en", voice: "shubh_hi_customer" }],
   ["something that isn't JSON", "hello"],
 ])("refuses %s before spending credits", async (_name, body) => {
   const sarvam = stubSarvam(() => new Response("mp3 bytes"));
@@ -56,7 +60,7 @@ it.each([
 
 it("says so when Sarvam can't speak", async () => {
   stubSarvam(() => Response.json({}, { status: 402 }));
-  const response = await send({ text: "Hello", lang: "en" });
+  const response = await send({ text: "Hello", lang: "en", voice: "male" });
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: { code: "voice_unavailable" } });
 });

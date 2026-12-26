@@ -73,6 +73,8 @@ function persistChanges(db: repo.Db): () => void {
 
     if (s.syncQueue !== prev.syncQueue) write(db, (d) => repo.saveQueue(d, s.syncQueue));
     if (s.theme !== prev.theme) write(db, (d) => repo.saveState(d, "theme", s.theme));
+    if (s.speakReplies !== prev.speakReplies) write(db, (d) => repo.saveState(d, "speak_replies", s.speakReplies ? "on" : "off"));
+    if (s.voice !== prev.voice) write(db, (d) => repo.saveState(d, "voice", s.voice));
     if (s.rest !== prev.rest) write(db, (d) => repo.saveState(d, "rest", s.rest ? JSON.stringify(s.rest) : null));
     if (s.routineDraft !== prev.routineDraft) {
       write(db, (d) => repo.saveState(d, "routine_draft", s.routineDraft ? JSON.stringify(s.routineDraft) : null));
@@ -106,6 +108,8 @@ export function boot(): Promise<void> {
       active: data.active,
       syncQueue: data.syncQueue,
       theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
+      speakReplies: data.state.speak_replies !== "off",
+      voice: data.state.voice === "female" ? "female" : "male",
       rest: data.state.rest ? JSON.parse(data.state.rest) : null,
       routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
     });

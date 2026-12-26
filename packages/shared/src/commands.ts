@@ -61,6 +61,10 @@ export interface CommandResult {
 export const REPLY_LANGUAGES = ["en", "hi", "te"] as const;
 export type ReplyLang = (typeof REPLY_LANGUAGES)[number];
 
+/** Voices a person can choose for Inko's replies. */
+export const VOICES = ["male", "female"] as const;
+export type Voice = (typeof VOICES)[number];
+
 /** Longer than any reply about a few exercises, and it limits what one request costs. */
 export const MAX_SPEECH_LENGTH = 500;
 
@@ -68,6 +72,7 @@ export const MAX_SPEECH_LENGTH = 500;
 export interface SpeechRequest {
   text: string;
   lang: ReplyLang;
+  voice: Voice;
 }
 
 /** Sent when a command could not be handled. */

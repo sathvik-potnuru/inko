@@ -50,13 +50,25 @@ describe("voice replies", () => {
 const ROMANISED =
   /\b(hai|hain|kya|kitne|kitna|karo|kiya|nahi|nahin|bolo|batao|achh?a|badhiya|shuru|yaad|pehl[ae]|phir|gaya|gaye|hafte|aaj|chalo|shabash|samajh|sunai|tumhara|namaste|cheppu|chesav|chesanu|enni|ledu|ayyindi|namaskaram)\b/i;
 
-it("never shows Hindi or Telugu in English letters", () => {
+/** Every line of the app's code that matches, without comments. */
+function linesWith(pattern: RegExp): string[] {
   const src = fileURLToPath(new URL("../src", import.meta.url));
-  const found = readdirSync(src, { recursive: true, encoding: "utf8" })
+  return readdirSync(src, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/.test(file))
     .flatMap((file) => {
       const code = readFileSync(join(src, file), "utf8").replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
-      return code.split("\n").filter((line) => ROMANISED.test(line)).map((line) => `${file}: ${line.trim()}`);
+      return code.split("\n").filter((line) => pattern.test(line)).map((line) => `${file}: ${line.trim()}`);
     });
-  expect(found).toEqual([]);
+}
+
+it("never shows Hindi or Telugu in English letters", () => {
+  expect(linesWith(ROMANISED)).toEqual([]);
+});
+
+/** Hindi verbs show whether the speaker is a man or a woman: "करता हूँ", "रही हूँ", "रखूँगा", "नहीं पाई". */
+const GENDERED = /(?:[तथ][ाी]|रहा|रही) हूँ|[ूऊ]ँग[ाी]|पा(?:या|ई)(?![\p{L}\p{M}])/u;
+
+it("never gives Inko a gender in Hindi, because people choose the voice", () => {
+  for (const said of ["ट्रैक करता हूँ", "समझ रही हूँ", "याद रखूँगा", "जुड़ नहीं पाया"]) expect(said).toMatch(GENDERED);
+  expect(linesWith(GENDERED)).toEqual([]);
 });

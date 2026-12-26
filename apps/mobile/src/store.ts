@@ -4,6 +4,7 @@
  * back. Each change to a workout, routine or profile also goes into
  * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background.
  */
+import type { Voice } from "@inko/shared";
 import { create } from "zustand";
 import { exerciseKind } from "./lib/exercises";
 import { newId } from "./lib/id";
@@ -30,6 +31,10 @@ interface Data {
   syncQueue: SyncOp[];
   /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
   theme: ThemeChoice;
+  /** Whether Inko says its voice replies aloud. Belongs to this phone, like the theme. */
+  speakReplies: boolean;
+  /** The voice Inko speaks with. */
+  voice: Voice;
 }
 
 interface Actions {
@@ -85,6 +90,8 @@ const INITIAL: Data = {
   routineDraft: null,
   syncQueue: [],
   theme: "auto",
+  speakReplies: true,
+  voice: "male",
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

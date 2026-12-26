@@ -84,8 +84,10 @@ const en = {
 
 export type VoiceText = typeof en;
 
+// Inko can have a male or female voice, so no Hindi sentence may show which one it
+// is: "मेरा काम … है", not "करता हूँ" or "करती हूँ". test/i18n.test.ts checks this.
 const hi: VoiceText = {
-  thinking: "समझ रहा हूँ…",
+  thinking: "एक मिनट…",
   howManyReps: "कितने reps थे?",
   howManyRepsLast: "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से भर दो।",
   setsDone: (n) => `${sets(n)} हो गए।`,
@@ -109,12 +111,12 @@ const hi: VoiceText = {
     no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
     too_long: "बहुत लंबा था। एक बार में एक set बोलो।",
     not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
-    sarvam_busy: "Inko अभी धीमा है। तुम्हारी recording रखी है।",
+    sarvam_busy: "अभी ज़्यादा समय लग रहा है। तुम्हारी recording रखी है।",
     voice_unavailable: "Voice अभी नहीं चल रहा। Set हाथ से भरो।",
-    offline: "Inko से जुड़ नहीं पाया। तुम्हारी recording रखी है।",
+    offline: "Inko से connection नहीं हुआ। तुम्हारी recording रखी है।",
   },
   questions: {
-    off_topic: "मैं workout ट्रैक करता हूँ। Set बताओ।",
+    off_topic: "मेरा काम workout ट्रैक करना है। Set बताओ।",
     unclear: "समझ नहीं आया। दूसरे तरीके से बोलो।",
     which_exercise: "कौन सी exercise? पूरा set फिर से बोलो।",
     how_many: "कितने? पूरा set फिर से बोलो।",
