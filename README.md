@@ -66,3 +66,4 @@ These are designs with sample data, not screenshots of a working app. See
 | [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |
 | [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md) and [Sarvam 105B](docs/sarvam/SARVAM_105B.md) |
+| [Benchmarks](benchmarks/speech/README.md) | How well Saaras and Dictate hear gym sentences in bad recordings |

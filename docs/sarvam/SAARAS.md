@@ -40,7 +40,9 @@ Code: [saaras.ts](../../apps/api/src/sarvam/saaras.ts)
 
 We made 24 short gym clips in Hindi, Tamil and English with Sarvam's Bulbul
 voices. Eight of them had moderate background noise. Then we damaged eight clear
-clips in six ways. A clip passes if every weight, rep and set count is right.
+clips in six ways. A clip passes if every weight, rep and set count is right and
+no other number was added. For the method and every result, see the
+[speech benchmark](../../benchmarks/speech/README.md).
 
 | Recording | Numbers right |
 |---|---|
@@ -48,7 +50,7 @@ clips in six ways. A clip passes if every weight, rep and set count is right.
 | Quiet | 8 of 8 |
 | Fast speech | 8 of 8 |
 | Bluetooth quality | 8 of 8 |
-| First word cut off | 8 of 8, but the exercise name was lost or garbled |
+| First word cut off | 7 of 8, and the exercise name was usually lost |
 | Last word cut off | 7 of 8 |
 | Very loud noise | 4 of 8 |
 
@@ -63,7 +65,8 @@ In very loud noise, which was the hardest test:
 | Dictate | 4 of 8 |
 | Saaras V3 | 3 of 8 |
 
-Nothing did better, so we kept Saaras V4 and improved the recording.
+Nothing did better, so we kept Saaras V4 and improved the recording. Dictate also
+tied with Saaras on the other six kinds of recording in the benchmark.
 
 ### When does the noise warning appear?
 
