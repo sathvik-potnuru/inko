@@ -137,6 +137,21 @@ still wants a change, Inko asks the person. The same happens while Inko waits fo
 missing reps, if the sentence names a different exercise. This costs a second request, only in
 this case.
 
+"10 more reps at 60 kilo" names no exercise, but was also read as a change. So words
+such as "more", "another" and "ek aur" count as a new set too. The second answer then
+has no exercise, so our code puts back the last one. It does this only if 105B first
+took the sentence to be about that exercise. If not, Inko asks which one.
+
+A new set can also correct itself. After a bench set, "Squat 80 kilo 5 reps, sorry 6
+reps" once changed the bench. So if another exercise is named before the correction
+word, it counts as a new set. "No, it was incline bench" has the correction word
+first, so it stays a change.
+
+Saaras sometimes splits a name, such as "Lat pull down" for "Lat pulldown". We
+ignore spaces and hyphens when we look for names, and fix the spaces before 105B sees
+the sentence. The person still sees their own words. Hyphens stay, because 105B
+understood "Push-ups 20, sorry 25 reps" better than "pushups 20, sorry 25 reps".
+
 We first tried one more line in the instructions. It fixed this sentence but made
 others worse, so we took it out.
 
@@ -147,6 +162,8 @@ others worse, so we took it out.
   both are possible.
 - **The wrong exercise.** If you say squat and 105B picks deadlift, it passes. The
   code checks that an exercise was chosen, not that it matches your words.
+- **A new set that starts with a correction word.** "Actually, 10 more reps" and
+  "Sorry, squat 80 kilo" count as corrections, so 105B's change to the last set is accepted.
 - **Correction words it doesn't know.** It looks for a fixed list, such as
   "sorry", "nahi", "illa" and "I mean".
 
@@ -162,6 +179,7 @@ So the app must always show the result and make it easy to fix.
 - [check.ts](../../apps/api/src/actions/check.ts): the checks
 - [understand.ts](../../apps/api/src/understand.ts): asks 105B, and asks again if needed
 - [numbers.ts](../../apps/api/src/actions/numbers.ts): finds the numbers that were said
+- [names.ts](../../apps/api/src/actions/names.ts): finds the exercises that were named
 - [tools.ts](../../apps/api/src/actions/tools.ts): the format check
 - [check.test.ts](../../apps/api/test/check.test.ts): the tests. Run them with
   `npm test`

@@ -1,4 +1,5 @@
 import { EXERCISES, type Action, type Question, type SetGroup } from "@inko/shared";
+import { couldMean, exercisesNamed } from "./names";
 import { numbersSaid } from "./numbers";
 import type { RawAction } from "./tools";
 
@@ -187,15 +188,13 @@ function refuseReplacedNumbers(raw: RawAction[], sentence: string): void {
 const CHANGE =
   /(?<![\p{L}\p{M}])(?:no|not|wrong|change|fix|correct|instead|should|galat|badlo|badal|nahin?|गलत|ग़लत|बदलो|बदल|தப்பு|மாத்து|மாற்று)(?![\p{L}\p{M}])/iu;
 
+// Words that mean another set, such as "10 more reps" or "ek aur set". The Telugu
+// "ఇంకో" is left out, because it could be Inko's own name.
+const ANOTHER =
+  /(?<![\p{L}\p{M}])(?:more|another|ek aur|aur ek|एक और|और एक|मोर|ఇంకొక|ఇంకో సెట్|మరో|మరొక|innoru|இன்னொரு)(?![\p{L}\p{M}])/iu;
+
 /** Exercises counted in seconds, not reps. */
 const TIMED = new Set<string>(EXERCISES.filter((e) => "kind" in e && e.kind === "duration").map((e) => e.id));
-
-// Longest names first, so "bench press" isn't cut short to "bench".
-const EXERCISE_BY_NAME = new Map(EXERCISES.flatMap((e) => [e.name, ...e.aliases].map((name) => [name.toLowerCase(), e.id] as const)));
-const EXERCISE_NAMES = new RegExp(
-  `(?<![\\p{L}\\p{M}])(?:${[...EXERCISE_BY_NAME.keys()].sort((a, b) => b.length - a.length).join("|")})(?![\\p{L}\\p{M}])`,
-  "giu",
-);
 
 /**
  * Spots a new set that is about to replace a saved one.
@@ -205,18 +204,32 @@ const EXERCISE_NAMES = new RegExp(
  * exercise out ("65 kilo tha"). Naming the exercise with no such word is how a
  * new set sounds. A saved weight that was replaced silently may never be noticed.
  *
- * It knows only the English exercise names, which is how Saaras writes them.
+ * "10 more reps at 60 kilo" names no exercise, but "more" means another set too.
+ * It is never a value to change to: 10 more is not the same as 10.
+ *
+ * A new set can also correct itself: "Squat 80 kilo 5 reps, sorry 6 reps" once
+ * replaced a bench set. There, another exercise comes before the correction word.
+ * In "No, it was incline bench" the correction word comes first.
  *
  * @param waitingFor the exercise whose reps Inko just asked for, or null. Naming
  *   that one is an answer ("bench 8 reps"). Naming another is still a new set:
  *   "Plank 60 seconds" was once saved as 60 reps of bench.
+ * @param lastExerciseId the exercise of the last entry, if there is one
  */
-export function looksLikeNewSet(raw: RawAction[], sentence: string, waitingFor: string | null = null): boolean {
+export function looksLikeNewSet(
+  raw: RawAction[],
+  sentence: string,
+  waitingFor: string | null = null,
+  lastExerciseId: string | null = null,
+): boolean {
   if (!raw.some((action) => action.type === "fix_last")) return false;
   const text = sentence.normalize("NFC");
-  const corrects = CHANGE.test(text) || text.search(CORRECTION) >= 0;
-  const named = [...text.matchAll(EXERCISE_NAMES)].map(([name]) => EXERCISE_BY_NAME.get(name.toLowerCase()));
-  return !corrects && named.some((id) => id !== waitingFor);
+  const named = exercisesNamed(text);
+  const corrections = [text.search(CHANGE), text.search(CORRECTION)].filter((at) => at >= 0);
+  if (corrections.length === 0) return ANOTHER.test(text) || named.some((id) => id !== waitingFor);
+
+  if (lastExerciseId === null || named.some((id) => couldMean(id, lastExerciseId))) return false;
+  return exercisesNamed(text.slice(0, Math.min(...corrections))).length > 0;
 }
 
 /** Splits at commas and full stops, but not inside a number such as 7.5. */
