@@ -126,6 +126,12 @@ screen and can be shrunk to a bar above the tabs.
 
 ## Running it
 
+[LAUNCH.md](LAUNCH.md) is the step-by-step guide for running Inko and putting
+it online on your own accounts: Supabase, the Cloudflare Pages web link
+(`npm run deploy:web`), the Android APK through Expo EAS
+(`npm run build:apk`, profiles in `apps/mobile/eas.json`), and the voice
+server (not online until it has limits).
+
 See the README. In short: `npm install`, then `npm run dev:mobile` for the app
 (press `w` for web) and `npm run dev:api` for the voice server.
 

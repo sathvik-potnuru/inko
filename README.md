@@ -22,6 +22,9 @@ Known issue: in our computer-voice test, Hindi "saath" (60) was heard as "saat"
 
 ## Run the app
 
+To put it online with your own Supabase, Cloudflare and Expo accounts (web
+link, Android APK), follow [LAUNCH.md](LAUNCH.md).
+
 Needs Node.js 22.19 or newer.
 
 1. `npm install`
