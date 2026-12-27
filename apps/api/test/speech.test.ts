@@ -78,3 +78,9 @@ it("lets the web app ask before it sends JSON", async () => {
   expect(response.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:8081");
   expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/content-type/i);
 });
+
+it("uses the male voice for an older app that doesn't send one", async () => {
+  const sarvam = stubSarvam(() => new Response("mp3 bytes"));
+  expect((await send({ text: "Hello", lang: "en" })).status).toBe(200);
+  expect(JSON.parse(sarvam.mock.calls[0]![1].body as string).speaker).toBe("shubh_hi_customer");
+});

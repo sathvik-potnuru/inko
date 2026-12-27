@@ -51,6 +51,7 @@ the person's name or ID.
 | Longest wait | 1 second | It usually takes about 0.1 seconds. After a second we save without it |
 | Tries | 1 | A second opinion isn't worth a longer wait |
 | Not checked | Goals, summaries, timed exercises | The app can't save these by voice yet, and explains that itself |
+| Not checked | Sentences where no set has its reps, such as "Squat 80 kilo" | Prism refused 4 of 5 of these at the start of a workout. Nothing is finished yet: Inko asks for the reps |
 
 ## What we tested
 
@@ -80,8 +81,8 @@ run to run.
 
 - **It can't tell "add" from "day total", or a new set from a change.** It caught only 4
   of 30. Our own code handles part of this, so we need both.
-- **It can doubt a right set,** and saying the same words again may not help. "Squat 90
-  kilo" scores close to 0.15. People can enter the set by hand or turn the check off.
+- **It can doubt a right set,** and saying the same words again may not help.
+  People can enter the set by hand or turn the check off.
 - **All sentences were typed,** and we made up the wrong entries. Real voices may score
   differently. The server logs each score as `double_check`, without any words, so we can
   adjust the cut-off.

@@ -30,6 +30,12 @@ isn't fixed yet, add it to "Not solved yet".
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
 
+### Prism: double-checking
+
+| Problem | Fix |
+|---|---|
+| "Squat 80 kilo", said first in a workout, was refused, so Inko never asked for the reps. After another set it worked, so our test sentences missed it | We skip Prism when no set has its reps yet. In 13 cases on the real API, none was refused |
+
 ### Bulbul V4 Flash: speaking
 
 | Problem | Fix |
@@ -47,6 +53,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | The keypad accepted 999999 kg | It stops at 600 kg and says why |
 | An edit made while data was syncing could be lost | It is sent again with the latest version |
 | An iPhone couldn't reach the servers on the Mac | The Mac's firewall was blocking `node` and `workerd`. We allowed both while testing |
+| An app left open during an update would go silent, because it doesn't send a voice | The server uses the male voice when none is sent |
 | `inko-web.pages.dev` belongs to another website | Our Cloudflare project is called `inko-gym`. The deploy command now uses that name and always updates the live link |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 
@@ -71,7 +78,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B, a new set straight after another | 19 of 19 |
 | 105B, corrections we never tuned for | 6 of 8, with 1 that would save wrong data |
 | 105B and Prism together, all 79 sentences | 76 right, 3 asked again, none that would save wrong data. See [PRISM.md](PRISM.md) |
-| Automated tests | 207 for the server and 116 for the app, all passing |
+| Automated tests | 210 for the server and 116 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.

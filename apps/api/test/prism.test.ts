@@ -63,6 +63,18 @@ it.each<[string, Action]>([
   expect(fetchFn).not.toHaveBeenCalled();
 });
 
+it("doesn't doubt a set still waiting for its reps, because Inko asks for them anyway", async () => {
+  const fetchFn = prism(0);
+  expect(await ask(fetchFn, [log([{ sets: 1, reps: null, weight_kg: 80 }], "back_squat")])).toBe(true);
+  expect(fetchFn).not.toHaveBeenCalled();
+});
+
+it("still checks when only some of the sets have no reps", async () => {
+  const some = log([{ sets: 1, reps: 10, weight_kg: 60 }, { sets: 1, reps: null, weight_kg: 60 }]);
+  expect(await ask(prism(0), [some])).toBe(false);
+  expect(await ask(prism(0), [BENCH, log([{ sets: 1, reps: null, weight_kg: 80 }], "back_squat")])).toBe(false);
+});
+
 it.each<[string, () => Promise<Response>]>([
   ["busy", async () => Response.json({}, { status: 429 })],
   ["down", async () => Promise.reject(new Error("no connection"))],

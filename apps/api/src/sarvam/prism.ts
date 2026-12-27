@@ -36,6 +36,19 @@ function canBeSaved(actions: Action[]): boolean {
   );
 }
 
+/**
+ * True if no set has its reps yet, as in "Squat 80 kilo". Prism often doubts these
+ * because something is missing. But nothing is finished yet: the app leaves the set
+ * unticked and asks "How many reps?", so the person sees what we understood.
+ *
+ * If only some sets have no reps, the others would be saved, so Prism still looks.
+ *
+ * @param actions what we understood, after check.ts
+ */
+function waitsForReps(actions: Action[]): boolean {
+  return actions.every((action) => action.type === "log_sets" && action.groups.every((group) => group.reps === null));
+}
+
 /** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
 function inWords(action: Action, last: string): string {
   switch (action.type) {
@@ -85,7 +98,7 @@ export async function soundsRight(
   options: SarvamOptions,
   onScore?: (score: number) => void,
 ): Promise<boolean> {
-  if (!canBeSaved(actions)) return true;
+  if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
   const entry = actions.map((action) => inWords(action, last)).join(". AND ");
   try {

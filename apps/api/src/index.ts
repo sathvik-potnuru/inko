@@ -215,7 +215,9 @@ app.post("/v1/commands", async (c) => {
 const speechSchema: z.ZodType<SpeechRequest> = z.object({
   text: z.string().trim().min(1).max(MAX_SPEECH_LENGTH),
   lang: z.enum(REPLY_LANGUAGES),
-  voice: z.enum(VOICES),
+  // An app opened before voices existed doesn't send one. Without a default, it
+  // would show replies but go silent after the server is updated.
+  voice: z.enum(VOICES).default("male"),
 });
 
 /**
