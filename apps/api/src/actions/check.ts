@@ -12,7 +12,7 @@ import type { RawAction } from "./tools";
 
 type RawGroup = Extract<RawAction, { type: "log_sets" }>["groups"][number];
 
-const KG_PER_LB = 0.45359237;
+export const KG_PER_LB = 0.45359237;
 const LIMITS = { sets: 20, reps: 200, weightKg: 600, goalSets: 50, goalDays: 7 };
 
 /** Thrown inside this file to stop early. `checkActions` turns it into a result. */

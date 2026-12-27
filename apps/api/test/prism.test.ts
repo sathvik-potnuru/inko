@@ -1,5 +1,5 @@
 import type { Action, CommandContext, SetGroup } from "@inko/shared";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 import { EMPTY_CONTEXT } from "../src/sarvam/llm";
 import { soundsRight } from "../src/sarvam/prism";
@@ -133,4 +133,16 @@ it("doesn't name an exercise nobody said, when it's the one on the screen", asyn
   const fetchFn = prism(0.9);
   await soundsRight("12 kilo 8 reps ho gaye", [log([{ sets: 1, reps: 8, weight_kg: 12 }], "barbell_row")], { ...EMPTY_CONTEXT, open_exercise: "barbell_row" }, { apiKey: "test-key", fetchFn });
   expect(sent(fetchFn).questions.meant.instructions).toContain('"Add new, already done: the exercise on the screen: 1 set, 12 kg, 8 reps"');
+});
+
+describe("what Prism is given", () => {
+  const sent = (sarvam: ReturnType<typeof vi.fn>) => JSON.stringify(JSON.parse(sarvam.mock.calls[0]![1]!.body as string));
+
+  it("gets the weight in the person's unit and 'one more' in English", async () => {
+    const sarvam = vi.fn<typeof fetch>(async () => Response.json({ answers: { meant: { noul: 0.9 } } }));
+    const set: Action = { type: "log_sets", exercise_id: "flat_barbell_bench", mode: "add", groups: [{ sets: 1, reps: 8, weight_kg: 61.23 }] };
+    await soundsRight("ek aur set, 135, 8 reps", [set], { ...EMPTY_CONTEXT, unit: "lb" }, { apiKey: "k", fetchFn: sarvam });
+    expect(sent(sarvam)).toContain("135 lb");
+    expect(sent(sarvam)).toContain("one more set, 135, 8 reps");
+  });
 });

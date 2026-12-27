@@ -36,6 +36,12 @@ export interface CommandContext {
    * don't send it.
    */
   open_exercise?: string | null;
+  /**
+   * The person's unit, for a weight said with no unit: "135" is 135 lb for
+   * someone who uses pounds. A unit that was said always wins. Older apps don't
+   * send it, and then a bare number is kilos.
+   */
+  unit?: "kg" | "lb";
 }
 
 /** Every problem the app needs to show a message for. */

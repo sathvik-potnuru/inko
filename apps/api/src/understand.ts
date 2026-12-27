@@ -38,9 +38,10 @@ export async function understand(
   context: CommandContext,
   { doubleCheck = false, onScore, ...options }: UnderstandOptions,
 ): Promise<CheckResult> {
+  sentence = withoutSetNumber(sentence, context);
   const forModel = withListedNames(sentence);
   const tidy = (actions: RawAction[]) =>
-    withNamedExercise(withSaidRoles(withoutEmptyRepeats(actions.map(joinSplitSets)), sentence), sentence);
+    withUnit(withNamedExercise(withSaidRoles(withoutEmptyRepeats(actions.map(joinSplitSets).map(withoutEmptyGroups)), sentence), sentence), sentence, context.unit);
   let raw = tidy(await chooseActions(forModel, { ...options, context }));
   const last = context.last_command?.exercise_id ?? null;
   // While Inko waits for the reps, "bench 8 reps" really is about the last set.
@@ -196,4 +197,61 @@ function asCorrection(raw: RawAction[], sentence: string, last: string): RawActi
   if (group.sets !== 1 || (group.reps === null && group.weight === null)) return null;
   if (only.exercise_id !== last && only.exercise_id !== "unclear") return null;
   return [{ type: "fix_last", which: "last_set", exercise_id: null, sets: null, reps: group.reps, weight: group.weight, unit: group.unit }];
+}
+
+// A unit that was said, in any of the ways Saaras writes it.
+const UNIT_SAID = /(?<![\p{L}\p{M}])(?:kgs?|kilos?|kilograms?|किलो|కిలో\p{L}*|lbs?|pounds?|पाउंड|పౌండ్\p{L}*)(?![\p{L}\p{M}])/iu;
+
+/**
+ * Gives a weight said with no unit the person's own unit. Someone who uses
+ * pounds and says "135, 8 reps" means 135 lb, but 105B reads a bare weight as
+ * kilos. Only when no unit was said at all: "135 kilo" stays kilos.
+ */
+function withUnit(raw: RawAction[], sentence: string, unit: "kg" | "lb" | undefined): RawAction[] {
+  if (!unit || UNIT_SAID.test(sentence)) return raw;
+  return raw.map((action) => {
+    if (action.type === "log_sets") {
+      return { ...action, groups: action.groups.map((g) => (g.weight === null ? g : { ...g, unit })) };
+    }
+    return action.type === "fix_last" && action.weight !== null ? { ...action, unit } : action;
+  });
+}
+
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+const SET_NUMBER = new RegExp(
+  `(?<![\\p{L}\\p{M}])(?:set\\s+(?:number\\s+|no\\.?\\s*)?(\\d+)|(\\d+)(?:st|nd|rd|th)\\s+set|(${ORDINALS.join("|")})\\s+set)(?![\\p{L}\\p{M}])`,
+  "giu",
+);
+
+/**
+ * Takes out a set's number, as in "12 kilos, 8 reps, set 2". 105B read the 2 as
+ * two sets, and our numbers check read it as a weight or reps that weren't
+ * placed. It's only removed when it's the number of the next set of the
+ * exercise, so "3 set 10 reps" stays as it is.
+ */
+function withoutSetNumber(sentence: string, context: CommandContext): string {
+  const named = exercisesNamed(sentence);
+  const exercise = named.length === 1 ? named[0] : (context.open_exercise ?? context.last_command?.exercise_id ?? null);
+  if (!exercise) return sentence;
+  const next = (context.today.find((t) => t.exercise_id === exercise)?.sets ?? 0) + 1;
+  const without = sentence.replace(SET_NUMBER, (whole, digits?: string, digitsTh?: string, word?: string) => {
+    const n = word ? ORDINALS.indexOf(word.toLowerCase()) + 1 : Number(digits ?? digitsTh);
+    return n === next ? "" : whole;
+  });
+  // Tidies the commas left behind: "12 kilos, 8 reps, " becomes "12 kilos, 8 reps".
+  return without === sentence ? sentence : without.replace(/\s*,\s*(?=,|$)/g, "").replace(/^\s*,\s*/, "").replace(/\s{2,}/g, " ").trim();
+}
+
+/**
+ * Drops sets 105B added with nothing new in them. "3 sets of 10, 12 kilo" came
+ * back as 3 × 12 kg × 10, then a set with no reps and the same weight or none,
+ * and Inko asked "How many?". A set with a new weight and no reps stays, because
+ * Inko should ask for its reps: "12 kilo 10 reps, then 15 kilo".
+ */
+function withoutEmptyGroups(action: RawAction): RawAction {
+  if (action.type !== "log_sets" || !action.groups.some((g) => g.reps !== null)) return action;
+  const groups = action.groups.filter(
+    (g, i) => g.reps !== null || (g.weight !== null && !action.groups.slice(0, i).some((before) => before.weight === g.weight)),
+  );
+  return { ...action, groups };
 }
