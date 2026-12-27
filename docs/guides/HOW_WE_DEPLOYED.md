@@ -75,7 +75,26 @@ Supabase **SQL Editor**, in this order: `20261227000000_set_goals.sql`,
 save profiles, so nothing after that syncs. They add to the tables and don't delete anyone's data.
 
 Both upload the code **on your computer** to the live site, whichever branch you're on.
-Pushing to GitHub doesn't update anything yet.
+Once automatic deployment is set up, use them only if GitHub Actions is down.
+
+## Automatic deployment
+
+[deploy.yml](../../.github/workflows/deploy.yml) runs on GitHub Actions. A pull request gets
+the type checks and tests. When `main` changes, it runs them again, then deploys the voice
+server and the web app, and checks that both answer. If a test fails, nothing is deployed.
+
+It needs these once, in GitHub under **Settings → Secrets and variables → Actions**:
+
+| Name | Tab | Value |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secrets | A token that can edit **Workers** and **Pages** in our account only |
+| `CLOUDFLARE_ACCOUNT_ID` | Secrets | From **Workers & Pages** in Cloudflare |
+| `EXPO_PUBLIC_SUPABASE_URL` | Variables | The same three values as in `apps/mobile/.env` |
+| `EXPO_PUBLIC_SUPABASE_KEY` | Variables | The **publishable** key, never the secret one |
+| `EXPO_PUBLIC_API_URL` | Variables | The voice server's address |
+
+The Sarvam key isn't needed: it stays on Cloudflare. **Database changes aren't automatic.**
+Run a new file from `supabase/migrations` in Supabase before merging the code that needs it.
 
 ## Problems we found and fixed
 
@@ -92,10 +111,10 @@ Pushing to GitHub doesn't update anything yet.
 - The web app's 48 live files match the build, the welcome screen opens, and the Sarvam key
   isn't in the files.
 - Voice worked from the app on our computer, through the online voice server.
+- The first automatic deployment, on 27 Dec 2026, passed the tests and updated both parts in
+  about two and a half minutes.
 
 ## Known limits
 
 - **Not tested yet:** guest login, saving and voice on the live link, and Safari on iPhone.
-- **No automatic deployment.** The plan is GitHub Actions: run the tests, then deploy, each
-  time `main` changes.
 - Changes to the database tables are run by hand in Supabase.
