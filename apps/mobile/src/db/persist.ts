@@ -9,10 +9,13 @@ import { openDatabaseAsync } from "expo-sqlite";
 import { AppState } from "react-native";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
 import type { Routine, Workout } from "../lib/types";
-import { useStore, type Store } from "../store";
+import { useStore, type Store, type StoreData } from "../store";
 import * as repo from "./repo";
 
 let chain: Promise<void> = Promise.resolve();
+
+/** Set while `replaceAll` swaps the store, so the change is saved in one step and not piece by piece. */
+let replacing = false;
 
 /** Runs database writes one after another, so two never overlap. */
 function write(db: repo.Db, task: (db: repo.Db) => Promise<void>) {
@@ -51,6 +54,12 @@ function persistChanges(db: repo.Db): () => void {
   };
 
   const unsubscribe = useStore.subscribe((s: Store, prev: Store) => {
+    if (replacing) {
+      if (activeTimer) clearTimeout(activeTimer);
+      activeTimer = null;
+      pendingActive = null;
+      return;
+    }
     if (s.profile !== prev.profile) write(db, (d) => repo.saveProfile(d, s.profile));
     if (s.routines !== prev.routines) diff<Routine>(db, s.routines, prev.routines, repo.saveRoutine, repo.deleteRoutine);
     if (s.workouts !== prev.workouts) diff<Workout>(db, s.workouts, prev.workouts, (d, w) => repo.saveWorkout(d, w), repo.deleteWorkout);
@@ -72,6 +81,7 @@ function persistChanges(db: repo.Db): () => void {
     }
 
     if (s.syncQueue !== prev.syncQueue) write(db, (d) => repo.saveQueue(d, s.syncQueue));
+    if (s.accountEmail !== prev.accountEmail) write(db, (d) => repo.saveState(d, "account_email", s.accountEmail));
     if (s.theme !== prev.theme) write(db, (d) => repo.saveState(d, "theme", s.theme));
     if (s.rest !== prev.rest) write(db, (d) => repo.saveState(d, "rest", s.rest ? JSON.stringify(s.rest) : null));
     if (s.routineDraft !== prev.routineDraft) {
@@ -90,6 +100,31 @@ function persistChanges(db: repo.Db): () => void {
   };
 }
 
+let opened: repo.Db | null = null;
+
+/**
+ * Swaps everything in the store for another person's data, when someone signs in
+ * or logs out. The database changes in one step: if the app closes halfway, the
+ * old data is still whole.
+ *
+ * @returns once it's saved on the phone
+ * @throws if it couldn't be saved. The store then keeps the old data.
+ */
+export async function replaceAll(data: StoreData): Promise<void> {
+  const db = opened;
+  if (db) {
+    const saved = chain.then(() => repo.replaceAll(db, data));
+    chain = saved.catch(() => {});
+    await saved;
+  }
+  replacing = true;
+  try {
+    useStore.setState(data);
+  } finally {
+    replacing = false;
+  }
+}
+
 let booted: Promise<void> | null = null;
 
 /** Opens the database, loads it into the store and starts saving changes. Safe to call twice. */
@@ -105,11 +140,13 @@ export function boot(): Promise<void> {
       workouts: data.workouts,
       active: data.active,
       syncQueue: data.syncQueue,
+      accountEmail: data.state.account_email ?? null,
       theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
       rest: data.state.rest ? JSON.parse(data.state.rest) : null,
       routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
     });
     persistChanges(db);
+    opened = db;
 
     // First start: add the sample routines once. Deleting them later keeps them deleted.
     if (!data.state.samples_added) {

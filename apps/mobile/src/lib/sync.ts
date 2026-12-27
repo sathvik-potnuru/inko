@@ -9,14 +9,16 @@
  */
 import { AppState } from "react-native";
 import { useStore } from "../store";
-import { ensureGuest, supabase } from "./supabase";
+import { ensureLogin, SignedOut, supabase } from "./supabase";
 import type { Routine, SyncOp, Workout } from "./types";
 
 export type SyncStatus =
   | { state: "off" }
   | { state: "syncing" }
   | { state: "synced" }
-  | { state: "waiting"; error: string };
+  | { state: "waiting"; error: string }
+  /** The account needs its password again. Nothing is lost: changes stay in the queue. */
+  | { state: "signed_out" };
 
 let status: SyncStatus = supabase ? { state: "synced" } : { state: "off" };
 const listeners = new Set<(s: SyncStatus) => void>();
@@ -110,24 +112,50 @@ async function send(op: SyncOp, userId: string): Promise<void> {
   }
 }
 
-let running = false;
+/** Looks if this phone's account has to sign in again. A guest never has to. */
+export async function checkLogin(): Promise<void> {
+  if (!supabase || !useStore.getState().accountEmail) return;
+  try {
+    await ensureLogin();
+  } catch (e) {
+    // Without internet we can't tell, so the last status stays.
+    if (e instanceof SignedOut) setStatus({ state: "signed_out" });
+  }
+}
+
+let running: Promise<void> | null = null;
+let paused = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Sends everything in the queue, oldest first. Safe to call often. */
+/** Sends everything in the queue, oldest first. Safe to call often: a second call waits for the first. */
 export async function flush(): Promise<void> {
-  if (!supabase || running) return;
+  if (!supabase || paused) return;
+  running ??= sendQueue().finally(() => (running = null));
+  await running;
+  // Changes made while sending wait for the next round.
+  if (status.state === "synced" && useStore.getState().syncQueue.length > 0 && someoneIsHere()) void flush();
+}
+
+/**
+ * True once the welcome screen is done. Before that, the queue holds only the
+ * sample routines. Sending them would make a guest for someone who may be about
+ * to sign in to their account.
+ */
+const someoneIsHere = () => useStore.getState().profile.name !== "";
+
+async function sendQueue(): Promise<void> {
+  if (!someoneIsHere()) return;
   if (useStore.getState().syncQueue.length === 0) return setStatus({ state: "synced" });
-  running = true;
   setStatus({ state: "syncing" });
   try {
-    const userId = await ensureGuest();
-    if (!userId) throw new Error("Couldn't sign in as a guest");
+    const login = await ensureLogin();
+    if (!login) return;
     let refused: Refused | null = null;
     for (const op of [...useStore.getState().syncQueue]) {
       // Changed since this round began, so the next round sends it.
       if (!useStore.getState().syncQueue.includes(op)) continue;
       try {
-        await send(op, userId);
+        await send(op, login.userId);
         useStore.getState().markSynced(op);
       } catch (e) {
         if (!(e instanceof Refused)) throw e;
@@ -137,14 +165,51 @@ export async function flush(): Promise<void> {
     if (refused) throw refused;
     setStatus({ state: "synced" });
   } catch (e) {
+    // Trying again by itself won't help until the person types their password.
+    if (e instanceof SignedOut) return setStatus({ state: "signed_out" });
     setStatus({ state: "waiting", error: e instanceof Error ? e.message : String(e) });
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = setTimeout(() => void flush(), 30_000);
-  } finally {
-    running = false;
   }
-  // Changes made while sending wait for the next round.
-  if (status.state === "synced" && useStore.getState().syncQueue.length > 0) void flush();
+}
+
+/**
+ * Sends everything now, for example before logging out.
+ *
+ * @returns false if something couldn't be sent
+ */
+export async function uploadAll(): Promise<boolean> {
+  if (!supabase) return false;
+  // The first round may have started before the last change, so look again after it.
+  for (let round = 0; round < 3 && useStore.getState().syncQueue.length > 0; round++) await flush();
+  return useStore.getState().syncQueue.length === 0;
+}
+
+/**
+ * Runs a change of person with syncing stopped. Otherwise one person's queue
+ * could be sent with the next person's login.
+ */
+export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
+  paused = true;
+  try {
+    await running;
+    return await task();
+  } finally {
+    paused = false;
+    void flush();
+  }
+}
+
+/**
+ * Deletes this person's copy in Supabase. Their exercises and sets go with it.
+ *
+ * @throws if Supabase can't be reached or refuses
+ */
+export async function deleteCloudCopy(userId: string): Promise<void> {
+  for (const [table, column] of [["workouts", "user_id"], ["routines", "user_id"], ["profiles", "id"]] as const) {
+    const { error } = await supabase!.from(table).delete().eq(column, userId);
+    if (error) throw new Error(error.message);
+  }
 }
 
 /** Starts background syncing. Returns a function that stops it. */

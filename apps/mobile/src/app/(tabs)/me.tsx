@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { Button, Card, Chip, IconButton, Screen, SectionTitle } from "../../components/ui";
 import { formatRest } from "../../lib/format";
-import { confirm } from "../../lib/platform";
-import { flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
+import { deleteMyData, logOut } from "../../lib/account";
+import { confirm, notify } from "../../lib/platform";
+import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
 import { useStore } from "../../store";
 import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
@@ -26,6 +28,8 @@ function syncText(status: SyncStatus, waiting: number): string {
       return waiting ? `${waiting} change${waiting > 1 ? "s" : ""} waiting to be saved.` : "Everything is saved to Supabase.";
     case "waiting":
       return `Some changes aren't saved to Supabase yet. Will try again. ${status.error}`;
+    case "signed_out":
+      return "Sign in again to keep saving your workouts. Everything is still on this phone.";
   }
 }
 
@@ -35,8 +39,48 @@ export default function Me() {
   const waiting = useStore((s) => s.syncQueue.length);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
+  // Signing in or logging out changes whose name this is while the screen stays open.
+  useEffect(() => setName(profile.name), [profile.name]);
   const [status, setStatus] = useState(getSyncStatus());
   useEffect(() => onSyncStatus(setStatus), []);
+  useFocusEffect(useCallback(() => void checkLogin(), []));
+  const router = useRouter();
+  const accountEmail = useStore((s) => s.accountEmail);
+  /** What the app is busy with, so nobody starts logging out twice. */
+  const [busy, setBusy] = useState<"logout" | "delete" | null>(null);
+
+  const doLogOut = async (evenIfUnsaved = false) => {
+    setBusy("logout");
+    const result = await logOut(evenIfUnsaved).catch(() => "failed" as const);
+    setBusy(null);
+    if (result === "failed") notify("Couldn't log out", "Something went wrong on this phone. Try again.");
+    if (result === "unsaved") {
+      confirm(
+        "Some changes aren't saved",
+        "They couldn't be uploaded, so logging out now deletes them for good. Check your internet and try again.",
+        "Log out anyway",
+        () => void doLogOut(true),
+        { cancelLabel: "Stay signed in" },
+      );
+    }
+  };
+
+  const askLogOut = () => {
+    if (useStore.getState().active) {
+      return notify("Finish your workout first", "You have a workout in progress. Finish or discard it, then log out.");
+    }
+    confirm("Log out?", "Your workouts stay in your account and are removed from this phone. Sign in to get them back.", "Log out", () => void doLogOut(), {
+      tone: "primary",
+    });
+  };
+
+  const doDelete = async () => {
+    setBusy("delete");
+    const result = await deleteMyData();
+    setBusy(null);
+    if (result.ok) setName("");
+    else notify("Couldn't delete everything", result.message);
+  };
 
   return (
     <Screen title="Me">
@@ -99,24 +143,50 @@ export default function Me() {
       </View>
       <Text style={[font.small, { marginTop: space.sm }]}>Used for new exercises. Change it per exercise during a workout.</Text>
 
+      {status.state === "off" ? null : (
+        <>
+          <SectionTitle>Account</SectionTitle>
+          <Card style={{ gap: space.md }}>
+            {accountEmail ? (
+              <>
+                <Text style={font.body}>{accountEmail}</Text>
+                {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
+                <Button label={busy === "logout" ? "Saving, then logging out…" : "Log out"} icon="log-out-outline" onPress={askLogOut} disabled={busy !== null} />
+              </>
+            ) : (
+              <>
+                <Text style={font.body}>You're using Inko as a guest.</Text>
+                <Text style={font.small}>
+                  If you remove the app or clear the browser, you can't get your workouts back. Create an account to keep them.
+                </Text>
+                <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
+                <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
+              </>
+            )}
+          </Card>
+        </>
+      )}
+
       <SectionTitle>Your data</SectionTitle>
       <Card style={{ gap: space.md }}>
         <Text style={font.body}>{syncText(status, waiting)}</Text>
         {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
-        <Text style={font.small}>
-          You're using a guest account. Removing the app or clearing the browser deletes your data. Sign-in comes later.
-        </Text>
       </Card>
 
       <Button
-        label="Delete all data on this phone"
+        label={busy === "delete" ? "Deleting…" : status.state === "off" ? "Delete all data on this phone" : "Delete all my data"}
         variant="danger"
+        disabled={busy !== null}
         style={{ marginTop: space.xl }}
         onPress={() =>
-          confirm("Delete everything?", "All workouts, routines and settings on this phone will be deleted.", "Delete", () => {
-            useStore.getState().resetAll();
-            setName("");
-          })
+          confirm(
+            "Delete everything?",
+            status.state === "off"
+              ? "All workouts, routines and settings on this phone will be deleted."
+              : `All your workouts, routines and settings will be deleted from this phone and from Supabase. This can't be undone.${accountEmail ? " Your email stays registered." : ""}`,
+            "Delete",
+            () => void doDelete(),
+          )
         }
       />
       <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>

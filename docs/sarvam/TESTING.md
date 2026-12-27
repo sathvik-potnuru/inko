@@ -46,6 +46,19 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | A lost connection or a busy server would lose the clip | The clip is kept, and a Retry button sends it again |
 | The keypad accepted 999999 kg | It stops at 600 kg and says why |
 | An edit made while data was syncing could be lost | It is sent again with the latest version |
+| An iPhone couldn't reach the servers on the Mac | The Mac's firewall was blocking `node` and `workerd`. We allowed both while testing |
+| Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
+
+### Login and protecting our Sarvam credits
+
+| Problem | Fix |
+|---|---|
+| Anyone who found the voice server could spend our credits | It now needs a signed login token, and has daily limits for each person and for everyone |
+| Two requests at the same moment could both take the last use of the day | One counter on Cloudflare counts them all. In a test with a limit of 3, five requests sent together gave exactly 3 through |
+| Syncing and voice could each make a guest on a new phone | They share one sign-in |
+| With no internet, an expired login looked like no login, so a new guest could replace the old one | The app now tells these apart, and never turns an account into a guest |
+| A guest was made before the person could choose "Sign in" | Nothing is sent until the welcome screen is done |
+| Safari doesn't support one of the headers our web database needs | We use `require-corp` instead of `credentialless`. It works in a Chromium browser. Not yet tested in Safari |
 
 ## Results
 
@@ -56,13 +69,16 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B, everyday sentences | 38 of 40, with no wrong data saved |
 | 105B, a new set straight after another | 19 of 19 |
 | 105B, corrections we never tuned for | 6 of 8, with 1 that would save wrong data |
-| Automated tests | 145 for the server and 64 for the app, all passing |
+| Automated tests | 174 for the server and 95 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.
 
 ## Not solved yet
 
+- **Login on a real Supabase project.** Creating an account, signing in and logging
+  out were tested in a browser with a stand-in for Supabase, and the database rules on
+  a real Postgres. We still need to run them on our own project and on real phones.
 - **Corrections in the middle of a sentence.** "Bench 60 இல்ல 70 kilo, 5 reps" was
   sometimes saved as two sets. The same sentence can get different answers on
   different runs, even with temperature 0. Inko shows what it saved, with Undo.

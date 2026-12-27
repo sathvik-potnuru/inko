@@ -47,6 +47,8 @@ const en = {
   otherExercise: "To change the exercise, tap Undo and say the set again.",
   problems: {
     bad_request: "That recording couldn't be read. Try again.",
+    login_required: "Inko couldn't check your login. Your clip is kept. Try again, or look in Me.",
+    daily_limit: "Today's voice limit is reached. Enter the set by hand.",
     no_speech: "I didn't hear anything. Say it again.",
     too_long: "Too long. Say one set at a time.",
     not_understood: "I didn't get that. Say it another way.",
@@ -87,6 +89,8 @@ const hi: VoiceText = {
   otherExercise: "Exercise बदलने के लिए Undo दबाओ और set फिर से बोलो।",
   problems: {
     bad_request: "Recording नहीं खुली। फिर से बोलो।",
+    login_required: "तुम्हारा login नहीं हो पाया। Recording रखी है। फिर से कोशिश करो, या Me में देखो।",
+    daily_limit: "आज की voice limit पूरी हो गई। Set हाथ से भरो।",
     no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
     too_long: "बहुत लंबा था। एक बार में एक set बोलो।",
     not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
@@ -125,6 +129,8 @@ const te: VoiceText = {
   otherExercise: "Exercise మార్చాలంటే Undo నొక్కి, set మళ్ళీ చెప్పు.",
   problems: {
     bad_request: "Recording తెరుచుకోలేదు. మళ్ళీ చెప్పు.",
+    login_required: "నీ login అవ్వలేదు. Recording ఉంచాను. మళ్ళీ ప్రయత్నించు, లేదా Me లో చూడు.",
+    daily_limit: "ఈరోజు voice limit అయిపోయింది. Set చేత్తో నింపు.",
     no_speech: "వినిపించలేదు. మళ్ళీ చెప్పు.",
     too_long: "చాలా పొడవుగా ఉంది. ఒకసారి ఒక set చెప్పు.",
     not_understood: "అర్థం కాలేదు. ఇంకోలా చెప్పు.",

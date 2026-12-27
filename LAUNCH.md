@@ -10,7 +10,7 @@ needs anyone else's passwords or keys.
 | [2. Supabase](#2-supabase-cloud-copy-of-the-data) | A cloud copy of every workout | Supabase (free) | Optional |
 | [3. Web link on Cloudflare](#3-web-link-on-cloudflare-pages) | A link anyone can open | Cloudflare (free) | Optional |
 | [4. Android APK](#4-android-apk-with-expo-eas) | An app file to install on Android | Expo (free) | Optional |
-| [5. Voice server](#5-voice-server-on-cloudflare-workers) | Sarvam speech-to-text online | Cloudflare + Sarvam key | Not yet |
+| [5. Voice server](#5-voice-server-on-cloudflare-workers) | Voice online. **Do this before steps 3 and 4**, because the app has its address built in | Cloudflare + Supabase + Sarvam key | Optional |
 
 Without steps 2–5 the app still works fully: everything is saved in SQLite on
 the device.
@@ -41,8 +41,10 @@ Before pushing changes, run `npm run check` (type checks and tests).
 
 Expo Go runs the app straight from your computer, so you don't need to build an
 APK. Two servers must be running: one sends the app to the phone, the other
-handles voice. Until it's merged, voice on the phone needs the `spoken-replies`
-branch.
+handles voice. Use the `voice-app` branch until it's merged into `main`.
+
+**Using an iPhone?** Follow [Run Inko on your iPhone](docs/guides/RUN_ON_IPHONE.md)
+instead. It also covers the Expo sign-in and the Mac firewall.
 
 **Once**
 
@@ -91,8 +93,13 @@ the phone by themselves. If they don't, press `r` in the app's terminal.
 ## 2. Supabase: cloud copy of the data
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. **Authentication → Sign In / Providers**: turn on **Allow anonymous
-   sign-ins**. Inko uses guest accounts until real sign-in is built.
+2. **Authentication → Sign In / Providers**:
+   - Turn on **Allow anonymous sign-ins**, for guests.
+   - Turn on **Email**, set the shortest password to 8 characters, and turn
+     **Confirm email** off. Supabase's own email service only writes to your team, so
+     with it on, nobody else could create an account.
+   - In **JWT signing keys**, check that the current key is **ES256** or **RS256**. If it's the
+     older shared secret, migrate and rotate it, or the voice server refuses everyone.
 3. **SQL Editor**: paste and run
    `supabase/migrations/20261226000000_core_app.sql`. It creates the tables,
    row-level security (each person only sees their own rows) and the save
@@ -138,8 +145,9 @@ protects the data. The **secret / service_role** key must never go in the app.
 
 Notes:
 
-- The Supabase keys in `apps/mobile/.env` are built into the web app at this
-  step. Without them, the online app saves data only in each visitor's browser.
+- The values in `apps/mobile/.env` are built into the web app at this step. Without
+  `EXPO_PUBLIC_API_URL` (step 5) there is no mic button. Without the Supabase keys, the
+  online app saves data only in each visitor's browser.
 - `apps/mobile/public/_headers` is uploaded with the build. Cloudflare needs it
   so SQLite can run in the browser; don't delete it.
 - Run `npm run deploy:web` again after each change to update the link.
@@ -160,12 +168,13 @@ Notes:
    build goes to your project. If the team shares one Expo account (invite
    teammates in expo.dev → Members), commit it once.
 
-3. If you set up Supabase, give the cloud build the same two keys (the `.env`
-   file isn't uploaded to Expo):
+3. If you set up Supabase and the voice server, give the cloud build the same values
+   (the `.env` file isn't uploaded to Expo). Without the last one there is no mic button:
 
    ```bash
    npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --environment preview --visibility plaintext
    npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --environment preview --visibility plaintext
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://inko-api.xxxx.workers.dev --environment preview --visibility plaintext
    ```
 
 4. Build the APK (from the repo root or `apps/mobile`):
@@ -185,24 +194,47 @@ don't need it for the hackathon.
 
 ## 5. Voice server on Cloudflare Workers
 
-**Don't do this yet.** The server has no login or daily limit, so anyone with
-the link could spend your Sarvam credits. It stays local until that's built
-(see `docs/plan/INKO_BUILD_PLAN.md`).
+The server refuses anyone without an Inko login and limits voice use each day, so a
+stranger can't spend your Sarvam credits.
 
-To run it locally:
+**On your computer**
 
 ```bash
 cp apps/api/.env.example apps/api/.env   # then add your SARVAM_API_KEY
-npm run dev:api                          # http://localhost:8790
+npm run dev:api                          # http://localhost:8790, skips the login check
 ```
 
-When limits exist, deploying will be:
+`npm run dev:api:login` checks logins like the online server.
 
-```bash
-npx wrangler login
-npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
-npm run deploy:api
-```
+**Online.** Do step 2 first, then:
+
+1. In `apps/api/wrangler.jsonc`, set `SUPABASE_URL` to your project URL. While it's
+   empty, everyone is refused.
+2. Log in and upload the server from the repo root. It prints its address:
+
+   ```bash
+   npx wrangler login
+   npm run deploy:api
+   ```
+
+3. Add the Sarvam key. It asks for the key, so it never lands in a file:
+
+   ```bash
+   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
+   ```
+
+4. **Check that it's protected.** This must show `login_required`. If it doesn't, stop:
+
+   ```bash
+   curl -X POST https://inko-api.xxxx.workers.dev/v1/speech
+   ```
+
+5. Put the address in `apps/mobile/.env` as `EXPO_PUBLIC_API_URL`, then do step 3.
+6. In `wrangler.jsonc`, set `APP_ORIGIN` to your web link, without a slash at the end,
+   and run `npm run deploy:api` again. Otherwise browsers block voice.
+
+To change the daily limits, edit `USER_DAILY_LIMIT` and `TOTAL_DAILY_LIMIT` in
+`wrangler.jsonc` and deploy again. `"0"` turns voice off.
 
 The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 
@@ -212,7 +244,7 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 
 | Problem | Fix |
 |---|---|
-| "Couldn't open Inko's data" on the web | Use Chrome, Edge or Firefox. Private windows may block the browser storage SQLite needs. |
+| "Couldn't open Inko's data" on the web | Update the browser. Private windows may block the browser storage SQLite needs. |
 | The app doesn't load in Expo Go | Same Wi-Fi for both, or run `npx expo start --tunnel` in `apps/mobile`. A tunnel carries only the app, not voice. |
 | The app opens but says "Can't reach Inko" | Start the voice server with `npm run dev:api:phone`, then open the `/health` address from step 4 on the phone. Then tap **Retry**: your clip is kept. |
 | `/health` works on the computer but not on the phone | Windows is blocking it. In PowerShell as administrator, run `New-NetFirewallRule -DisplayName "Inko phone testing" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8790,8081 -RemoteAddress LocalSubnet`. To undo it later, run `Remove-NetFirewallRule -DisplayName "Inko phone testing"`. |
@@ -220,5 +252,8 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 | Inko shows the reply but makes no sound | Turn up the media volume, and check that no Bluetooth headset is connected. |
 | Me says Supabase keys aren't set | Check `apps/mobile/.env` names match `.env.example`, then restart the dev server. |
 | Supabase says anonymous sign-ins are disabled | Step 2.2. |
+| Creating an account says to open a link in an email | Turn **Confirm email** off (step 2.2). |
+| Voice says it couldn't check your login | `SUPABASE_URL` in `wrangler.jsonc` must be the same project as in the app, and its signing key must be ES256 or RS256 (step 2.2). |
+| Voice works on the phone but not on the web link | `APP_ORIGIN` must match the link exactly (step 5.6). |
 | Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |
-| Want a fresh start | **Me → Delete all data on this phone.** It only clears that browser or phone. |
+| Want a fresh start | **Me → Delete all my data.** It clears that browser or phone, and your copy in Supabase. |

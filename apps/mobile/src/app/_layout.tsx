@@ -68,6 +68,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
+          <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
           <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
         </Stack>

@@ -25,9 +25,9 @@ import { Button, Icon, IconButton, type IconName } from "./ui";
 const useVoiceHistory = create<{ entries: VoiceEntry[]; lang: ReplyLang }>(() => ({ entries: [], lang: "en" }));
 
 /** Problems where sending the same clip again can help. */
-const CAN_RETRY = new Set<string>(["sarvam_busy", "offline"]);
+const CAN_RETRY = new Set<string>(["sarvam_busy", "offline", "login_required"]);
 /** Problems that would stop the voice too, so Inko only shows them. */
-const CANNOT_SPEAK = new Set<string>(["sarvam_busy", "offline", "voice_unavailable"]);
+const CANNOT_SPEAK = new Set<string>(["sarvam_busy", "offline", "voice_unavailable", "login_required", "daily_limit"]);
 
 interface Note {
   text: string;

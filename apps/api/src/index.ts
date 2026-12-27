@@ -9,18 +9,30 @@ import {
   type CommandResult,
   type SpeechRequest,
 } from "@inko/shared";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { checkToken } from "./auth";
+import type { DailyUse } from "./dailyUse";
+import { readLimit, voiceDay, type VoiceUse } from "./limits";
 import { speak } from "./sarvam/bulbul";
 import { SarvamError } from "./sarvam/client";
+import { sarvamKey } from "./sarvam/keys";
 import { EMPTY_CONTEXT } from "./sarvam/llm";
 import { transcribe } from "./sarvam/saaras";
 import { understand } from "./understand";
 
-/** Secrets that Cloudflare passes in. They never reach the app or the repo. */
+/** What Cloudflare passes in. The key is a secret; the rest is set in wrangler.jsonc. */
 interface Env {
+  /** Never reaches the app or the repo. */
   SARVAM_API_KEY?: string;
+  /** Our Supabase project, which signs people's tokens. */
+  SUPABASE_URL?: string;
+  USER_DAILY_LIMIT?: string;
+  TOTAL_DAILY_LIMIT?: string;
+  DAILY_USE?: DurableObjectNamespace<DailyUse>;
+  /** "1" turns off the login check and limits. Only `npm run dev` sets it, never wrangler.jsonc. */
+  DEV_SKIP_LOGIN?: string;
   /** The web app's address once it is online, such as "https://inko.pages.dev". */
   APP_ORIGIN?: string;
 }
@@ -33,6 +45,8 @@ const MAX_TEXT_LENGTH = 500;
 
 const HTTP_STATUS = {
   bad_request: 400,
+  login_required: 401,
+  daily_limit: 429,
   no_speech: 422,
   too_long: 413,
   not_understood: 422,
@@ -40,7 +54,9 @@ const HTTP_STATUS = {
   voice_unavailable: 503,
 } as const satisfies Record<CommandErrorCode, number>;
 
-const app = new Hono<{ Bindings: Env }>();
+type App = { Bindings: Env; Variables: { userId: string } };
+
+const app = new Hono<App>();
 
 const exerciseId = z.enum(EXERCISES.map((e) => e.id) as [string, ...string[]]);
 
@@ -84,6 +100,42 @@ app.use(
   }),
 );
 
+/**
+ * Runs before every voice route and refuses anyone without a real token, so
+ * nothing they send is read and no credits are spent. It comes after the CORS
+ * rule above, or the web app couldn't read the refusal.
+ */
+app.use("/v1/*", async (c, next) => {
+  if (c.env.DEV_SKIP_LOGIN === "1") {
+    c.set("userId", "dev");
+    return next();
+  }
+  let userId: string | null;
+  try {
+    userId = await checkToken(c.req.header("Authorization"), c.env.SUPABASE_URL);
+  } catch (error) {
+    // Supabase's keys couldn't be downloaded. The token may be fine, so the app can try again.
+    console.error("token_check_failed", { name: error instanceof Error ? error.name : "unknown" });
+    return c.json({ error: { code: "sarvam_busy" } } satisfies CommandError, HTTP_STATUS.sarvam_busy);
+  }
+  if (!userId) return c.json({ error: { code: "login_required" } } satisfies CommandError, HTTP_STATUS.login_required);
+  c.set("userId", userId);
+  return next();
+});
+
+/**
+ * Counts one use for this person today. Call it after checking the request, so
+ * a malformed one doesn't count, and before Sarvam, so nothing is free.
+ *
+ * @returns false if a daily limit is reached
+ */
+async function withinLimits(c: Context<App>, use: VoiceUse): Promise<boolean> {
+  if (c.env.DEV_SKIP_LOGIN === "1") return true;
+  if (!c.env.DAILY_USE) return false;
+  const limits = { each: readLimit(c.env.USER_DAILY_LIMIT), everyone: readLimit(c.env.TOTAL_DAILY_LIMIT) };
+  return c.env.DAILY_USE.getByName(voiceDay(Date.now())).take(use, c.get("userId"), limits);
+}
+
 /** Lets us check that the server is up without using Sarvam credits. */
 app.get("/health", (c) => c.json({ ok: true }));
 
@@ -94,10 +146,7 @@ app.get("/health", (c) => c.json({ ok: true }));
  * CommandContext format, so that "nahi, 10 reps" knows what it refers to.
  *
  * The steps are: hear, understand, check. The app saves the result on the
- * phone, so this server stores nothing.
- *
- * TODO before deploying: login and daily limits. Without them, anyone with the
- * link could spend our Sarvam credits.
+ * phone, so this server stores only how many commands each person sent today.
  */
 app.post("/v1/commands", async (c) => {
   let transcript: string | undefined;
@@ -113,21 +162,27 @@ app.post("/v1/commands", async (c) => {
   const context = readContext(form?.get("context"));
   if (!id.success || !language.success || !context) return fail("bad_request");
 
-  const sarvam = { apiKey: c.env.SARVAM_API_KEY ?? "" };
+  const typed = typeof text === "string" ? text.trim() : "";
+  if (audio instanceof File) {
+    if (audio.size === 0) return fail("no_speech");
+    if (audio.size > MAX_AUDIO_BYTES) return fail("too_long");
+  } else if (!typed) {
+    return fail("bad_request");
+  } else if (typed.length > MAX_TEXT_LENGTH) {
+    return fail("too_long");
+  }
+  if (!(await withinLimits(c, "commands"))) return fail("daily_limit");
+
+  const sarvam = { apiKey: sarvamKey(c.env) };
   const startedAt = Date.now();
   try {
     let lang: string | null = null;
     if (audio instanceof File) {
-      if (audio.size === 0) return fail("no_speech");
-      if (audio.size > MAX_AUDIO_BYTES) return fail("too_long");
       const heard = await transcribe(audio, { ...sarvam, language: language.data });
       transcript = heard.text;
       lang = heard.lang;
-    } else if (typeof text === "string" && text.trim()) {
-      if (text.length > MAX_TEXT_LENGTH) return fail("too_long");
-      transcript = text.trim();
     } else {
-      return fail("bad_request");
+      transcript = typed;
     }
     const heardAt = Date.now();
 
@@ -155,16 +210,14 @@ const speechSchema: z.ZodType<SpeechRequest> = z.object({
 /**
  * Reads one reply aloud, sent as JSON in the SpeechRequest format. The app
  * writes the reply, because only the app knows what was saved.
- *
- * TODO before deploying: the same login and daily limits as /v1/commands. This
- * route speaks any short text, so without them strangers could use it for free.
  */
 app.post("/v1/speech", async (c) => {
   const fail = (code: CommandErrorCode) => c.json({ error: { code } } satisfies CommandError, HTTP_STATUS[code]);
   const request = speechSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return fail("bad_request");
+  if (!(await withinLimits(c, "speech"))) return fail("daily_limit");
   try {
-    const audio = await speak(request.data.text, request.data.lang, { apiKey: c.env.SARVAM_API_KEY ?? "" });
+    const audio = await speak(request.data.text, request.data.lang, { apiKey: sarvamKey(c.env) });
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (error) {
     if (!(error instanceof SarvamError)) throw error;

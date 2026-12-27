@@ -8,6 +8,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
 import { readClip } from "./readClip";
+import { ensureLogin, renewToken, SignedOut } from "./supabase";
 
 const API_PORT = 8790;
 /** Longer than a slow gym connection needs, but not so long that people give up. */
@@ -40,6 +41,37 @@ export type VoiceReply =
   | { ok: false; code: CommandErrorCode | "offline"; transcript?: string };
 
 /**
+ * Sends a request with the person's token. The server refuses requests without
+ * one. If it refuses ours, the token may have just expired or been replaced, so
+ * we renew it and try once more.
+ *
+ * @throws {SignedOut} if this phone's account has to sign in again
+ */
+async function post(path: string, body: FormData | string, signal: AbortSignal): Promise<Response> {
+  // Supabase's own requests don't stop at our time limit, so stop waiting for them.
+  const timeUp = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(new Error("Took too long")));
+  });
+  const send = (token: string | undefined) =>
+    fetch(`${SERVER}${path}`, {
+      method: "POST",
+      headers: {
+        // For a form, fetch adds Content-Type itself, with the boundary it needs.
+        ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body,
+      signal,
+    });
+
+  const login = await Promise.race([ensureLogin(), timeUp]);
+  const response = await send(login?.token);
+  if (response.status !== 401) return response;
+  const renewed = await Promise.race([renewToken(), timeUp]);
+  return renewed ? send(renewed) : response;
+}
+
+/**
  * Sends one recording and waits for what it means.
  *
  * Trying again is always safe: the server saves nothing, so a repeated request
@@ -56,12 +88,12 @@ export async function sendClip(uri: string, context: CommandContext): Promise<Vo
     form.append("id", newId());
     form.append("audio", await readClip(uri), Platform.OS === "web" ? "clip" : "clip.m4a");
     form.append("context", JSON.stringify(context));
-    const response = await fetch(`${SERVER}/v1/commands`, { method: "POST", body: form, signal: stop.signal });
+    const response = await post("/v1/commands", form, stop.signal);
     const body = (await response.json()) as CommandResult | CommandError;
     if ("error" in body) return { ok: false, code: body.error.code, transcript: body.transcript };
     return { ok: true, result: body };
-  } catch {
-    return { ok: false, code: "offline" };
+  } catch (error) {
+    return { ok: false, code: error instanceof SignedOut ? "login_required" : "offline" };
   } finally {
     clearTimeout(timer);
   }
@@ -79,12 +111,7 @@ export async function fetchSpeech(text: string, lang: ReplyLang, cancel: AbortSi
   const timer = setTimeout(abort, SPEECH_TIMEOUT_MS);
   cancel.addEventListener("abort", abort);
   try {
-    const response = await fetch(`${SERVER}/v1/speech`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, lang } satisfies SpeechRequest),
-      signal: stop.signal,
-    });
+    const response = await post("/v1/speech", JSON.stringify({ text, lang } satisfies SpeechRequest), stop.signal);
     return response.ok ? await response.arrayBuffer() : null;
   } catch {
     return null;

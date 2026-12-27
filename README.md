@@ -81,8 +81,9 @@ phone, start it with `npm run dev:api:phone` instead, which lets other devices o
 same Wi-Fi reach it. Don't do this on a public network. The full steps are in
 [LAUNCH.md](LAUNCH.md#test-on-your-phone-with-expo-go).
 
-Don't put the server online yet. It has no login or daily limits, so anyone with
-the link could spend the credits.
+`npm run dev:api` skips the login check, so it needs no Supabase project. Online, the
+server refuses anyone without a login and limits voice use each day. To try that on
+your computer, use `npm run dev:api:login`. See [LAUNCH.md](LAUNCH.md#5-voice-server-on-cloudflare-workers).
 
 ## Sarvam products
 
@@ -102,9 +103,11 @@ These are designs with sample data, not screenshots of a working app. See
 
 ## Docs
 
+Adding a doc? See [how we organise them](docs/README.md).
+
 | Section | What's inside |
 |---|---|
-| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) |
+| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) and the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |
 | [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md) and [Sarvam 105B](docs/sarvam/SARVAM_105B.md) |
 | [Benchmarks](benchmarks/speech/README.md) | How well Saaras and Dictate hear gym sentences in bad recordings |

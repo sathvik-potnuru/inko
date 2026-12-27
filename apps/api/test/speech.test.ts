@@ -6,7 +6,8 @@ const send = (body: unknown, env = { SARVAM_API_KEY: "test-key" }) =>
   app.request(
     "/v1/speech",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) },
-    env,
+    // Login and limits have their own tests in access.test.ts.
+    { ...env, DEV_SKIP_LOGIN: "1" },
   );
 
 /** A stand-in for Sarvam that always gives the same answer. */

@@ -311,6 +311,48 @@ export async function saveProfile(db: Db, p: Profile): Promise<void> {
   );
 }
 
+/** What `replaceAll` saves. The store's data has the same shape. */
+export interface Everything {
+  profile: Profile;
+  routines: Routine[];
+  workouts: Workout[];
+  active: Workout | null;
+  syncQueue: SyncOp[];
+  rest: object | null;
+  routineDraft: Routine | null;
+  theme: string;
+  accountEmail: string | null;
+}
+
+/**
+ * Swaps the whole training log for another one, in a single transaction. Either
+ * all of it is saved or nothing changes. First-run flags in app_state stay.
+ */
+export async function replaceAll(db: Db, data: Everything): Promise<void> {
+  // The save functions below open their own transaction, and SQLite allows only
+  // one at a time. Inside ours, theirs just runs.
+  const inside: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, params) => db.runAsync(sql, params),
+    getAllAsync: (sql, params) => db.getAllAsync(sql, params),
+    withTransactionAsync: (task) => task(),
+  };
+  await db.withTransactionAsync(async () => {
+    for (const table of ["workout_sets", "workout_exercises", "workouts", "routine_exercises", "routines"]) {
+      await db.runAsync(`DELETE FROM ${table}`, []);
+    }
+    for (const w of data.workouts) await saveWorkout(inside, w);
+    if (data.active) await saveWorkout(inside, data.active);
+    for (const [i, r] of data.routines.entries()) await saveRoutine(inside, r, i);
+    await saveProfile(inside, data.profile);
+    await saveQueue(inside, data.syncQueue);
+    await saveState(inside, "rest", data.rest ? JSON.stringify(data.rest) : null);
+    await saveState(inside, "routine_draft", data.routineDraft ? JSON.stringify(data.routineDraft) : null);
+    await saveState(inside, "theme", data.theme);
+    await saveState(inside, "account_email", data.accountEmail);
+  });
+}
+
 /** The queue is short, so it's rewritten whole. */
 export async function saveQueue(db: Db, ops: SyncOp[]): Promise<void> {
   await db.withTransactionAsync(async () => {

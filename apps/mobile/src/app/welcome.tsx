@@ -1,10 +1,15 @@
-/** First screen on a new install: asks for a name, then opens Home. */
+/**
+ * First screen on a new install, and after logging out: create an account, sign
+ * in or continue as a guest. Then it asks for a name and opens Home. Someone who
+ * signs in to an account that has a name goes straight to Home.
+ */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, TextInput } from "../components/Text";
 import { Button } from "../components/ui";
+import { supabase } from "../lib/supabase";
 import { useStore } from "../store";
 import { colors, radius, space, themedStyles } from "../theme";
 
@@ -40,6 +45,10 @@ export default function Welcome() {
   const [name, setName] = useState(profile.name);
   const [goal, setGoal] = useState(profile.weeklyGoal);
   const ready = name.trim().length > 0;
+  const accountEmail = useStore((s) => s.accountEmail);
+  const [asGuest, setAsGuest] = useState(false);
+  // Without Supabase there are no accounts, so there is nothing to choose.
+  const choosing = supabase !== null && !accountEmail && !asGuest;
 
   const go = () => {
     if (!ready) return;
@@ -61,39 +70,53 @@ export default function Welcome() {
 
       <Greeting />
 
-      <View style={s.form}>
-        <Text style={s.label}>What should I call you?</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          onSubmitEditing={go}
-          placeholder="Your name"
-          placeholderTextColor={colors.textFaint}
-          maxLength={40}
-          autoFocus
-          returnKeyType="done"
-          style={s.input}
-        />
+      {choosing ? (
+        <>
+          <View style={{ flex: 1 }} />
+          <View style={{ gap: space.md }}>
+            <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
+            <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
+            <Button label="Continue as guest" variant="ghost" onPress={() => setAsGuest(true)} />
+            <Text style={[s.hint, { textAlign: "center" }]}>Guests can create an account later and keep their workouts.</Text>
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={s.form}>
+            <Text style={s.label}>What should I call you?</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              onSubmitEditing={go}
+              placeholder="Your name"
+              placeholderTextColor={colors.textFaint}
+              maxLength={40}
+              autoFocus
+              returnKeyType="done"
+              style={s.input}
+            />
 
-        <Text style={[s.label, { marginTop: space.lg }]}>How many days a week do you want to train?</Text>
-        <View style={s.goals}>
-          {GOALS.map((g) => (
-            <Pressable
-              key={g}
-              onPress={() => setGoal(g)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: g === goal }}
-              style={[s.goal, g === goal && s.goalOn]}
-            >
-              <Text style={[s.goalText, g === goal && { color: colors.onAccent }]}>{g}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={s.hint}>You can change this any time in Me.</Text>
-      </View>
+            <Text style={[s.label, { marginTop: space.lg }]}>How many days a week do you want to train?</Text>
+            <View style={s.goals}>
+              {GOALS.map((g) => (
+                <Pressable
+                  key={g}
+                  onPress={() => setGoal(g)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: g === goal }}
+                  style={[s.goal, g === goal && s.goalOn]}
+                >
+                  <Text style={[s.goalText, g === goal && { color: colors.onAccent }]}>{g}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={s.hint}>You can change this any time in Me.</Text>
+          </View>
 
-      <View style={{ flex: 1 }} />
-      <Button label="Let's go" icon="arrow-forward" variant="primary" onPress={go} disabled={!ready} />
+          <View style={{ flex: 1 }} />
+          <Button label="Let's go" icon="arrow-forward" variant="primary" onPress={go} disabled={!ready} />
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }

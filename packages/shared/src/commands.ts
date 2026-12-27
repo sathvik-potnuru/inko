@@ -35,6 +35,8 @@ export interface CommandContext {
 /** Every problem the app needs to show a message for. */
 export type CommandErrorCode =
   | "bad_request" // the app sent something malformed: a bug, not the user's fault
+  | "login_required" // no token, or one that is fake or expired
+  | "daily_limit" // this person, or everyone together, used today's voice
   | "no_speech" // nothing was heard
   | "too_long" // the clip is over 30 seconds
   | "not_understood" // we have the words, but 105B gave no usable action

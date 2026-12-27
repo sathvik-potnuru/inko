@@ -1,0 +1,214 @@
+/**
+ * Brings a person's data from Supabase to this phone when they sign in, and
+ * joins it with what was already here.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { StoreData } from "../store";
+import { newId } from "./id";
+import { sampleRoutines } from "./sampleRoutines";
+import type { PlannedSet, Profile, Routine, SetType, SyncOp, Unit, Workout } from "./types";
+
+export interface CloudData {
+  /** Null if this account never finished the welcome screen. */
+  profile: Profile | null;
+  routines: Routine[];
+  /** Newest first, like in the store. */
+  workouts: Workout[];
+}
+
+/** Supabase sends at most 1,000 rows at a time, so we ask page by page. */
+const PAGE = 500;
+
+interface ExerciseRow {
+  id: string;
+  position: number;
+  exercise_id: string;
+  rest_seconds: number;
+  notes: string;
+}
+interface WorkoutRow {
+  id: string;
+  routine_id: string | null;
+  name: string;
+  notes: string;
+  started_at: string;
+  ended_at: string;
+  workout_exercises: (ExerciseRow & {
+    workout_sets: {
+      id: string;
+      position: number;
+      set_type: SetType;
+      weight_kg: number | null;
+      reps: number | null;
+      seconds: number | null;
+      done: boolean;
+    }[];
+  })[];
+}
+interface RoutineRow {
+  id: string;
+  name: string;
+  notes: string;
+  created_at: string;
+  routine_exercises: (ExerciseRow & {
+    sets: { type: SetType; weight_kg: number | null; reps: number | null; seconds: number | null }[];
+  })[];
+}
+
+const inOrder = <T extends { position: number }>(rows: T[]) => [...rows].sort((a, b) => a.position - b.position);
+/** Supabase writes times as "+00:00". The app writes and sorts them as "Z". */
+const isoTime = (time: string) => new Date(time).toISOString();
+
+type Page = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+
+/** Gets every row. One failed page fails the whole download, so nobody ends up with half their workouts. */
+async function everyRow<T>(page: (from: number, to: number) => Page): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error(error.message);
+    const got = data as T[];
+    rows.push(...got);
+    if (got.length < PAGE) return rows;
+  }
+}
+
+/**
+ * Gets everything the signed-in person has saved. The database only ever returns
+ * their own rows.
+ *
+ * @throws if anything couldn't be downloaded
+ */
+export async function download(db: SupabaseClient): Promise<CloudData> {
+  const [profile, workouts, routines] = await Promise.all([
+    db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds").maybeSingle(),
+    // Sorted by id too, or two workouts with the same time could swap between pages.
+    everyRow<WorkoutRow>((from, to) =>
+      db
+        .from("workouts")
+        .select(
+          "id, routine_id, name, notes, started_at, ended_at, workout_exercises(id, position, exercise_id, rest_seconds, notes, workout_sets(id, position, set_type, weight_kg, reps, seconds, done))",
+        )
+        .order("started_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    everyRow<RoutineRow>((from, to) =>
+      db
+        .from("routines")
+        .select("id, name, notes, created_at, routine_exercises(id, position, exercise_id, rest_seconds, notes, sets)")
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  if (profile.error) throw new Error(profile.error.message);
+  const p = profile.data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number } | null;
+
+  return {
+    profile: p && { name: p.display_name, weeklyGoal: p.weekly_goal, unit: p.unit, defaultRestSeconds: p.default_rest_seconds },
+    workouts: workouts.map((w) => ({
+      id: w.id,
+      routineId: w.routine_id,
+      name: w.name,
+      notes: w.notes,
+      startedAt: isoTime(w.started_at),
+      endedAt: isoTime(w.ended_at),
+      exercises: inOrder(w.workout_exercises).map((e) => ({
+        id: e.id,
+        exerciseId: e.exercise_id,
+        restSeconds: e.rest_seconds,
+        notes: e.notes,
+        sets: inOrder(e.workout_sets).map((s) => ({
+          id: s.id,
+          type: s.set_type,
+          weightKg: s.weight_kg,
+          reps: s.reps,
+          seconds: s.seconds,
+          done: s.done,
+        })),
+      })),
+    })),
+    routines: routines.map((r) => ({
+      id: r.id,
+      name: r.name,
+      notes: r.notes,
+      createdAt: isoTime(r.created_at),
+      exercises: inOrder(r.routine_exercises).map((e) => ({
+        id: e.id,
+        exerciseId: e.exercise_id,
+        restSeconds: e.rest_seconds,
+        notes: e.notes,
+        sets: e.sets.map((s): PlannedSet => ({ type: s.type, weightKg: s.weight_kg, reps: s.reps, seconds: s.seconds })),
+      })),
+    })),
+  };
+}
+
+/** What a routine says, without its ids. Two routines with the same content are the same to a person. */
+const content = (r: Routine) =>
+  JSON.stringify([
+    r.name,
+    r.notes,
+    r.exercises.map((e) => [e.exerciseId, e.restSeconds, e.notes, e.sets.map((s) => [s.type, s.weightKg, s.reps, s.seconds])]),
+  ]);
+
+/**
+ * Joins an account's data with what is on this phone.
+ *
+ * Anything added from the phone gets new ids. The old ones may already be in
+ * Supabase under the guest, and nobody can change another person's rows, so
+ * sending them again would be refused.
+ *
+ * @param phone what the store holds now
+ * @param addPhone true to add this phone's workouts and routines to the account.
+ *   False drops them, except a workout that is still going.
+ * @returns everything the store should hold next. New things are queued for Supabase.
+ */
+export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, accountEmail: string): StoreData {
+  const inAccount = new Map(cloud.routines.map((r) => [content(r), r.id]));
+  // Every new phone has these. Adding them would give everyone a second Push 1,
+  // or bring back ones they deleted. An account that was never used still gets them.
+  const samples = new Set(sampleRoutines().map(content));
+
+  /** Where each of the phone's routines ended up, so its workouts still point to the right one. */
+  const routineIds = new Map<string, string>();
+  const addedRoutines: Routine[] = [];
+  for (const r of phone.routines) {
+    const same = inAccount.get(content(r));
+    if (same) {
+      routineIds.set(r.id, same);
+    } else if (addPhone && (!samples.has(content(r)) || !cloud.profile)) {
+      const added = { ...r, id: newId(), exercises: r.exercises.map((e) => ({ ...e, id: newId() })) };
+      routineIds.set(r.id, added.id);
+      addedRoutines.push(added);
+    }
+  }
+  const newRoutineId = (id: string | null) => (id && routineIds.get(id)) ?? null;
+
+  const addedWorkouts = (addPhone ? phone.workouts : []).map((w) => ({
+    ...w,
+    id: newId(),
+    routineId: newRoutineId(w.routineId),
+    exercises: w.exercises.map((e) => ({ ...e, id: newId(), sets: e.sets.map((s) => ({ ...s, id: newId() })) })),
+  }));
+
+  const syncQueue: SyncOp[] = [
+    ...addedRoutines.map((r) => ({ kind: "routine" as const, id: r.id })),
+    ...addedWorkouts.map((w) => ({ kind: "workout" as const, id: w.id })),
+  ];
+  if (!cloud.profile && phone.profile.name) syncQueue.push({ kind: "profile" });
+
+  return {
+    profile: cloud.profile ?? phone.profile,
+    routines: [...cloud.routines, ...addedRoutines],
+    workouts: [...cloud.workouts, ...addedWorkouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    // Never uploaded, so it can keep its id.
+    active: phone.active && { ...phone.active, routineId: newRoutineId(phone.active.routineId) },
+    rest: phone.rest,
+    routineDraft: null,
+    syncQueue,
+    theme: phone.theme,
+    accountEmail,
+  };
+}

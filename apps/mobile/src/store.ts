@@ -30,7 +30,15 @@ interface Data {
   syncQueue: SyncOp[];
   /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
   theme: ThemeChoice;
+  /**
+   * The account this phone is signed in to, or null for a guest. Kept apart from
+   * the login itself, so the app still knows whose data this is if the login ends.
+   */
+  accountEmail: string | null;
 }
+
+/** Everything the store holds, for swapping it all at once (see db/persist.ts). */
+export type StoreData = Data;
 
 interface Actions {
   // Workouts
@@ -76,7 +84,7 @@ interface Actions {
 
 export type Store = Data & Actions;
 
-const INITIAL: Data = {
+export const INITIAL: Data = {
   profile: { name: "", weeklyGoal: 4, unit: "kg", defaultRestSeconds: 90 },
   routines: [],
   workouts: [],
@@ -85,6 +93,7 @@ const INITIAL: Data = {
   routineDraft: null,
   syncQueue: [],
   theme: "auto",
+  accountEmail: null,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

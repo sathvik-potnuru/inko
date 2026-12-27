@@ -105,7 +105,7 @@ the demo.
 | An old reply plays after you've moved on | Each reply has a number. Only the newest may play |
 | iPhone app plays through the earpiece, or quietly | Turn recording mode off before playing |
 | Gym music drowns the reply | Lower other apps' sound while Inko talks (`duckOthers`) |
-| Someone uses `/v1/speech` to spend our credits | 500-character limit now. It needs the same login and daily limits as `/v1/commands` **before the server goes online** |
+| Someone uses `/v1/speech` to spend our credits | A 500-character limit, and the same login check and daily limits as `/v1/commands` |
 
 ## Not in this plan
 
@@ -113,5 +113,5 @@ the demo.
   route speaks it.
 - Languages beyond English, Hindi and Telugu, which need reviewed wording first.
 - The buddy call.
-- Login and daily limits for the server. Voice can't work on the public link
-  without them, so this is the next blocker after spoken replies.
+- Login and daily limits for the server. They are built now: see
+  [LOGIN_AND_DEPLOY.md](LOGIN_AND_DEPLOY.md).
