@@ -551,7 +551,7 @@ function Dock({ current }: { current: WorkoutExercise | null }) {
   return <VoiceBar example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} openRowId={current?.id ?? null} />;
 }
 
-/** Counts down the rest between sets. Buzzes when it's time for the next set. Tap the time to skip. */
+/** Counts down the rest between sets. Buzzes when it's time for the next set. Skip, or tap the time, to end it early. */
 function RestTimer() {
   const rest = useStore((s) => s.rest);
   const now = useNow(250);
@@ -583,6 +583,9 @@ function RestTimer() {
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more" onPress={() => adjustRest(15)} style={s.restStep}>
         <Text style={s.restStepText}>+15</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={stopRest} style={({ pressed }) => [s.restStep, s.restSkip, pressed && { opacity: 0.7 }]}>
+        <Icon name="play-skip-forward" size={18} color={colors.text} />
       </Pressable>
     </View>
   );
@@ -643,6 +646,7 @@ const s = themedStyles(() => ({
   rest: { height: 60, flexDirection: "row", alignItems: "center", padding: 6, borderRadius: radius.pill, backgroundColor: colors.card },
   restStep: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   restStepText: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  restSkip: { backgroundColor: colors.cardRaised },
   restMain: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 4 },
   restClock: { color: colors.success, fontSize: 18, lineHeight: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
   restTrack: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: "hidden" },
