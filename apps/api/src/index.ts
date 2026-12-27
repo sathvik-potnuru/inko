@@ -3,6 +3,7 @@ import {
   MAX_SPEECH_LENGTH,
   REPLY_LANGUAGES,
   SPEECH_LANGUAGES,
+  VOICES,
   type CommandContext,
   type CommandError,
   type CommandErrorCode,
@@ -144,6 +145,8 @@ app.get("/health", (c) => c.json({ ok: true }));
  * `text`. Typed text skips Saaras, then follows exactly the same steps. Audio
  * can come with `language`, one of SPEECH_LANGUAGES. `context` is JSON in the
  * CommandContext format, so that "nahi, 10 reps" knows what it refers to.
+ * `double_check` is "on" or "off": whether Prism looks at the result before the
+ * app saves it. Without it, the check is on.
  *
  * The steps are: hear, understand, check. The app saves the result on the
  * phone, so this server stores only how many commands each person sent today.
@@ -160,7 +163,8 @@ app.post("/v1/commands", async (c) => {
   const text = form?.get("text");
   const language = z.enum(SPEECH_LANGUAGES).safeParse(form?.get("language") ?? "unknown");
   const context = readContext(form?.get("context"));
-  if (!id.success || !language.success || !context) return fail("bad_request");
+  const doubleCheck = z.enum(["on", "off"]).safeParse(form?.get("double_check") ?? "on");
+  if (!id.success || !language.success || !context || !doubleCheck.success) return fail("bad_request");
 
   const typed = typeof text === "string" ? text.trim() : "";
   if (audio instanceof File) {
@@ -186,7 +190,13 @@ app.post("/v1/commands", async (c) => {
     }
     const heardAt = Date.now();
 
-    const understood = await understand(transcript, context, sarvam);
+    const understood = await understand(transcript, context, {
+      ...sarvam,
+      // If `cached` stays near 0, something at the start of the prompt keeps changing.
+      onUsage: (usage) => console.log("llm_usage", usage),
+      doubleCheck: doubleCheck.data === "on",
+      onScore: (score) => console.log("double_check", { score }),
+    });
     return c.json({
       id: id.data,
       transcript,
@@ -205,6 +215,7 @@ app.post("/v1/commands", async (c) => {
 const speechSchema: z.ZodType<SpeechRequest> = z.object({
   text: z.string().trim().min(1).max(MAX_SPEECH_LENGTH),
   lang: z.enum(REPLY_LANGUAGES),
+  voice: z.enum(VOICES),
 });
 
 /**
@@ -216,8 +227,9 @@ app.post("/v1/speech", async (c) => {
   const request = speechSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return fail("bad_request");
   if (!(await withinLimits(c, "speech"))) return fail("daily_limit");
+  const { text, lang, voice } = request.data;
   try {
-    const audio = await speak(request.data.text, request.data.lang, { apiKey: sarvamKey(c.env) });
+    const audio = await speak(text, lang, voice, { apiKey: sarvamKey(c.env) });
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (error) {
     if (!(error instanceof SarvamError)) throw error;

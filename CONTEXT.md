@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 26 Dec 2026 (accounts, voice login and limits). Branch: `accounts-and-voice-limits`.
+Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism). Branch: `voice-and-accounts`.
 
 ---
 
@@ -41,7 +41,7 @@ Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works of
 Supabase (save_workout / save_routine functions, row-level security)
    ^
    |  later: the Hono server reads it for the buddy call
-Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
+Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul)
 ```
 
 - **SQLite on the phone is the source of truth.** The app works with no
@@ -84,12 +84,13 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
 | 19 | Home views | Home's title is a dropdown: **Home** (default) or **Community** (workouts from people you follow and your groups). Community shows **sample data** until sign-in and friends exist (`src/lib/community.ts`). |
 | 20 | Font | Noto Sans, through `components/Text.tsx`: plain and easy to read, and English, Hindi and Telugu match. Telugu text uses Noto Sans Telugu automatically. Import Text and TextInput from there, not from react-native. |
-| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. **Voice replies** follow the language just spoken: English, Hindi or Telugu, and English for any other (`src/lib/voiceText.ts`). `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, and no Hindi or Telugu is spelled in English letters. |
+| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. **Voice replies** follow the language just spoken: English, Hindi or Telugu, and English for any other (`src/lib/voiceText.ts`). A sentence that could be in any language ("Bench 60 kilo, 8 reps") keeps the language of the reply before it. `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, no Hindi or Telugu is spelled in English letters, and no Hindi shows whether Inko is a man or a woman. |
 | 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are tiles, and one exercise is open at a time (`components/SetTiles.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
-| 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Male voices, to match the Hindi. Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
+| 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Me has a switch to turn it off and a choice of a male or female voice, saved on the phone and not synced. Because of that choice, Inko's Hindi never uses "करता हूँ" or "करती हूँ". Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
 | 25 | Voice login and limits | Every voice request needs the person's Supabase token. **60 commands and 60 spoken replies a day** for each person, 1,500 of each for everyone, counted in a Cloudflare Durable Object. The day changes at 4 AM in India. If a setting is missing, the server refuses everyone. |
 | 26 | Logging out | Uploads first, then clears the phone. If something can't be uploaded, it asks. Guests have no log out button, because they couldn't get back in. |
+| 27 | Double-check | After our own checks, Sarvam Prism scores how likely it is that we understood the set. Below 0.15, Inko asks instead of saving. On by default, with a switch in Me, saved on the phone and not synced. If Prism is slow or down, the set is saved as usual. See `docs/sarvam/PRISM.md`. |
 
 ## App layout
 
@@ -106,7 +107,7 @@ screen and can be shrunk to a bar above the tabs.
 | Workout summary | Time, volume, sets, PRs reached, sets per muscle |
 | Exercise detail | Best numbers, estimated max chart, every past set, next-weight suggestion |
 | Progress | Stat tiles, weekly volume chart, month calendar, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
+| Me | Name, weekly goal, spoken replies on or off, male or female voice, double-check on or off, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
 
 ---
 
@@ -116,7 +117,7 @@ screen and can be shrunk to a bar above the tabs.
 - "Start push one" / "start pull one" starts a saved routine by its name.
 - Routine names are said the way they're written: "start push one" → **Push 1**.
 - Inko speaks a short summary after a workout (Bulbul).
-- Language and voice settings in Me, including a switch to turn spoken replies off.
+- A language setting in Me.
 
 **App**
 - Custom exercises made by the user.

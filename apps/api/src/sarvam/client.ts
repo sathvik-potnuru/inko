@@ -36,6 +36,10 @@ export interface SarvamOptions {
   apiKey: string;
   /** Replaced in tests, so they need no internet, key or credits. */
   fetchFn?: typeof fetch;
+  /** How long to wait for each try. */
+  timeoutMs?: number;
+  /** 1 means a busy answer isn't tried again. */
+  tries?: 1 | 2;
 }
 
 /**
@@ -52,7 +56,7 @@ export interface SarvamOptions {
 export async function postToSarvam(
   path: string,
   body: FormData | Record<string, unknown>,
-  { apiKey, fetchFn = fetch }: SarvamOptions,
+  { apiKey, fetchFn = fetch, timeoutMs = TIMEOUT_MS, tries = 2 }: SarvamOptions,
 ): Promise<Response> {
   if (!apiKey) throw new SarvamError("voice_unavailable");
 
@@ -66,7 +70,7 @@ export async function postToSarvam(
         method: "POST",
         headers,
         body: body instanceof FormData ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       // No connection, or no answer in time. We don't retry a timeout because
@@ -76,7 +80,7 @@ export async function postToSarvam(
   };
 
   let response = await send();
-  if (RETRYABLE_STATUSES.includes(response.status)) {
+  if (tries > 1 && RETRYABLE_STATUSES.includes(response.status)) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     response = await send();
   }

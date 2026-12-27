@@ -6,7 +6,7 @@
 |---|---|---|
 | `docs/plan/` | What we plan to build, and when | [INKO_PLAN.md](plan/INKO_PLAN.md), [INKO_BUILD_PLAN.md](plan/INKO_BUILD_PLAN.md), [LOGIN_AND_DEPLOY.md](plan/LOGIN_AND_DEPLOY.md) |
 | `docs/design/` | Screens and app flow. Pictures go in `design/images/` | [DESIGN.md](design/DESIGN.md) |
-| `docs/sarvam/` | How we use each Sarvam product, one file each | [FLOW.md](sarvam/FLOW.md), [SAARAS.md](sarvam/SAARAS.md), [SARVAM_105B.md](sarvam/SARVAM_105B.md) |
+| `docs/sarvam/` | How we use each Sarvam product, one file each | [FLOW.md](sarvam/FLOW.md), [SAARAS.md](sarvam/SAARAS.md), [SARVAM_105B.md](sarvam/SARVAM_105B.md), [PRISM.md](sarvam/PRISM.md) |
 | `benchmarks/` | Tests we can repeat, with their results. This one is in the main folder because it has code | [Speech](../benchmarks/speech/README.md) |
 
 Only the project's front-page `README.md` stays in the main folder. If nothing

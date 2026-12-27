@@ -27,6 +27,9 @@ flowchart LR
 Your sentence goes to `check.ts` too, because it is the evidence that the answer
 is compared with.
 
+After these checks, Sarvam Prism gives a second opinion, unless the person turned that
+off. See [PRISM.md](PRISM.md).
+
 If the format is wrong, we ask 105B once more. If it is wrong again, Inko says
 "Samajh nahi aaya" and `check.ts` never runs.
 
@@ -159,9 +162,10 @@ others worse, so we took it out.
 
 - **Saaras mishearing.** If you say 60 and Saaras writes 7, the 7 counts as said.
 - **Swapped numbers.** "60 reps at 8 kg" passes, because both numbers were said and
-  both are possible.
+  both are possible. [Prism](PRISM.md) catches most of these.
 - **The wrong exercise.** If you say squat and 105B picks deadlift, it passes. The
-  code checks that an exercise was chosen, not that it matches your words.
+  code checks that an exercise was chosen, not that it matches your words. Prism catches
+  most of these too.
 - **A new set that starts with a correction word.** "Actually, 10 more reps" and
   "Sorry, squat 80 kilo" count as corrections, so 105B's change to the last set is accepted.
 - **Correction words it doesn't know.** It looks for a fixed list, such as

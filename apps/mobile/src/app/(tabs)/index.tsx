@@ -22,7 +22,7 @@ const VIEWS: { id: View_; label: string; icon: "home-outline" | "people-outline"
 
 /** What Inko says on Home. Plain rules for now; Sarvam 105B can write these later. */
 function inkoSays(trainedToday: boolean, done: number, goal: number, anyWorkouts: boolean): string {
-  if (!anyWorkouts) return "पहला workout शुरू करो। मैं सब याद रखूँगा।";
+  if (!anyWorkouts) return "पहला workout शुरू करो। मुझे सब याद रहेगा।";
   if (trainedToday) return "आज का workout हो गया। बढ़िया!";
   if (done >= goal) return "इस हफ़्ते का goal पूरा! आज का दिन बोनस है।";
   const shifted = new Date(Date.now() - 4 * 3_600_000);

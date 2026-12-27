@@ -55,13 +55,17 @@ export interface CommandResult {
   actions: Action[];
   /** Set when Inko must ask first. Nothing should be saved in that case. */
   question: Question | null;
-  /** How long each step took. We need this to reach the 3 second target. */
+  /** How long each step took. We need this to reach the 3 second target. `llm` includes the double-check. */
   timings_ms: { stt: number; llm: number };
 }
 
 /** Languages Inko answers in. Anything else gets an English reply. */
 export const REPLY_LANGUAGES = ["en", "hi", "te"] as const;
 export type ReplyLang = (typeof REPLY_LANGUAGES)[number];
+
+/** Voices a person can choose for Inko's replies. */
+export const VOICES = ["male", "female"] as const;
+export type Voice = (typeof VOICES)[number];
 
 /** Longer than any reply about a few exercises, and it limits what one request costs. */
 export const MAX_SPEECH_LENGTH = 500;
@@ -70,6 +74,7 @@ export const MAX_SPEECH_LENGTH = 500;
 export interface SpeechRequest {
   text: string;
   lang: ReplyLang;
+  voice: Voice;
 }
 
 /** Sent when a command could not be handled. */

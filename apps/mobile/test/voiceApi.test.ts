@@ -27,42 +27,48 @@ beforeEach(() => {
 
 it("sends the token with clips and spoken replies", async () => {
   server.mockImplementation(async () => Response.json({ id: "id", actions: [] }));
-  expect(await sendClip("clip", CONTEXT)).toMatchObject({ ok: true });
-  expect(await fetchSpeech("Set 1.", "en", new AbortController().signal)).not.toBeNull();
+  expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ ok: true });
+  expect(await fetchSpeech({ text: "Set 1.", lang: "en", voice: "male" }, new AbortController().signal)).not.toBeNull();
   expect(server.mock.calls.map(([url]) => url)).toEqual(["https://api.example/v1/commands", "https://api.example/v1/speech"]);
   expect(tokens()).toEqual(["Bearer old", "Bearer old"]);
 });
 
+it.each([[true, "on"], [false, "off"]])("tells the server if the person wants sets double-checked: %s", async (doubleCheck, sent) => {
+  server.mockImplementation(async () => Response.json({ id: "id", actions: [] }));
+  await sendClip("clip", CONTEXT, doubleCheck);
+  expect((server.mock.calls[0]![1].body as FormData).get("double_check")).toBe(sent);
+});
+
 it("renews a refused token and sends the same clip again", async () => {
   server.mockResolvedValueOnce(refuse("login_required", 401)).mockResolvedValueOnce(Response.json({ id: "id", actions: [] }));
-  expect(await sendClip("clip", CONTEXT)).toMatchObject({ ok: true });
+  expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ ok: true });
   expect(tokens()).toEqual(["Bearer old", "Bearer new"]);
   expect(server.mock.calls[1]![1].body).toBe(server.mock.calls[0]![1].body);
 });
 
 it("tries only once more", async () => {
   server.mockImplementation(async () => refuse("login_required", 401));
-  expect(await sendClip("clip", CONTEXT)).toEqual({ ok: false, code: "login_required", transcript: undefined });
+  expect(await sendClip("clip", CONTEXT, true)).toEqual({ ok: false, code: "login_required", transcript: undefined });
   expect(server).toHaveBeenCalledTimes(2);
 });
 
 it("passes on the daily limit without trying again", async () => {
   server.mockResolvedValue(refuse("daily_limit", 429));
-  expect(await sendClip("clip", CONTEXT)).toMatchObject({ code: "daily_limit" });
+  expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ code: "daily_limit" });
   expect(server).toHaveBeenCalledOnce();
 });
 
 it("tells apart no internet and having to sign in again", async () => {
   ensureLogin.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new SignedOut());
-  expect(await sendClip("clip", CONTEXT)).toMatchObject({ code: "offline" });
-  expect(await sendClip("clip", CONTEXT)).toMatchObject({ code: "login_required" });
+  expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ code: "offline" });
+  expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ code: "login_required" });
   expect(server).not.toHaveBeenCalled();
 });
 
 it("stops waiting for the login after the time limit", async () => {
   vi.useFakeTimers();
   ensureLogin.mockReturnValue(new Promise(() => {}));
-  const reply = sendClip("clip", CONTEXT);
+  const reply = sendClip("clip", CONTEXT, true);
   await vi.advanceTimersByTimeAsync(20_000);
   expect(await reply).toMatchObject({ code: "offline" });
   vi.useRealTimers();

@@ -209,6 +209,9 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
     routineDraft: null,
     syncQueue,
     theme: phone.theme,
+    speakReplies: phone.speakReplies,
+    voice: phone.voice,
+    doubleCheck: phone.doubleCheck,
     accountEmail,
   };
 }
