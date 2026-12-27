@@ -12,6 +12,9 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   # Adds a "Run workflow" button on GitHub, to deploy again without a new change.
   workflow_dispatch:
 
