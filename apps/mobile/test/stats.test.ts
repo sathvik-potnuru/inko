@@ -3,7 +3,9 @@ import {
   dayKey,
   daysThisWeek,
   estimatedMax,
+  exerciseTrend,
   previousSets,
+  suggestExercises,
   suggestNext,
   weekStreak,
   workoutPRs,
@@ -140,5 +142,40 @@ describe("next-weight suggestion", () => {
   it("goes about 10% lighter after two workouts below 8", () => {
     const ws = [workout(at(10), "flat_barbell_bench", [[80, 6]]), workout(at(12), "flat_barbell_bench", [[80, 5]])];
     expect(suggestNext(ws, "flat_barbell_bench")).toMatchObject({ weightKg: 72.5 });
+  });
+});
+
+describe("one exercise over two months", () => {
+  const now = new Date("2026-12-27T12:00:00Z").getTime();
+  const bench = "flat_barbell_bench";
+  // Newest first, as the app keeps them.
+  const list = [
+    workout("2026-12-20T10:00:00Z", bench, [[60, 10], [70, 3]]),
+    workout("2026-11-20T10:00:00Z", bench, [[100, 1, "warmup"], [50, 6]]),
+    workout("2026-09-01T10:00:00Z", bench, [[120, 5]]),
+  ];
+
+  it("leaves out older workouts and warm-ups", () => {
+    const max = exerciseTrend(list, bench, "max", now)!;
+    expect(max.points).toEqual([60, 80]);
+    expect(max.value).toBe(80);
+    expect(max.change).toBe(20);
+  });
+
+  it("adds up volume and finds the best set", () => {
+    expect(exerciseTrend(list, bench, "volume", now)).toMatchObject({ points: [300, 810], value: 1110 });
+    expect(exerciseTrend(list, bench, "best", now)!.set).toMatchObject({ weightKg: 60, reps: 10 });
+  });
+
+  it("is empty when it wasn't done lately, and has no change after one time", () => {
+    expect(exerciseTrend(list.slice(2), bench, "max", now)).toBeNull();
+    expect(exerciseTrend(list.slice(0, 1), bench, "max", now)!.change).toBeNull();
+  });
+
+  it("suggests exercises for the same muscles that aren't in the workout or on the avoid list", () => {
+    const ideas = suggestExercises(list[0]!, list, () => false);
+    expect(ideas).toHaveLength(3);
+    expect(ideas.every((e) => e.muscleGroup === "chest" && e.id !== bench)).toBe(true);
+    expect(suggestExercises(list[0]!, list, (id) => id === ideas[0]!.id).map((e) => e.id)).not.toContain(ideas[0]!.id);
   });
 });

@@ -3,8 +3,8 @@
  * Plain functions over the saved workouts, so they are easy to test. The rules
  * come from CONTEXT.md and INKO_BUILD_PLAN.md section 10.
  */
-import type { MuscleGroup } from "@inko/shared";
-import { exerciseById, exerciseKind } from "./exercises";
+import { EXERCISES, type Exercise, type MuscleGroup } from "@inko/shared";
+import { allExercises, exerciseById, exerciseKind } from "./exercises";
 import { formatWeight } from "./format";
 import type { Unit, Workout, WorkoutSet } from "./types";
 
@@ -203,6 +203,19 @@ export function daysThisWeek(workouts: Workout[], now = new Date()): number {
   return [...trainedDays(workouts)].filter((d) => weekKey(new Date(`${d}T12:00:00`)) === thisWeek).length;
 }
 
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** This week's seven days, Monday first, and which ones were trained. */
+export function weekDays(workouts: Workout[], now = new Date()) {
+  const trained = trainedDays(workouts);
+  const today = dayKey(now);
+  const monday = weekStart(now);
+  return DAY_NAMES.map((name, i) => {
+    const key = dayKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i, 12));
+    return { name, letter: name.charAt(0), key, done: trained.has(key), today: key === today };
+  });
+}
+
 /**
  * Weeks in a row that met the weekly goal. The current week counts once it's
  * met; until then it doesn't break the streak.
@@ -288,4 +301,57 @@ export function suggestNext(workouts: Workout[], exerciseId: string): Suggestion
     return { weightKg: top, reps: 8, reason: "Stay at this weight and aim for 8 reps." };
   }
   return { weightKg: top, reps: Math.min(12, lowestReps + 1), reason: "Same weight, one more rep." };
+}
+
+export type Metric = "max" | "volume" | "best";
+
+/** How far back the numbers on an exercise go. */
+export const TREND_DAYS = 60;
+
+export interface Trend {
+  /** One value per workout, oldest first: kg, reps or seconds. */
+  points: number[];
+  /** The headline number: the highest, or for volume the total. */
+  value: number;
+  /** Latest workout compared with the first. Null with only one. */
+  change: number | null;
+  /** For "best": the set itself. */
+  set: WorkoutSet | null;
+}
+
+/**
+ * One exercise over the last two months.
+ *
+ * Without weights, "max" is the most reps or the longest hold and "volume" is
+ * all reps or seconds together. "best" is the set with the most weight × reps.
+ *
+ * @returns null if it wasn't done in that time
+ */
+export function exerciseTrend(workouts: Workout[], exerciseId: string, metric: Metric, now = Date.now()): Trend | null {
+  const kind = exerciseKind(exerciseId);
+  const amount = (s: WorkoutSet) => (kind === "reps" ? (s.reps ?? 0) : kind === "duration" ? (s.seconds ?? 0) : setVolume(s));
+  const max = (s: WorkoutSet) => (kind === "weight_reps" ? (estimatedMax(s.weightKg, s.reps) ?? s.weightKg ?? 0) : amount(s));
+  const days = exerciseHistory(workouts, exerciseId)
+    .filter((h) => new Date(h.workout.startedAt).getTime() >= now - TREND_DAYS * DAY_MS)
+    .map((h) => workingSets(h.sets))
+    .filter((sets) => sets.length > 0)
+    .reverse();
+  if (days.length === 0) return null;
+  const points = days.map((sets) => (metric === "volume" ? sets.reduce((n, s) => n + amount(s), 0) : Math.max(...sets.map(metric === "max" ? max : amount))));
+  const value = metric === "volume" ? points.reduce((a, b) => a + b, 0) : Math.max(...points);
+  const set = metric === "best" ? (days.flat().find((s) => amount(s) === value) ?? null) : null;
+  return { points, value, change: points.length > 1 ? points.at(-1)! - points[0]! : null, set };
+}
+
+/** Exercises to add next: same muscles as this workout, easy on injuries, ones done before first. */
+export function suggestExercises(workout: Workout, workouts: Workout[], avoid: (exerciseId: string) => boolean, count = 3): Exercise[] {
+  const used = new Set(workout.exercises.map((e) => e.exerciseId));
+  const muscles = new Set(workout.exercises.map((e) => exerciseById(e.exerciseId).muscleGroup));
+  const times = (id: string) => exerciseHistory(workouts, id).length;
+  return allExercises()
+    .filter((e) => !used.has(e.id) && !avoid(e.id) && (muscles.size === 0 || muscles.has(e.muscleGroup)))
+    .map((e) => ({ e, n: times(e.id) }))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, count)
+    .map(({ e }) => e);
 }

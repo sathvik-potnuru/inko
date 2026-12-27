@@ -1,6 +1,6 @@
 /**
  * The exercise library. Opened with ?for=workout or ?for=routine it picks
- * exercises to add; otherwise tapping one opens its history.
+ * exercises to add, and with ?for=plan it picks one for an unclear line; otherwise tapping one opens its history.
  */
 import type { MuscleGroup } from "@inko/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -8,8 +8,16 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Chip, Icon, IconButton } from "../components/ui";
-import { MUSCLE_GROUPS, MUSCLE_LABEL, searchExercises } from "../lib/exercises";
+import { CustomExerciseForm } from "../components/CustomExerciseForm";
+import { showDialog } from "../components/Dialog";
+import { EquipmentBadge } from "../components/ExerciseDemo";
+import { InjuryBadge } from "../components/InjuryBadge";
+import { Button, Chip, Icon, IconButton, usePageStyle } from "../components/ui";
+import { isCustom, MAX_EXERCISE_NAME, MUSCLE_GROUPS, MUSCLE_LABEL, searchExercises } from "../lib/exercises";
+import { useLayout } from "../lib/layout";
+import { injuryWarning } from "../lib/injuries";
+import { chooseExercise } from "../lib/plan";
+import { buzz } from "../lib/platform";
 import { exerciseHistory } from "../lib/stats";
 import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
@@ -17,11 +25,19 @@ import { colors, font, muscleColors, radius, space, themedStyles } from "../them
 export default function Exercises() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { for: target } = useLocalSearchParams<{ for?: "workout" | "routine" }>();
+  const { for: target, line, q, muscle: first } = useLocalSearchParams<{ for?: "workout" | "routine" | "plan"; line?: string; q?: string; muscle?: string }>();
+  const layout = useLayout();
+  const pageStyle = usePageStyle();
+  const columns = layout === "wide" ? 3 : layout === "medium" ? 2 : 1;
+  /** One exercise for a line of a plan. Tapping it is enough. */
+  const forPlan = target === "plan";
   const picking = target === "workout" || target === "routine";
   const workouts = useStore((s) => s.workouts);
-  const [query, setQuery] = useState("");
-  const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
+  const [query, setQuery] = useState(q ?? "");
+  const [muscle, setMuscle] = useState<MuscleGroup | null>(MUSCLE_GROUPS.find((m) => m === first) ?? null);
+  const [creating, setCreating] = useState(false);
+  // Redraws the list when one is added, changed or removed.
+  useStore((s) => s.customExercises);
   const [picked, setPicked] = useState<string[]>([]);
 
   const list = searchExercises(query, muscle);
@@ -32,18 +48,34 @@ export default function Exercises() {
   }, [list, workouts]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/train"));
+  const choose = (exerciseId: string) => {
+    useStore.getState().updatePlanDraft((p) => chooseExercise(p, line ?? "", exerciseId));
+    close();
+  };
   const add = () => {
     const store = useStore.getState();
-    if (target === "workout") store.addExercises(picked);
-    else store.addExercisesToDraft(picked);
-    close();
+    const save = () => {
+      if (target === "workout") store.addExercises(picked);
+      else store.addExercisesToDraft(picked);
+      close();
+    };
+    const warning = injuryWarning(picked, store.injuries);
+    if (!warning) return save();
+    buzz("warning");
+    showDialog({
+      ...warning,
+      buttons: [
+        { label: "Choose others", tone: "primary" },
+        { label: "Add anyway", onPress: save },
+      ],
+    });
   };
 
   return (
-    <View style={[s.page, { paddingTop: insets.top + space.sm }]}>
+    <View style={[s.page, pageStyle, { paddingTop: insets.top + space.sm }]}>
       <View style={s.top}>
         <IconButton name="close" label="Close" onPress={close} size={24} color={colors.text} />
-        <Text style={[font.heading, { flex: 1 }]}>{picking ? "Add exercises" : "Exercises"}</Text>
+        <Text style={[font.heading, { flex: 1 }]}>{forPlan ? "Choose the exercise" : picking ? "Add exercises" : "Exercises"}</Text>
       </View>
 
       <View style={s.search}>
@@ -68,31 +100,44 @@ export default function Exercises() {
       </View>
 
       <FlatList
+        // The number of columns can't change on a list that's already there.
+        key={columns}
+        numColumns={columns}
         data={list}
         keyExtractor={(e) => e.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
-        ListEmptyComponent={<Text style={[font.small, { textAlign: "center", marginTop: space.xl }]}>No exercise matches "{query}".</Text>}
+        ListHeaderComponent={
+          <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
+            <View style={s.plus}>
+              <Icon name="add" size={26} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={font.body}>{query.trim() && list.length === 0 ? `Create "${query.trim()}"` : "Create your own"}</Text>
+              <Text style={font.small}>{list.length === 0 ? `Nothing matches "${query.trim()}"` : "For anything not in this list"}</Text>
+            </View>
+          </Pressable>
+        }
         renderItem={({ item }) => {
           const on = picked.includes(item.id);
           const done = timesDone.get(item.id) ?? 0;
           return (
             <Pressable
               onPress={() =>
-                picking ? setPicked(on ? picked.filter((p) => p !== item.id) : [...picked, item.id]) : router.push(`/exercise/${item.id}`)
+                forPlan ? choose(item.id) : picking ? setPicked(on ? picked.filter((p) => p !== item.id) : [...picked, item.id]) : router.push(`/exercise/${item.id}`)
               }
-              style={({ pressed }) => [s.row, on && s.rowOn, pressed && { opacity: 0.7 }]}
+              style={({ pressed }) => [s.row, columns > 1 && { width: `${100 / columns}%` }, on && s.rowOn, pressed && { opacity: 0.7 }]}
             >
-              <View style={[s.badge, { backgroundColor: `${muscleColors[item.muscleGroup]}22` }]}>
-                <Text style={[s.badgeText, { color: muscleColors[item.muscleGroup] }]}>{item.name[0]}</Text>
-              </View>
+              <EquipmentBadge exerciseId={item.id} />
               <View style={{ flex: 1 }}>
                 <Text style={font.body}>{item.name}</Text>
                 <Text style={font.small}>
                   {MUSCLE_LABEL[item.muscleGroup]}
+                  {isCustom(item.id) ? " · yours" : ""}
                   {done > 0 ? ` · done ${done}×` : ""}
                 </Text>
               </View>
+              <InjuryBadge exerciseId={item.id} inRow />
               {picking ? (
                 <Icon name={on ? "checkmark-circle" : "ellipse-outline"} size={24} color={on ? colors.accent : colors.textFaint} />
               ) : (
@@ -111,6 +156,22 @@ export default function Exercises() {
             onPress={add}
           />
         </View>
+      ) : null}
+
+      {creating ? (
+        <CustomExerciseForm
+          name={list.length === 0 ? query.slice(0, MAX_EXERCISE_NAME) : ""}
+          muscle={muscle}
+          onClose={(id) => {
+            setCreating(false);
+            if (!id) return;
+            setQuery("");
+            setMuscle(null);
+            // Made while adding to a workout, so it's what they want to add.
+            if (forPlan) choose(id);
+            else if (picking) setPicked([...picked, id]);
+          }}
+        />
       ) : null}
     </View>
   );
@@ -131,8 +192,7 @@ const s = themedStyles(() => ({
   searchInput: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: 12 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, paddingHorizontal: space.sm, borderRadius: radius.md },
+  plus: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border },
   rowOn: { backgroundColor: colors.accentSoft },
-  badge: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  badgeText: { fontWeight: "800", fontSize: 16 },
   footer: { position: "absolute", left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: colors.bg },
 }));

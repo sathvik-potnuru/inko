@@ -3,7 +3,8 @@
  * Gym words (workout, set, reps) and exercise names stay in English in every
  * language. Languages without texts here get English.
  */
-import type { CommandErrorCode, Question, ReplyLang } from "@inko/shared";
+import { REPLY_LANGUAGES, type CommandErrorCode, type Question, type ReplyLang } from "@inko/shared";
+import type { BodyArea } from "./injuries";
 import type { Unit } from "./types";
 
 export type { ReplyLang };
@@ -22,6 +23,9 @@ export function replyLanguage(detected: string | null, transcript: string): Repl
   return "en";
 }
 
+/** Whether Inko has replies and a voice in this language. */
+export const canReplyIn = (lang: string | null): lang is ReplyLang => (REPLY_LANGUAGES as readonly (string | null)[]).includes(lang);
+
 const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
 
 const en = {
@@ -32,6 +36,20 @@ const en = {
   /** A weight for Bulbul to read. It says "kg" as "kilogram", which nobody says at the gym. */
   spokenWeight: (n: string, unit: Unit) => `${n} ${unit === "lb" ? "pound" : "kilo"}${n === "1" ? "" : "s"}`,
   okay: "Okay.",
+  injuryNoted: (areas: string) => `Noted: ${areas} injury. I'll warn you about exercises that load it. Remove it in Me when it's better.`,
+  injuryCaution: (name: string, areas: string) => `Careful: ${name} can load your ${areas}.`,
+  handsFreeOff: "Hands-free is off.",
+  tooNoisy: "I keep mishearing, so hands-free is off. Tap the mic to speak.",
+  areas: {
+    shoulder: "shoulder",
+    elbow: "elbow",
+    wrist: "wrist",
+    neck: "neck",
+    lower_back: "lower back",
+    hip: "hip",
+    knee: "knee",
+    ankle: "ankle",
+  } satisfies Record<BodyArea, string>,
   putBack: "Changed back",
   removed: "Removed",
   goalsLater: "Goals by voice come later. Set your weekly goal in Me.",
@@ -74,6 +92,20 @@ const hi: VoiceText = {
   setsDone: (n) => `${sets(n)} हो गए।`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "पाउंड" : "किलो"}`,
   okay: "ठीक है।",
+  injuryNoted: (areas) => `याद रखूँगा: ${areas} में चोट है। जिस exercise से उस पर ज़ोर पड़े, मैं बता दूँगा। ठीक होने पर Me में हटा देना।`,
+  injuryCaution: (name, areas) => `ध्यान से: ${name} से ${areas} पर ज़ोर पड़ सकता है।`,
+  handsFreeOff: "Hands-free बंद कर दिया।",
+  tooNoisy: "ठीक से सुनाई नहीं दे रहा, इसलिए hands-free बंद किया। बोलने के लिए mic दबाओ।",
+  areas: {
+    shoulder: "कंधे",
+    elbow: "कोहनी",
+    wrist: "कलाई",
+    neck: "गर्दन",
+    lower_back: "कमर",
+    hip: "कूल्हे",
+    knee: "घुटने",
+    ankle: "टखने",
+  },
   putBack: "पहले जैसा कर दिया",
   removed: "हटा दिया",
   goalsLater: "Goal अभी बोलकर नहीं बदल सकते। Me में जाकर बदलो।",
@@ -114,6 +146,20 @@ const te: VoiceText = {
   setsDone: (n) => `${sets(n)} అయ్యాయి.`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"}`,
   okay: "సరే.",
+  injuryNoted: (areas) => `గుర్తుంచుకుంటా: ${areas} injury. దాని మీద భారం పడే exercise ఉంటే చెప్తా. తగ్గాక Me లో తీసెయ్యి.`,
+  injuryCaution: (name, areas) => `జాగ్రత్త: ${name} వల్ల ${areas} మీద భారం పడొచ్చు.`,
+  handsFreeOff: "Hands-free ఆపేశాను.",
+  tooNoisy: "సరిగ్గా వినిపించట్లేదు, అందుకే hands-free ఆపేశాను. మాట్లాడటానికి mic నొక్కు.",
+  areas: {
+    shoulder: "భుజం",
+    elbow: "మోచేయి",
+    wrist: "మణికట్టు",
+    neck: "మెడ",
+    lower_back: "నడుము",
+    hip: "తుంటి",
+    knee: "మోకాలు",
+    ankle: "చీలమండ",
+  },
   putBack: "ముందులా మార్చాను",
   removed: "తీసేశాను",
   goalsLater: "Goal ని ఇంకా మాటతో మార్చలేవు. Me లో మార్చు.",

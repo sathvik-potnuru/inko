@@ -3,7 +3,7 @@
  * app never talks to Sarvam itself: that needs a secret key, and anyone can
  * read a key out of an app.
  */
-import type { CommandContext, CommandError, CommandErrorCode, CommandResult, ReplyLang, SpeechRequest } from "@inko/shared";
+import type { CommandContext, CommandError, CommandErrorCode, CommandResult, PlanError, PlanErrorCode, PlanResult, ReplyLang, SpeechRequest } from "@inko/shared";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
@@ -96,6 +96,35 @@ export async function sendClip(uri: string, context: CommandContext): Promise<Vo
     return { ok: false, code: error instanceof SignedOut ? "login_required" : "offline" };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export type PlanReply = { ok: true; result: PlanResult } | { ok: false; code: PlanErrorCode | "offline" };
+
+/** Reading a page takes Sarvam a while. The server gives up a little before this. */
+const PLAN_TIMEOUT_MS = 110_000;
+
+/**
+ * Sends a photo or PDF of a workout plan and waits until it's read.
+ *
+ * @param cancel stops waiting when the person leaves
+ */
+export async function sendPlan(uri: string, type: "jpg" | "pdf", cancel: AbortSignal): Promise<PlanReply> {
+  const stop = new AbortController();
+  const abort = () => stop.abort();
+  const timer = setTimeout(abort, PLAN_TIMEOUT_MS);
+  cancel.addEventListener("abort", abort);
+  try {
+    const form = new FormData();
+    form.append("file", await readClip(uri), `plan.${type}`);
+    const response = await post("/v1/plans", form, stop.signal);
+    const body = (await response.json()) as PlanResult | PlanError;
+    return "error" in body ? { ok: false, code: body.error.code } : { ok: true, result: body };
+  } catch (error) {
+    return { ok: false, code: error instanceof SignedOut ? "login_required" : "offline" };
+  } finally {
+    clearTimeout(timer);
+    cancel.removeEventListener("abort", abort);
   }
 }
 

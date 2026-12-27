@@ -7,6 +7,9 @@ import {
   type CommandError,
   type CommandErrorCode,
   type CommandResult,
+  type PlanError,
+  type PlanErrorCode,
+  type PlanResult,
   type SpeechRequest,
 } from "@inko/shared";
 import { Hono, type Context } from "hono";
@@ -20,6 +23,7 @@ import { SarvamError } from "./sarvam/client";
 import { sarvamKey } from "./sarvam/keys";
 import { EMPTY_CONTEXT } from "./sarvam/llm";
 import { transcribe } from "./sarvam/saaras";
+import { checkPlanFile, MAX_PLAN_BYTES, readPlan } from "./sarvam/vision";
 import { understand } from "./understand";
 
 /** What Cloudflare passes in. The key is a secret; the rest is set in wrangler.jsonc. */
@@ -30,6 +34,8 @@ interface Env {
   SUPABASE_URL?: string;
   USER_DAILY_LIMIT?: string;
   TOTAL_DAILY_LIMIT?: string;
+  USER_PLAN_LIMIT?: string;
+  TOTAL_PLAN_LIMIT?: string;
   DAILY_USE?: DurableObjectNamespace<DailyUse>;
   /** "1" turns off the login check and limits. Only `npm run dev` sets it, never wrangler.jsonc. */
   DEV_SKIP_LOGIN?: string;
@@ -52,7 +58,9 @@ const HTTP_STATUS = {
   not_understood: 422,
   sarvam_busy: 503,
   voice_unavailable: 503,
-} as const satisfies Record<CommandErrorCode, number>;
+  bad_file: 415,
+  no_plan: 422,
+} as const satisfies Record<PlanErrorCode, number>;
 
 type App = { Bindings: Env; Variables: { userId: string } };
 
@@ -132,9 +140,15 @@ app.use("/v1/*", async (c, next) => {
 async function withinLimits(c: Context<App>, use: VoiceUse): Promise<boolean> {
   if (c.env.DEV_SKIP_LOGIN === "1") return true;
   if (!c.env.DAILY_USE) return false;
-  const limits = { each: readLimit(c.env.USER_DAILY_LIMIT), everyone: readLimit(c.env.TOTAL_DAILY_LIMIT) };
+  const limits =
+    use === "plans"
+      ? { each: readLimit(c.env.USER_PLAN_LIMIT), everyone: readLimit(c.env.TOTAL_PLAN_LIMIT) }
+      : { each: readLimit(c.env.USER_DAILY_LIMIT), everyone: readLimit(c.env.TOTAL_DAILY_LIMIT) };
   return c.env.DAILY_USE.getByName(voiceDay(Date.now())).take(use, c.get("userId"), limits);
 }
+
+/** The two problems only a file can have never happen with voice, but the types don't know that. */
+const voiceCode = ({ code }: SarvamError): CommandErrorCode => (code === "bad_file" || code === "no_plan" ? "bad_request" : code);
 
 /** Lets us check that the server is up without using Sarvam credits. */
 app.get("/health", (c) => c.json({ ok: true }));
@@ -198,7 +212,7 @@ app.post("/v1/commands", async (c) => {
     if (!(error instanceof SarvamError)) throw error;
     // Log the code and status only. What people say stays private.
     console.error("command_failed", { code: error.code, status: error.status });
-    return fail(error.code);
+    return fail(voiceCode(error));
   }
 });
 
@@ -222,6 +236,32 @@ app.post("/v1/speech", async (c) => {
   } catch (error) {
     if (!(error instanceof SarvamError)) throw error;
     console.error("speech_failed", { code: error.code, status: error.status });
+    return fail(voiceCode(error));
+  }
+});
+
+/**
+ * Reads a workout plan from a photo or PDF, sent as a form with `file`. The
+ * person checks the result in the app before it's used.
+ *
+ * Nothing about the file is saved or logged here. Sarvam keeps it for up to 8 days.
+ */
+app.post("/v1/plans", async (c) => {
+  const fail = (code: PlanErrorCode) => c.json({ error: { code } } satisfies PlanError, HTTP_STATUS[code]);
+  // Refuse a huge upload before reading it. The form adds a little around the file.
+  if (Number(c.req.header("Content-Length") ?? 0) > MAX_PLAN_BYTES + 10_000) return fail("too_long");
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) return fail("bad_request");
+
+  try {
+    // Checked before it's counted, so a wrong file doesn't use up one of the day's plans.
+    const checked = await checkPlanFile(file);
+    if (!(await withinLimits(c, "plans"))) return fail("daily_limit");
+    return c.json((await readPlan(checked, { apiKey: sarvamKey(c.env) })) satisfies PlanResult);
+  } catch (error) {
+    if (!(error instanceof SarvamError)) throw error;
+    console.error("plan_failed", { code: error.code, status: error.status });
     return fail(error.code);
   }
 });

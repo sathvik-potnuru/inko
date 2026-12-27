@@ -45,6 +45,7 @@ function workoutPayload(w: Workout) {
     notes: w.notes,
     started_at: w.startedAt,
     ended_at: w.endedAt,
+    goal_sets: w.goalSets ?? null,
     exercises: w.exercises.map((e) => ({
       id: e.id,
       exercise_id: e.exerciseId,
@@ -57,6 +58,9 @@ function workoutPayload(w: Workout) {
         reps: s.reps,
         seconds: s.seconds,
         done: s.done,
+        goal_weight_kg: s.goal?.weightKg ?? null,
+        goal_reps: s.goal?.reps ?? null,
+        goal_seconds: s.goal?.seconds ?? null,
       })),
     })),
   };
@@ -100,6 +104,7 @@ async function send(op: SyncOp, userId: string): Promise<void> {
         weekly_goal: p.weeklyGoal,
         unit: p.unit,
         default_rest_seconds: p.defaultRestSeconds,
+        custom_exercises: state.customExercises,
         updated_at: new Date().toISOString(),
       }),
     );
@@ -201,11 +206,15 @@ export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Deletes this person's copy in Supabase. Their exercises and sets go with it.
+ * Deletes this person's copy in Supabase. Their exercises and sets go with it,
+ * and they leave their spaces.
  *
  * @throws if Supabase can't be reached or refuses
  */
 export async function deleteCloudCopy(userId: string): Promise<void> {
+  const left = await supabase!.rpc("leave_all_spaces");
+  // PGRST202: this project doesn't have spaces yet, so there is nothing to leave.
+  if (left.error && left.error.code !== "PGRST202") throw new Error(left.error.message);
   for (const [table, column] of [["workouts", "user_id"], ["routines", "user_id"], ["profiles", "id"]] as const) {
     const { error } = await supabase!.from(table).delete().eq(column, userId);
     if (error) throw new Error(error.message);

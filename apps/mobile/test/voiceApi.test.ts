@@ -11,7 +11,7 @@ vi.mock("../src/lib/id", () => ({ newId: () => "id" }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 vi.mock("expo-constants", () => ({ default: {} }));
 process.env.EXPO_PUBLIC_API_URL = "https://api.example/";
-const { fetchSpeech, sendClip } = await import("../src/lib/voiceApi");
+const { fetchSpeech, sendClip, sendPlan } = await import("../src/lib/voiceApi");
 
 const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null };
 const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -66,4 +66,13 @@ it("stops waiting for the login after the time limit", async () => {
   await vi.advanceTimersByTimeAsync(20_000);
   expect(await reply).toMatchObject({ code: "offline" });
   vi.useRealTimers();
+});
+
+it("sends a plan's file, and passes on why it couldn't be read", async () => {
+  const never = new AbortController().signal;
+  server.mockResolvedValueOnce(Response.json({ title: "", days: [] })).mockResolvedValueOnce(refuse("no_plan", 422));
+  expect(await sendPlan("plan", "pdf", never)).toMatchObject({ ok: true });
+  expect(server.mock.calls[0]![0]).toBe("https://api.example/v1/plans");
+  expect(((server.mock.calls[0]![1].body as FormData).get("file") as File).name).toBe("plan.pdf");
+  expect(await sendPlan("plan", "jpg", never)).toEqual({ ok: false, code: "no_plan" });
 });

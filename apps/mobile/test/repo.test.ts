@@ -111,3 +111,30 @@ describe("on-device database", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM routine_exercises").get()).toEqual({ n: 0 });
   });
 });
+
+it("upgrades an older database without losing sets, and keeps goals", async () => {
+  const db = memoryDb();
+  await repo.migrate(db);
+  await repo.saveWorkout(db, workout("old", "2026-12-25T11:00:00.000Z"));
+  // Back to how version 1 looked.
+  db.raw.exec(`DROP TABLE posts; ALTER TABLE workouts DROP COLUMN goal_sets; ALTER TABLE workout_sets DROP COLUMN goal_weight_kg;
+    ALTER TABLE workout_sets DROP COLUMN goal_reps; ALTER TABLE workout_sets DROP COLUMN goal_seconds; PRAGMA user_version = 1`);
+  await repo.migrate(db);
+  expect((await repo.loadAll(db)).workouts).toEqual([workout("old", "2026-12-25T11:00:00.000Z")]);
+
+  const planned = { ...workout("new", "2026-12-26T11:00:00.000Z"), goalSets: 3 };
+  planned.exercises[0]!.sets[1]!.goal = { weightKg: 65, reps: 8, seconds: null };
+  await repo.saveWorkout(db, planned);
+  expect((await repo.loadAll(db)).workouts.find((w) => w.id === "new")).toEqual(planned);
+});
+
+it("saves, replaces and deletes posts, and swaps them with the rest of the data", async () => {
+  const db = memoryDb();
+  await repo.migrate(db);
+  const post = { id: "p1", workoutId: "w1", caption: "Leg day", photos: ["a.jpg", "b.jpg"], createdAt: "2026-12-26T11:00:00.000Z" };
+  await repo.savePost(db, post);
+  await repo.savePost(db, { ...post, id: "p2", createdAt: "2026-12-27T11:00:00.000Z" });
+  expect((await repo.loadAll(db)).posts.map((p) => p.id)).toEqual(["p2", "p1"]);
+  await repo.deletePost(db, "p2");
+  expect((await repo.loadAll(db)).posts).toEqual([post]);
+});

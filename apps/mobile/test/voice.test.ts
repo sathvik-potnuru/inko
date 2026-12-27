@@ -48,6 +48,12 @@ describe("logging", () => {
     expect(two.message).toContain("Set 2.");
   });
 
+  it("uses the goal's weight when none was said, and keeps the goal", () => {
+    const goal = { weightKg: 40, reps: 10, seconds: null };
+    const result = ok(push([set("a", { goal })]), [], said([group({ reps: 7 })]));
+    expect(result.workout.exercises[0]!.sets[0]).toMatchObject({ weightKg: 40, reps: 7, done: true, goal });
+  });
+
   it("never ticks a set with planned reps the person didn't say", () => {
     const result = ok(push(), [], said([group({ weight_kg: 60 })]));
     expect(rows(result.workout)[0]).toEqual([60, 8, false]);

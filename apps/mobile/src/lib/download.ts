@@ -3,7 +3,9 @@
  * joins it with what was already here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { goalFrom } from "../db/repo";
 import type { StoreData } from "../store";
+import { parseCustomExercises, type CustomExercise } from "./exercises";
 import { newId } from "./id";
 import { sampleRoutines } from "./sampleRoutines";
 import type { PlannedSet, Profile, Routine, SetType, SyncOp, Unit, Workout } from "./types";
@@ -14,6 +16,8 @@ export interface CloudData {
   routines: Routine[];
   /** Newest first, like in the store. */
   workouts: Workout[];
+  /** Missing if the account has none. */
+  customExercises?: CustomExercise[];
 }
 
 /** Supabase sends at most 1,000 rows at a time, so we ask page by page. */
@@ -33,6 +37,7 @@ interface WorkoutRow {
   notes: string;
   started_at: string;
   ended_at: string;
+  goal_sets: number | null;
   workout_exercises: (ExerciseRow & {
     workout_sets: {
       id: string;
@@ -42,6 +47,9 @@ interface WorkoutRow {
       reps: number | null;
       seconds: number | null;
       done: boolean;
+      goal_weight_kg: number | null;
+      goal_reps: number | null;
+      goal_seconds: number | null;
     }[];
   })[];
 }
@@ -81,13 +89,13 @@ async function everyRow<T>(page: (from: number, to: number) => Page): Promise<T[
  */
 export async function download(db: SupabaseClient): Promise<CloudData> {
   const [profile, workouts, routines] = await Promise.all([
-    db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds").maybeSingle(),
+    db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds, custom_exercises").maybeSingle(),
     // Sorted by id too, or two workouts with the same time could swap between pages.
     everyRow<WorkoutRow>((from, to) =>
       db
         .from("workouts")
         .select(
-          "id, routine_id, name, notes, started_at, ended_at, workout_exercises(id, position, exercise_id, rest_seconds, notes, workout_sets(id, position, set_type, weight_kg, reps, seconds, done))",
+          "id, routine_id, name, notes, started_at, ended_at, goal_sets, workout_exercises(id, position, exercise_id, rest_seconds, notes, workout_sets(id, position, set_type, weight_kg, reps, seconds, done, goal_weight_kg, goal_reps, goal_seconds))",
         )
         .order("started_at", { ascending: false })
         .order("id")
@@ -103,10 +111,11 @@ export async function download(db: SupabaseClient): Promise<CloudData> {
     ),
   ]);
   if (profile.error) throw new Error(profile.error.message);
-  const p = profile.data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number } | null;
+  const p = profile.data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number; custom_exercises?: unknown } | null;
 
   return {
     profile: p && { name: p.display_name, weeklyGoal: p.weekly_goal, unit: p.unit, defaultRestSeconds: p.default_rest_seconds },
+    customExercises: parseCustomExercises(p?.custom_exercises),
     workouts: workouts.map((w) => ({
       id: w.id,
       routineId: w.routine_id,
@@ -114,6 +123,7 @@ export async function download(db: SupabaseClient): Promise<CloudData> {
       notes: w.notes,
       startedAt: isoTime(w.started_at),
       endedAt: isoTime(w.ended_at),
+      ...(w.goal_sets == null ? {} : { goalSets: w.goal_sets }),
       exercises: inOrder(w.workout_exercises).map((e) => ({
         id: e.id,
         exerciseId: e.exercise_id,
@@ -126,6 +136,7 @@ export async function download(db: SupabaseClient): Promise<CloudData> {
           reps: s.reps,
           seconds: s.seconds,
           done: s.done,
+          ...goalFrom(s),
         })),
       })),
     })),
@@ -193,11 +204,22 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
     exercises: w.exercises.map((e) => ({ ...e, id: newId(), sets: e.sets.map((s) => ({ ...s, id: newId() })) })),
   }));
 
+  /** The phone's workouts got new ids above, so its posts and plan point to those. */
+  const workoutIds = new Map(addPhone ? phone.workouts.map((w, i) => [w.id, addedWorkouts[i]!.id]) : []);
+  if (phone.active) workoutIds.set(phone.active.id, phone.active.id);
+
   const syncQueue: SyncOp[] = [
     ...addedRoutines.map((r) => ({ kind: "routine" as const, id: r.id })),
     ...addedWorkouts.map((w) => ({ kind: "workout" as const, id: w.id })),
   ];
-  if (!cloud.profile && phone.profile.name) syncQueue.push({ kind: "profile" });
+
+  // The person's own exercises keep their ids, because workouts point to them. The
+  // workout still going needs its ones even when the rest of the phone is dropped.
+  const inCloud = cloud.customExercises ?? [];
+  const going = new Set(phone.active?.exercises.map((e) => e.exerciseId));
+  const addedExercises = phone.customExercises.filter((e) => (addPhone || going.has(e.id)) && !inCloud.some((c) => c.id === e.id));
+
+  if ((!cloud.profile && phone.profile.name) || addedExercises.length > 0) syncQueue.push({ kind: "profile" });
 
   return {
     profile: cloud.profile ?? phone.profile,
@@ -209,6 +231,17 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
     routineDraft: null,
     syncQueue,
     theme: phone.theme,
+    language: phone.language,
+    handsFree: phone.handsFree,
     accountEmail,
+    // Never uploaded, so the phone's list is the only one.
+    injuries: phone.injuries,
+    posts: phone.posts.flatMap((p) => {
+      const workoutId = workoutIds.get(p.workoutId);
+      return workoutId ? { ...p, workoutId } : [];
+    }),
+    plan: phone.plan && { ...phone.plan, days: phone.plan.days.map((d) => ({ ...d, workoutId: (d.workoutId && workoutIds.get(d.workoutId)) || null })) },
+    planDraft: phone.planDraft,
+    customExercises: [...addedExercises, ...inCloud],
   };
 }

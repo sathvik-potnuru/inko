@@ -102,7 +102,7 @@ const s = themedStyles(() => ({
     width: "100%",
     maxWidth: 360,
     backgroundColor: colors.card,
-    borderRadius: 22,
+    borderRadius: radius.lg,
     padding: space.xl,
     gap: space.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -111,6 +111,6 @@ const s = themedStyles(() => ({
   title: { fontSize: 19, fontWeight: "700", color: colors.text },
   message: { fontSize: 15, color: colors.textMuted, lineHeight: 21 },
   buttons: { flexDirection: "row", gap: space.sm, marginTop: space.md },
-  button: { paddingVertical: 13, borderRadius: radius.md, alignItems: "center" },
+  button: { paddingVertical: 14, borderRadius: radius.pill, alignItems: "center" },
   buttonText: { fontSize: 15, fontWeight: "700" },
 }));

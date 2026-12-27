@@ -42,8 +42,15 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Inko listens only while you record a set.",
+          "microphonePermission": "Inko listens only while you record a set or have hands-free on.",
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Inko uses the photos you choose for your posts and to read your workout plan.",
+          "cameraPermission": "Inko uses the camera when you take a photo for a post or of your workout plan."
         }
       ]
     ],

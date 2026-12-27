@@ -16,7 +16,9 @@ export type SarvamErrorCode =
   | "bad_request"
   | "not_understood"
   | "sarvam_busy"
-  | "voice_unavailable";
+  | "voice_unavailable"
+  | "bad_file"
+  | "no_plan";
 
 /** A failure the caller can act on by checking `code`, not by reading text. */
 export class SarvamError extends Error {
@@ -38,6 +40,13 @@ export interface SarvamOptions {
   fetchFn?: typeof fetch;
 }
 
+interface RequestOptions extends SarvamOptions {
+  /** For sending a file, which takes longer than a few seconds of voice. */
+  timeoutMs?: number;
+  /** Sarvam runs a request with the same key only once, so sending it twice isn't charged twice. */
+  idempotencyKey?: string;
+}
+
 /**
  * Sends one POST request to Sarvam.
  *
@@ -52,21 +61,36 @@ export interface SarvamOptions {
 export async function postToSarvam(
   path: string,
   body: FormData | Record<string, unknown>,
-  { apiKey, fetchFn = fetch }: SarvamOptions,
+  options: RequestOptions,
+): Promise<Response> {
+  return request("POST", path, body, options);
+}
+
+/** Reads something from Sarvam, such as whether a job is finished. Same rules as `postToSarvam`. */
+export async function getFromSarvam(path: string, options: RequestOptions): Promise<Response> {
+  return request("GET", path, undefined, options);
+}
+
+async function request(
+  method: "GET" | "POST",
+  path: string,
+  body: FormData | Record<string, unknown> | undefined,
+  { apiKey, fetchFn = fetch, timeoutMs = TIMEOUT_MS, idempotencyKey }: RequestOptions,
 ): Promise<Response> {
   if (!apiKey) throw new SarvamError("voice_unavailable");
 
   const headers: Record<string, string> = { "api-subscription-key": apiKey };
   // For a form, fetch adds Content-Type itself, with the boundary it needs.
-  if (!(body instanceof FormData)) headers["Content-Type"] = "application/json";
+  if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
 
   const send = async (): Promise<Response> => {
     try {
       return await fetchFn(BASE_URL + path, {
-        method: "POST",
+        method,
         headers,
-        body: body instanceof FormData ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       // No connection, or no answer in time. We don't retry a timeout because
@@ -83,10 +107,11 @@ export async function postToSarvam(
   if (response.ok) return response;
 
   const { status } = response;
-  // 402 means no credits and 403 means a bad key. Only we can fix those.
-  if (status === 402 || status === 403) throw new SarvamError("voice_unavailable", status);
+  // 402 means no credits. 403 means a bad key, or 401 on Document AI. Only we can fix those.
+  if (status === 401 || status === 402 || status === 403) throw new SarvamError("voice_unavailable", status);
   if (status === 400) {
     throw new SarvamError("bad_request", status, await response.text().catch(() => ""));
   }
+  if (status === 413) throw new SarvamError("too_long", status);
   throw new SarvamError("sarvam_busy", status);
 }

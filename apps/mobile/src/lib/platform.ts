@@ -1,7 +1,7 @@
 /** Things that work differently on phones and on the web. */
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import { showDialog } from "../components/Dialog";
 
 /** Asks before doing something that can't be undone. */
@@ -46,4 +46,15 @@ export function useNow(ms = 1000): number {
     return () => clearInterval(id);
   }, [ms]);
   return now;
+}
+
+/** Whether the phone asks for less motion. Null until it has answered. */
+export function useReducedMotion(): boolean | null {
+  const [calm, setCalm] = useState<boolean | null>(null);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setCalm, () => setCalm(false));
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setCalm);
+    return () => sub.remove();
+  }, []);
+  return calm;
 }

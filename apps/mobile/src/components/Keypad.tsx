@@ -12,6 +12,7 @@ import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
 import { formatNumber } from "../lib/format";
+import { useLayout } from "../lib/layout";
 import { buzz } from "../lib/platform";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import { Icon } from "./ui";
@@ -120,6 +121,7 @@ function next() {
 
 export function Keypad() {
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const { target, text, tooBig } = useKeypadStore();
 
   // On web, typing on the computer keyboard works as well.
@@ -135,9 +137,11 @@ export function Keypad() {
       else if (e.key === "ArrowDown") stepBy(-1);
       else return;
       e.preventDefault();
+      e.stopPropagation();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // First in line, or Enter would also press the box that opened the keypad.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [target]);
 
   if (!target) return null;
@@ -160,7 +164,7 @@ export function Keypad() {
   );
 
   return (
-    <View style={[s.sheet, { paddingBottom: insets.bottom + space.sm }]}>
+    <View style={[s.sheet, { paddingBottom: insets.bottom + space.sm }, (layout === "medium" || layout === "wide") && s.floating]}>
       <View style={s.head}>
         <View style={{ flex: 1 }}>
           <Text style={font.small} numberOfLines={1}>
@@ -223,6 +227,8 @@ const s = themedStyles(() => ({
     paddingHorizontal: space.md,
     paddingTop: space.md,
   },
+  /** On a wide window it's a small card in the corner. */
+  floating: { left: "auto", right: space.xl, bottom: space.xl, width: 380, borderRadius: radius.lg, borderWidth: 1, paddingBottom: space.md },
   head: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xs, marginBottom: space.md },
   value: { fontSize: 28, fontWeight: "800", color: colors.accent, fontVariant: ["tabular-nums"] },
   close: { padding: 4 },

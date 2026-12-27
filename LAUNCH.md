@@ -101,7 +101,10 @@ the phone by themselves. If they don't, press `r` in the app's terminal.
    - In **JWT signing keys**, check that the current key is **ES256** or **RS256**. If it's the
      older shared secret, migrate and rotate it, or the voice server refuses everyone.
 3. **SQL Editor**: paste and run
-   `supabase/migrations/20261226000000_core_app.sql`. It creates the tables,
+   `supabase/migrations/20261226000000_core_app.sql`, then
+   `supabase/migrations/20261227000000_set_goals.sql` (goals), then
+   `supabase/migrations/20261227010000_custom_exercises.sql` (people's own exercises), then
+   `supabase/migrations/20261227020000_spaces.sql` (spaces for friends and family). It creates the tables,
    row-level security (each person only sees their own rows) and the save
    functions.
 4. In **Project Settings**, copy the **Project URL** and the
@@ -234,7 +237,8 @@ npm run dev:api                          # http://localhost:8790, skips the logi
    and run `npm run deploy:api` again. Otherwise browsers block voice.
 
 To change the daily limits, edit `USER_DAILY_LIMIT` and `TOTAL_DAILY_LIMIT` in
-`wrangler.jsonc` and deploy again. `"0"` turns voice off.
+`wrangler.jsonc` and deploy again. `"0"` turns voice off. `USER_PLAN_LIMIT` and
+`TOTAL_PLAN_LIMIT` do the same for workout plans read from a photo or PDF.
 
 The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 

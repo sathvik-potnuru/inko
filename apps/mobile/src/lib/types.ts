@@ -6,6 +6,13 @@
 export type SetType = "normal" | "warmup" | "failure" | "drop";
 export type Unit = "kg" | "lb";
 
+/** What the person planned for one set. null means that part has no goal. */
+export interface SetGoal {
+  weightKg: number | null;
+  reps: number | null;
+  seconds: number | null;
+}
+
 export interface WorkoutSet {
   id: string;
   type: SetType;
@@ -13,6 +20,8 @@ export interface WorkoutSet {
   reps: number | null;
   seconds: number | null;
   done: boolean;
+  /** Stays the same when the set is done, so the two can be compared (lib/goals.ts). */
+  goal?: SetGoal | null;
 }
 
 export interface WorkoutExercise {
@@ -32,6 +41,18 @@ export interface Workout {
   endedAt: string | null;
   notes: string;
   exercises: WorkoutExercise[];
+  /** How many sets had a goal when the workout was finished, including ones not done. */
+  goalSets?: number | null;
+}
+
+/** A finished workout shared to the feed. For now the feed is only on this phone. */
+export interface Post {
+  id: string;
+  workoutId: string;
+  caption: string;
+  /** What `keepPhoto` returned for each (lib/photos.ts). */
+  photos: string[];
+  createdAt: string;
 }
 
 /** A planned set in a routine. It has no id or tick: it's a template. */

@@ -4,15 +4,17 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 26 Dec 2026 (accounts, voice login and limits). Branch: `accounts-and-voice-limits`.
+Last updated 27 Dec 2026 (injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family). Branch: `voice-limits-ui-test`.
 
 ---
 
 ## What we're building now
 
 A gym tracker that **works like Hevy and doesn't look like it**: workout
-sessions, routines, set tables, rest timer, exercise history, PRs, calendar and
+sessions, routines, sets, rest timer, exercise history, PRs, calendar and
 stats. It has light and dark themes in Inko's own black, white, ivory and bronze.
+
+**Read [skills.md](skills.md) before changing any screen.** It holds the design rules.
 
 We built the **touch version first**. Voice fills in the same set rows that
 touch does.
@@ -26,7 +28,7 @@ touch does.
 | App | Expo (React Native) + TypeScript, Expo Router | One codebase for Android and web |
 | Offline database | SQLite on the phone (`expo-sqlite`, `apps/mobile/src/db`) | Holds workouts, routines, the workout in progress and the sync queue; works with no internet |
 | App state | Zustand (`apps/mobile/src/store.ts`) | What the screens read; loaded from SQLite at start and written back on every change |
-| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Checks the login and daily limits, holds the Sarvam key, turns speech into text, picks the action and speaks the reply |
+| Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Checks the login and daily limits, holds the Sarvam key, turns speech into text, picks the action, speaks the reply and reads uploaded plans |
 | Database and login | Supabase (Postgres + Auth) | Email accounts and guests; keeps a copy of every workout and routine |
 | Shared code | `packages/shared` | Exercise list and the types the app and server both use |
 | Sharing the web app | Cloudflare (static export of the Expo web build) | A link anyone can open |
@@ -41,7 +43,7 @@ Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works of
 Supabase (save_workout / save_routine functions, row-level security)
    ^
    |  later: the Hono server reads it for the buddy call
-Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
+Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul, Vision)
 ```
 
 - **SQLite on the phone is the source of truth.** The app works with no
@@ -69,44 +71,64 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 3 | Login | **Email and password, or continue as guest** (Supabase Auth). A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. No "forgot password" until we have an email service. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
-| 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for buttons, progress and ticked sets. |
+| 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for the main action, the current set and charts. **Green** is a small signal for done or better, never a large area. |
 | 7 | Week and day | Weeks start Monday. A day ends at 4 AM, so a late-night workout counts as one day. |
 | 8 | Units | Saved in kg. The app shows kg or lb, chosen in Me. |
 | 9 | Estimated max | weight × (1 + reps / 30), only for 12 reps or fewer, always labelled "estimated". |
 | 10 | PRs | Heaviest weight, best estimated max, best set volume (weight × reps), and most reps. Warm-up sets don't count. |
-| 11 | Exercises | Built-in list only (`packages/shared/src/exercises.ts`). Never change an id once sets are saved against it. |
+| 11 | Exercises | Built-in list (`packages/shared/src/exercises.ts`) plus **the person's own**: name, muscle, equipment, and what to count. Theirs have ids starting `custom_`, sync with the profile, and are hidden rather than deleted, so past workouts keep their names. **Voice doesn't know them yet**, so they're logged by touch. Never change an id once sets are saved against it. |
 | 12 | Entering numbers | Like Hevy: weight, reps and time are tap targets that open Inko's own keypad (digits, ± step of 2.5 kg / 5 lb / 1 rep, Next). No phone keyboard. |
-| 13 | Sample routines | New installs start with **Push 1**, **Pull 1** and **Legs** (`src/lib/sampleRoutines.ts`). Reps are set, weights are left empty, **rest is 30 s between sets**. Deleted ones don't come back. The default rest for new exercises (Me) stays 1:30. |
+| 13 | Sample routines | New installs start with **Push 1**, **Pull 1** and **Legs** (`src/lib/sampleRoutines.ts`). Reps are set, weights are left empty, **rest is 30 s between sets**. Deleted ones don't come back. **Calisthenics** is offered on Train and added only when tapped. The default rest for new exercises (Me) stays 1:30. |
 | 14 | Web storage | SQLite runs on web too (WebAssembly). It needs the COOP/COEP headers in `metro.config.js` and `public/_headers`. |
-| 15 | Web layout | On a wide screen the app is a phone-width column (max 440 px) in the middle, with plain space either side (black or ivory, by theme). |
+| 15 | Web layout | **The website isn't the phone app.** In a browser every page uses the whole window (up to 1440 px): a menu on the left, a top bar with exercise search (`/`), and cards in a 12-column grid. The menu shows only icons from 768 px and opens from a button below that. The installed app keeps its own layout with bottom tabs. `src/lib/layout.ts` decides, `components/web` holds the frame, grid and the website's Home, and both share the same routes and data. **Welcome, sign in and create account** have the gym picture on the left and the form on the right from 768 px (`components/SignInFrame.tsx`). `EXPO_PUBLIC_LAYOUT=app` shows the phone layout in a browser, for testing. |
 | 16 | Confirmations | Inko's own pop-up (`components/Dialog.tsx`), never the browser's. It asks before cancelling a routine (always for a new one, only if changed for an existing one), deleting a routine, and discarding a workout. |
-| 17 | Discard | A workout can be discarded from its header (bin icon), from the bottom of the workout, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
+| 17 | Discard | A workout can be discarded from the page after the last exercise, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
-| 19 | Home views | Home's title is a dropdown: **Home** (default) or **Community** (workouts from people you follow and your groups). Community shows **sample data** until sign-in and friends exist (`src/lib/community.ts`). |
-| 20 | Font | Noto Sans, through `components/Text.tsx`: plain and easy to read, and English, Hindi and Telugu match. Telugu text uses Noto Sans Telugu automatically. Import Text and TextInput from there, not from react-native. |
-| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. There's no language setting yet. **Voice replies** follow the language just spoken: English, Hindi or Telugu, and English for any other (`src/lib/voiceText.ts`). `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, and no Hindi or Telugu is spelled in English letters. |
-| 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are tiles, and one exercise is open at a time (`components/SetTiles.tsx`). |
+| 19 | Home views | Home's title ("inko") is a dropdown: **Home** (default) or **Community** (spaces for friends and family). The **sample people** (`src/lib/community.ts`) show only until they have a space, so made-up workouts never sit beside real ones. |
+| 20 | Font | Noto Sans, through `components/Text.tsx`: plain and easy to read, and English, Hindi and Telugu match. Telugu text uses Noto Sans Telugu automatically. The other scripts in the welcome greeting use the phone's own font. Import Text and TextInput from there, not from react-native. |
+| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. **Language** is chosen on the sign-in pages: English or 10 Indian languages. It changes the greeting, explanations and problems there (`src/lib/signInText.ts`), and stays on the phone. It isn't in Me yet. **Voice replies** use the chosen language if it's English, Hindi or Telugu. Otherwise they follow the language just spoken, and English for any other (`src/lib/voiceText.ts`). `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, and no Hindi or Telugu is spelled in English letters. |
+| 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are plain rows with the unit beside each number and no column headings. The current one is larger. One exercise fills the screen (`components/SetRows.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
 | 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Male voices, to match the Hindi. Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
 | 25 | Voice login and limits | Every voice request needs the person's Supabase token. **60 commands and 60 spoken replies a day** for each person, 1,500 of each for everyone, counted in a Cloudflare Durable Object. The day changes at 4 AM in India. If a setting is missing, the server refuses everyone. |
 | 26 | Logging out | Uploads first, then clears the phone. If something can't be uploaded, it asks. Guests have no log out button, because they couldn't get back in. |
+| 27 | Injuries | Chosen in Me, or said during a workout ("I have a shoulder injury", also in Hindi and Telugu). Inko marks exercises that load that part and asks before adding one, with "Add anyway". It never blocks, and it's general guidance, not medical advice (`src/lib/injuries.ts`). The list **stays on the phone**: not in Supabase, and it's cleared on log out. |
+| 28 | Goals per set | A routine's numbers become each set's goal when the workout starts, and a goal can be set or changed on any set. The goal is kept apart from what was done, so the workout, summary and history show both. Sets that were planned but skipped count as not reached (`goalSets`). |
+| 29 | Hands-free | A labelled button beside the mic in a workout (it shrinks while resting or listening), and "Start hands-free" on Home. A switch on the sign-in pages asks for the microphone and makes every workout open hands-free. Turning hands-free off in a workout turns that off too. The mic never listens on the sign-in pages. Inko listens, notices when you stop talking, answers, then listens again (`src/lib/speechGate.ts`). It uses the earphones' mic if there is one and keeps the screen on. It turns off in the background, when you say "stop listening", when the daily limit is reached, or after 4 clips in a row that weren't a set. |
+| 30 | Look | Set out in `skills.md`: one bold thing per screen, few cards, plain rows, a normal tab bar. |
+| 31 | Moving in a workout | **Swipe up for the exercise before, down for the next one**, and past the last one to add an exercise. The names above and below the page do the same when tapped (`components/SwipePages.tsx`). On a laptop the exercises are listed beside the sets, and ↑ ↓ change exercise. |
+| 32 | Two-month stats | The workout page and exercise page show estimated max, volume and best set for the last 60 days (`exerciseTrend` in `src/lib/stats.ts`). Warm-ups don't count. |
+| 33 | Opening on Home | Home opens with Inko in the promo video's gym: a frame from the video (`assets/gym.jpg`), the ball bouncing on the barbell and becoming the dot on the "i". Then "inko" moves to the top left corner as the page's title, with the arrow that opens Home / Community, and the picture closes. 2.3 seconds, once per app start (`components/InkoIntro.tsx`). On the website "inko" stays on the bar beside the greeting. In the app, Home stays bare: no nudge, no recent workouts (they're in Progress). |
+| 34 | Equipment icons | Exercises show the equipment they use, drawn in steel, rubber and bronze like the video's barbell, with the muscle group's colour as the stripe or padding, not a letter (`components/EquipmentIcon.tsx`). A new exercise needs a line in `src/lib/equipment.ts`; a test checks it. |
+| 35 | How to do it | Pointing at an exercise's picture shows a small figure doing it; tapping the picture opens it larger, because phones have no pointer. It's also on the exercise page. The working muscle is in its colour. Each built-in exercise needs a start and end pose and a short cue in `src/lib/moves.ts`; a test checks it. General guidance, not coaching. |
+| 36 | The gym on Train | A small gym drawn as an SVG, seen from above at an angle (`components/GymFloor.tsx`, places in `src/lib/gymFloor.ts`). Choosing a routine lights up what it uses. Tapping a piece opens its page: how to use it, what it's good for, and its exercises (`src/lib/equipmentGuide.ts`). A new kind of equipment needs a place; a test checks it. |
+| 37 | Warm-up | Starting a workout asks "Did you warm up?". "Show me how" gives up to five easy moves for that routine, one at a time, without any that load an injury (`src/lib/warmup.ts`). They aren't saved as sets. The mic button on Home and resuming don't ask. |
+| 38 | Workout scene | In the app and in narrow windows, the exercise's figure is large at the top of its page, with a ring for the sets done in the whole workout (`components/WorkoutScene.tsx`). It does two repetitions and rests; tapping plays them again. It fades into black in dark, and is a dark picture with round corners in light. It takes the height the sets leave, and shrinks when there are many, so the current set stays on screen. Custom exercises show their equipment. A laptop keeps the smaller figure beside the name. |
+| 39 | Photos and posts | A finished workout's page has "Share it": up to 4 photos and a caption, posted to Community. **Posts are only on this device** (spaces show the workout, not its photos or caption), and every place that shows one says so. Photos are made smaller, which also removes their location. On a phone they're files in the app's folder (`src/lib/photos.ts`); in a browser they're in the database. One post per workout. Deleting the workout, logging out or deleting my data deletes them. |
+| 40 | Goals from a photo or PDF | "Upload your goals or roadmap" on Train. The server (`POST /v1/plans`) checks the file, then **Sarvam Vision** (Document AI, Extract) reads it. The person **checks every line before it's used**, and a line Inko isn't sure about asks for an exercise instead of guessing. The day's numbers become set goals. A plan with days of the week follows them, others go in order, and one with weeks runs once (`todaysDay` in `src/lib/plan.ts`). The plan stays on the phone. Up to 10 pages and 10 MB, **5 files a day** each and 50 for everyone (`USER_PLAN_LIMIT`, `TOTAL_PLAN_LIMIT`), because a page costs about ₹1. We don't keep the file; Sarvam keeps it for up to 8 days, and the page says so. |
+| 41 | Spaces | Community has spaces for **close friends** and **family** (`src/lib/spaces.ts`, `..._spaces.sql`). Members see each other's workouts: name, time, exercises, sets, volume and best set. **Never** notes, goals, photos, injuries or unfinished sets. Joining needs a 12-character code; the owner can change it or remove someone, which also changes it. Only workouts finished after joining are shown, and "Share my workouts here" can be turned off in each space. Nothing is copied: the feed reads the synced workouts, so an edit or delete shows everywhere. The app can't read these tables, only call functions that check membership. Up to 30 people in a space and 10 spaces each. Needs Supabase and the internet. A guest who signs in to another account leaves their spaces; deleting my data leaves them too. Nobody is notified yet. |
 
 ## App layout
 
-Four tabs: **Home · Train · Progress · Me**. A started workout opens full
+In the app, four tabs: **Home · Train · Progress · Me**. The website has the same pages in its menu, plus Community. A started workout opens full
 screen and can be shrunk to a bar above the tabs.
 
 | Screen | What it does |
 |---|---|
-| Welcome | First start and after logging out: create account, sign in or continue as guest, then name and weekly goal. The greeting changes every 5 seconds: English, Telugu, Hindi |
+| Welcome | First start and after logging out: create account, sign in or continue as guest, then name and weekly goal. Has the language button and the hands-free switch. The greeting changes every 5 seconds until a language is picked (`src/lib/greetings.ts`) |
 | Account | Email and password, for creating an account or signing in |
-| Home | Dropdown Home / Community. Home: weekly goal ring, this week's days, streak, Start workout, a mic button that opens a workout already listening, Inko's nudge, routines, recent workouts. Community: groups, feed filtered by All / Following / Groups |
-| Train | Routines (tap to edit or delete, round button to start), start without a routine, exercise library |
-| Active workout | Mic button; a progress strip with one part per exercise; one exercise open at a time with its sets as tiles and the current set in large numbers; the rest as one-line rows; set types; rest timer; notes; finish or discard |
-| Workout summary | Time, volume, sets, PRs reached, sets per muscle |
-| Exercise detail | Best numbers, estimated max chart, every past set, next-weight suggestion |
-| Progress | Stat tiles, weekly volume chart, month calendar, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
+| Home | Dropdown Home / Community. Home: Inko's opening, then "inko" as the title, Start or Resume with a mic button that opens a workout already listening, Start hands-free, this week's days in one row, routines. Community: your spaces, then their workouts and your own posts |
+| Space | Its workouts, the invite code, members, the sharing switch, leave. New space and Join with a code are one short form (`src/app/space`) |
+| Train | The gym, today's goals from the uploaded plan or the button to upload one, routines (tap to edit or delete, round button to start), start without a routine, exercise library |
+| Active workout | One exercise per page: the moving figure, its sets, then its two-month stats. At the bottom, hands-free and a mic at the right. The rest timer takes the wide space while it runs. Tap a set's number for its type, goal and remove. The last page suggests exercises, and has search, finish and discard |
+| Equipment | From the gym on Train: how to use it, what it's good for, its exercises |
+| Warm-up | Easy moves before a workout, with a moving figure. Skip at any time |
+| Plan | Upload a photo or PDF, check what Inko read, then see every day and start any of them |
+| Workout summary | Time, volume, sets, PRs reached, photos and a post, sets per muscle |
+| Exercise library | Search, filter by muscle, create your own |
+| Exercise detail | How to do it, two-month stats with a chart, next-weight suggestion, all-time best, every past set |
+| Progress | Stat tiles, weekly volume chart, month calendar with the streak, sets per muscle, recent PRs, workout history |
+| Me | Name, weekly goal, injuries, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
 
 ---
 
@@ -116,15 +138,15 @@ screen and can be shrunk to a bar above the tabs.
 - "Start push one" / "start pull one" starts a saved routine by its name.
 - Routine names are said the way they're written: "start push one" → **Push 1**.
 - Inko speaks a short summary after a workout (Bulbul).
-- Language and voice settings in Me, including a switch to turn spoken replies off.
+- Spoken replies in the other eight languages. The language list and voice settings in Me, including a switch to turn spoken replies off.
 
 **App**
-- Custom exercises made by the user.
+- Voice for custom exercises, and a figure for them.
 - Google sign-in, confirming emails, and "forgot password" (needs our own email service).
 - Supersets, plate calculator, warm-up calculator, body measurements.
 
 **Community, after sign-in**
-- Real following and groups in Supabase, replacing the sample feed. Likes and comments saved; follow and join buttons.
+- Posts and photos uploaded (Supabase Storage) and shown in spaces. Likes and comments. A notification when someone finishes a workout. Following people outside a space.
 
 **Later stages from `docs/plan/INKO_PLAN.md`**
 - Friends and groups, the buddy call, meal photos, widgets.

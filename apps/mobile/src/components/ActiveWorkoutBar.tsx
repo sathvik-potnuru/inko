@@ -68,7 +68,7 @@ const s = themedStyles(() => ({
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.success },
   title: { color: colors.text, fontWeight: "700", fontSize: 15 },
   sub: { color: colors.textMuted, fontSize: 13, fontVariant: ["tabular-nums"] },
-  discard: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.dangerSoft },
-  resume: { height: 38, paddingHorizontal: space.lg, borderRadius: 10, backgroundColor: colors.accent, justifyContent: "center" },
+  discard: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.dangerSoft },
+  resume: { height: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.accent, justifyContent: "center" },
   resumeText: { color: colors.onAccent, fontWeight: "700", fontSize: 14 },
 }));

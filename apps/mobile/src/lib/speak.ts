@@ -11,6 +11,7 @@ export { unlockSpeaker } from "./speaker";
 /** The reply being fetched or played. Only the newest one may make a sound. */
 let latest: AbortController | null = null;
 
+/** Resolves when Inko has finished talking, was stopped, or couldn't talk at all. */
 export async function say(text: string, lang: ReplyLang): Promise<void> {
   hush();
   if (!text || text.length > MAX_SPEECH_LENGTH) return;

@@ -10,9 +10,10 @@
  * 2. One sentence is one change. If part of it can't be done, nothing is saved.
  */
 import type { Action, CommandContext, FixLast, LogSets } from "@inko/shared";
-import { exerciseById, exerciseKind } from "./exercises";
+import { exerciseById, exerciseKind, isCustom } from "./exercises";
 import { formatNumber, formatWeight, toDisplayWeight } from "./format";
 import { newId } from "./id";
+import { injuriesHit, type BodyArea } from "./injuries";
 import { VOICE_TEXT, type ReplyLang, type VoiceText } from "./voiceText";
 import type { Profile, Unit, Workout, WorkoutExercise, WorkoutSet } from "./types";
 
@@ -69,6 +70,8 @@ const countsAsSet = (s: WorkoutSet) => s.done && s.type !== "warmup";
 export function voiceContext(workout: Workout, history: VoiceEntry[]): CommandContext {
   const sets = new Map<string, number>();
   for (const e of workout.exercises) {
+    // The server knows only the built-in exercises and refuses a request with any other id.
+    if (isCustom(e.exerciseId)) continue;
     const n = e.sets.filter((s) => s.done).length;
     if (n > 0) sets.set(e.exerciseId, (sets.get(e.exerciseId) ?? 0) + n);
   }
@@ -169,9 +172,9 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
       const base = before ?? { id: newId(), type: "normal" as const, weightKg: null, reps: null, seconds: null, done: false };
       const after: WorkoutSet = {
         ...base,
-        // A weight already in the row is on screen and is what they planned to
+        // A weight already in the row, or its goal, is on screen and is what they planned to
         // lift, so it stays unless they said another one.
-        weightKg: kind === "reps" ? null : (said.weight_kg ?? base.weightKg),
+        weightKg: kind === "reps" ? null : (said.weight_kg ?? base.weightKg ?? base.goal?.weightKg ?? null),
         reps: said.reps ?? base.reps,
         done: said.reps !== null,
       };
@@ -335,3 +338,27 @@ function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResu
 export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLang = "en"): VoiceResult {
   return applyVoice(workout, history, [{ type: "undo_last" }], { unit: "kg", defaultRestSeconds: 0 }, lang);
 }
+
+/** Asks Inko to stop listening, in hands-free mode. */
+const STOP_WORDS = /\bstop (listening|hands.?free|inko)\b|hands.?free (off|बंद|ఆపు|ఆఫ్)|सुनना बंद|వినడం ఆపు/i;
+export const wantsToStop = (transcript: string) => STOP_WORDS.test(transcript);
+
+/**
+ * A warning when voice added an exercise that loads an injured part. It isn't
+ * repeated for the next sets of the same exercise.
+ *
+ * @returns null if there is nothing to warn about
+ */
+export function voiceCaution(before: Workout, after: Workout, injuries: readonly BodyArea[], lang: ReplyLang): string | null {
+  const known = new Set(before.exercises.map((e) => e.exerciseId));
+  const text = VOICE_TEXT[lang];
+  const cautions = [...new Set(after.exercises.map((e) => e.exerciseId))]
+    .filter((id) => !known.has(id))
+    .flatMap((id) => {
+      const hit = injuriesHit(id, injuries);
+      return hit.length ? [text.injuryCaution(exerciseById(id).name, spokenAreas(hit, lang))] : [];
+    });
+  return cautions.length ? cautions.join(" ") : null;
+}
+
+export const spokenAreas = (areas: readonly BodyArea[], lang: ReplyLang) => areas.map((a) => VOICE_TEXT[lang].areas[a]).join(", ");

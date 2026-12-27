@@ -5,7 +5,8 @@
  * Only the rules are here. src/dailyUse.ts stores the counts on Cloudflare.
  */
 
-export type VoiceUse = "commands" | "speech";
+/** "plans" are files read by Sarvam Vision. They cost more, so they have their own, lower limits. */
+export type VoiceUse = "commands" | "speech" | "plans";
 
 export interface DailyLimits {
   /** For one person. */

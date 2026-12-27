@@ -1,0 +1,301 @@
+/**
+ * The website's frame: the menu on the left and a bar on top with search. On a
+ * tablet the menu shows only icons, and on a phone's browser it opens from a
+ * button. The installed app doesn't use it.
+ */
+import { Link, usePathname, useRouter, type Href } from "expo-router";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
+import { formatClock } from "../../lib/format";
+import { hasMenu, useLayout } from "../../lib/layout";
+import { useNow } from "../../lib/platform";
+import { daysThisWeek, weekDays, weekStreak } from "../../lib/stats";
+import { useStore } from "../../store";
+import { colors, font, isDark, radius, space, themedStyles } from "../../theme";
+import { EquipmentIcon } from "../EquipmentIcon";
+import { Text, TextInput } from "../Text";
+import { Icon, IconButton, type IconName } from "../ui";
+
+const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that belong to it. */ also?: string[] }[] = [
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/train", label: "Train", icon: "barbell", also: ["/routine", "/exercise", "/workout", "/equipment", "/warmup", "/plan"] },
+  { href: "/progress", label: "Progress", icon: "stats-chart", also: ["/history"] },
+  { href: "/community", label: "Community", icon: "people", also: ["/space"] },
+  { href: "/me", label: "Me", icon: "person" },
+];
+
+export function Shell({ children }: { children: ReactNode }) {
+  const layout = useLayout();
+  const path = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = hasMenu(layout, path);
+  useEffect(() => setMenuOpen(false), [path, layout]);
+
+  // The page keeps its place here at every width, so resizing never restarts a workout or voice.
+  return (
+    <View style={s.shell}>
+      {menu && layout !== "narrow" ? <Sidebar path={path} small={layout === "medium"} /> : null}
+      <View style={{ flex: 1 }}>
+        {menu ? <TopBar path={path} onMenu={layout === "narrow" ? () => setMenuOpen(true) : undefined} /> : null}
+        <View style={{ flex: 1 }}>{children}</View>
+      </View>
+      {menu && menuOpen ? (
+        <View style={s.drawer}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu" />
+          <Sidebar path={path} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
+  const workouts = useStore((st) => st.workouts);
+  const goal = useStore((st) => st.profile.weeklyGoal);
+  const streak = weekStreak(workouts, goal);
+  return (
+    <View role="navigation" style={[s.side, small && s.sideSmall]}>
+      <View style={s.logo} accessible accessibilityRole="image" accessibilityLabel="inko">
+        <View style={{ alignItems: "center" }}>
+          <Text style={s.logoText}>ı</Text>
+          <View style={s.logoDot} />
+        </View>
+        {small ? null : <Text style={s.logoText}>nko</Text>}
+      </View>
+      {PAGES.map((p) => (
+        <MenuLink key={p.label} {...p} small={small} on={path === p.href || !!p.also?.some((a) => path.startsWith(a))} />
+      ))}
+      <View style={{ flex: 1 }} />
+      {small ? null : (
+        <View style={s.streak}>
+          <Text style={s.streakTitle}>{streak > 0 ? `${streak}-week streak` : "This week"}</Text>
+          <Text style={font.small}>
+            {daysThisWeek(workouts)} of {goal} days
+          </Text>
+          <View style={s.week}>
+            {weekDays(workouts).map((d) => (
+              <View
+                key={d.key}
+                accessible
+                accessibilityLabel={`${d.name}${d.done ? ", trained" : ""}`}
+                style={[s.day, d.today && s.dayToday, d.done && s.dayDone]}
+              >
+                <Text style={[s.dayText, d.done && { color: colors.onAccent }]}>{d.letter}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function MenuLink({ href, label, icon, on, small }: { href: Href; label: string; icon: IconName; on: boolean; small: boolean }) {
+  const [over, setOver] = useState(false);
+  return (
+    <Link href={href} dismissTo asChild>
+      <Pressable
+        accessibilityLabel={label}
+        aria-current={on ? "page" : undefined}
+        onHoverIn={() => setOver(true)}
+        onHoverOut={() => setOver(false)}
+        style={StyleSheet.flatten([s.link, small && s.linkSmall, over && { backgroundColor: colors.card }, on && { backgroundColor: colors.cardRaised }])}
+      >
+        <Icon name={on ? icon : (`${icon}-outline` as IconName)} size={20} color={on ? colors.accent : colors.textMuted} />
+        {small ? null : <Text style={[s.linkText, on && { color: colors.text, fontWeight: "700" }]}>{label}</Text>}
+      </Pressable>
+    </Link>
+  );
+}
+
+function TopBar({ path, onMenu }: { path: string; onMenu?: () => void }) {
+  const router = useRouter();
+  const name = useStore((st) => st.profile.name);
+  return (
+    <View style={[s.top, onMenu && { paddingHorizontal: space.md }]}>
+      {onMenu ? <IconButton name="menu" label="Open menu" size={24} color={colors.text} onPress={onMenu} /> : null}
+      <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search />}</View>
+      {path === "/" || path === "/workout" ? null : <Resume small={!!onMenu} />}
+      <IconButton
+        name={isDark() ? "sunny-outline" : "moon-outline"}
+        label={isDark() ? "Use light colours" : "Use dark colours"}
+        size={20}
+        color={colors.text}
+        onPress={() => useStore.setState({ theme: isDark() ? "light" : "dark" })}
+      />
+      <Pressable accessibilityRole="button" accessibilityLabel="Me" onPress={() => router.dismissTo("/me")} style={s.me}>
+        <Text style={s.meText}>{name.charAt(0).toUpperCase() || "?"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Resume({ small }: { small: boolean }) {
+  const active = useStore((st) => st.active);
+  const router = useRouter();
+  const now = useNow();
+  if (!active) return null;
+  const clock = formatClock((now - new Date(active.startedAt).getTime()) / 1000);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Resume ${active.name}`}
+      onPress={() => router.push("/workout")}
+      style={({ pressed }) => [s.resume, pressed && { opacity: 0.8 }]}
+    >
+      <Icon name="play" size={14} color={colors.onAccent} />
+      <Text style={s.resumeText} numberOfLines={1}>
+        {small ? clock : `${active.name} · ${clock}`}
+      </Text>
+    </Pressable>
+  );
+}
+
+const RESULTS = 6;
+
+/** Finds an exercise from any page. "/" jumps to it. */
+function Search() {
+  const router = useRouter();
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const found = query.trim() ? searchExercises(query, null) : [];
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const node = () => box.current as unknown as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+      const typing = (e.target as HTMLElement).closest?.("input, textarea");
+      if (e.key !== "/" || typing) return;
+      e.preventDefault();
+      node()?.querySelector("input")?.focus();
+    };
+    const outside = (e: Event) => {
+      if (!node()?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, []);
+
+  const go = (href: Href) => {
+    setOpen(false);
+    setQuery("");
+    router.push(href);
+  };
+  return (
+    <View ref={box} style={s.search}>
+      <Icon name="search" size={17} color={colors.textMuted} />
+      <TextInput
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onSubmitEditing={() => query.trim() && go({ pathname: "/exercises", params: { q: query.trim() } })}
+        accessibilityLabel="Search exercises"
+        placeholder="Search exercises"
+        placeholderTextColor={colors.textMuted}
+        autoCorrect={false}
+        style={s.searchInput}
+      />
+      {open && query.trim() ? (
+        <View style={s.results}>
+          {found.slice(0, RESULTS).map((e) => (
+            <Pressable
+              key={e.id}
+              accessibilityRole="link"
+              onPress={() => go(`/exercise/${e.id}`)}
+              style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}
+            >
+              <EquipmentIcon exerciseId={e.id} size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={font.body}>{e.name}</Text>
+                <Text style={font.small}>{MUSCLE_LABEL[e.muscleGroup]}</Text>
+              </View>
+            </Pressable>
+          ))}
+          {found.length === 0 ? <Text style={[font.small, { padding: space.md }]}>Nothing matches “{query.trim()}”</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const s = themedStyles(() => ({
+  shell: { flex: 1, flexDirection: "row", backgroundColor: colors.bg },
+  drawer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 50, flexDirection: "row" },
+  side: { width: 240, padding: space.lg, gap: 4, backgroundColor: colors.bg, borderRightWidth: 1, borderColor: colors.border },
+  sideSmall: { width: 72, paddingHorizontal: space.md, alignItems: "center" },
+  logo: { flexDirection: "row", paddingHorizontal: space.md, marginBottom: space.lg },
+  logoText: { color: colors.text, fontSize: 30, lineHeight: 36, fontWeight: "800" },
+  logoDot: { position: "absolute", top: 3.5, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
+  link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md },
+  linkSmall: { width: 48, height: 48, paddingHorizontal: 0, justifyContent: "center" },
+  linkText: { color: colors.textMuted, fontSize: 15, fontWeight: "600" },
+  streak: { gap: 2, padding: space.md, borderRadius: radius.md, backgroundColor: colors.card },
+  streakTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  week: { flexDirection: "row", justifyContent: "space-between", marginTop: space.sm },
+  day: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "transparent" },
+  dayToday: { borderColor: colors.textFaint },
+  dayDone: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dayText: { color: colors.textMuted, fontSize: 11, lineHeight: 15, fontWeight: "700" },
+  /** Above the page, so the search results aren't covered. */
+  top: {
+    zIndex: 20,
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.xl,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  me: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
+  meText: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  resume: {
+    height: 38,
+    maxWidth: 240,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+  },
+  resumeText: { flexShrink: 1, color: colors.onAccent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  search: {
+    width: "100%",
+    maxWidth: 380,
+    height: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
+  searchInput: { flex: 1, minWidth: 0, height: 40, color: colors.text, fontSize: 15 },
+  results: {
+    position: "absolute",
+    top: 46,
+    left: 0,
+    right: 0,
+    minWidth: 240,
+    padding: space.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  result: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.sm },
+}));

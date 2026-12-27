@@ -2,16 +2,21 @@
  * The mic at the bottom of a workout. Tap, say the set, tap again. The set is
  * filled in and ticked, a card shows what Inko heard with Undo next to it, and
  * Inko says the result aloud.
+ *
+ * With hands-free on, Inko listens again by itself after each reply and knows
+ * when the person has finished, so it works through earphones with no taps.
  */
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Platform, Pressable, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { ActivityIndicator, Animated, AppState, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
 import { hush, say, unlockSpeaker } from "../lib/speak";
 import { useClipRecorder } from "../lib/useClipRecorder";
-import { applyVoice, undoVoice, voiceContext, type VoiceEntry, type VoiceResult } from "../lib/voice";
-import { replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
+import { injuriesMentioned } from "../lib/injuries";
+import { applyVoice, spokenAreas, undoVoice, voiceCaution, voiceContext, wantsToStop, type VoiceEntry, type VoiceResult } from "../lib/voice";
+import { canReplyIn, replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
 import { sendClip } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
@@ -29,6 +34,13 @@ const CAN_RETRY = new Set<string>(["sarvam_busy", "offline", "login_required"]);
 /** Problems that would stop the voice too, so Inko only shows them. */
 const CANNOT_SPEAK = new Set<string>(["sarvam_busy", "offline", "voice_unavailable", "login_required", "daily_limit"]);
 
+/** Hands-free can't go on after these, and trying would waste the day's limit. */
+const ENDS_HANDS_FREE = new Set<string>(["voice_unavailable", "login_required", "daily_limit", "offline"]);
+/** After this many clips in a row that weren't a set, it's probably other people talking. */
+const MAX_MISSES = 4;
+/** If the phone never says a reply ended, listen again anyway. */
+const LONGEST_REPLY_MS = 20_000;
+
 interface Note {
   text: string;
   tone: "good" | "ask" | "bad";
@@ -42,12 +54,20 @@ const GOOD_NOTE_MS = 8000;
 
 /**
  * @param example a set to say, shown on the button so people know what to try
- * @param listenNow starts recording as soon as the screen opens (Home's mic button)
+ * @param resting the rest timer, shown beside the mic while it runs
+ * @param listenNow starts as soon as the screen opens: one recording (Home's mic button) or hands-free
  */
-export function VoiceBar({ example, listenNow = false }: { example?: string; listenNow?: boolean }) {
+export function VoiceBar({ example, listenNow = null, resting }: { example?: string; listenNow?: "once" | "hands_free" | null; resting?: ReactNode }) {
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
-  const lang = useVoiceHistory((st) => st.lang);
+  const [talking, setTalking] = useState(false);
+  const [handsFree, setHandsFree] = useState(false);
+  const misses = useRef(0);
+  /** True while hands-free, not a tap, is what opens the mic. */
+  const byItself = useRef(false);
+  const heard = useVoiceHistory((st) => st.lang);
+  const chosen = useStore((st) => st.language);
+  const lang = canReplyIn(chosen) ? chosen : heard;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -63,8 +83,24 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     return () => clearTimeout(timer);
   }, [note]);
 
+  /** Says it aloud. Hands-free waits for the end, or Inko would hear itself. */
+  const speak = async (text: string, spoken: ReplyLang) => {
+    setTalking(true);
+    await Promise.race([say(text, spoken), new Promise((resolve) => setTimeout(resolve, LONGEST_REPLY_MS))]);
+    if (mounted.current) setTalking(false);
+  };
+
+  /** Counts clips that weren't a set. Returns true if hands-free gave up. */
+  const missed = (spoken: ReplyLang): boolean => {
+    if (!handsFree || ++misses.current < MAX_MISSES) return false;
+    setHandsFree(false);
+    setNote({ text: VOICE_TEXT[spoken].tooNoisy, tone: "bad" });
+    void speak(VOICE_TEXT[spoken].tooNoisy, spoken);
+    return true;
+  };
+
   /** Saves a change, or shows why nothing changed. */
-  const finish = (result: VoiceResult, heard?: string) => {
+  const finish = (result: VoiceResult, heard?: string, caution?: string | null) => {
     if (!result.ok) {
       buzz("warning");
       setNote({ text: result.message, tone: "bad", heard });
@@ -75,7 +111,8 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     useVoiceHistory.setState({ entries: result.history });
     if (result.restSeconds > 0) store.startRest(result.restSeconds);
     buzz(result.asking ? "warning" : "success");
-    setNote({ text: result.message, tone: result.asking ? "ask" : "good", heard, undo: result.canUndo });
+    const message = [result.message, caution].filter(Boolean).join(" ");
+    setNote({ text: message, tone: result.asking || caution ? "ask" : "good", heard, undo: result.canUndo });
   };
 
   const send = async (uri: string, workoutId: string) => {
@@ -87,7 +124,11 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     if (!mounted.current) return;
     setThinking(false);
 
-    const spoken = reply.ok
+    const picked = useStore.getState().language;
+    // The language chosen on the sign-in page wins, if Inko can speak it.
+    const spoken: ReplyLang = canReplyIn(picked)
+      ? picked
+      : reply.ok
       ? replyLanguage(reply.result.lang, reply.result.transcript)
       : reply.transcript
         ? replyLanguage(null, reply.transcript)
@@ -95,27 +136,54 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
     useVoiceHistory.setState({ lang: spoken });
     const text = VOICE_TEXT[spoken];
 
+    const words = reply.ok ? reply.result.transcript : (reply.transcript ?? "");
+    if (handsFree && wantsToStop(words)) {
+      setHandsFree(false);
+      setNote({ text: text.handsFreeOff, tone: "good", heard: words });
+      void speak(text.handsFreeOff, spoken);
+      return;
+    }
+    // Works without the server's help: it only knows sets, and calls this off topic.
+    const hurt = injuriesMentioned(words);
+    const { injuries } = useStore.getState();
+    const newlyHurt = hurt.filter((a) => !injuries.includes(a));
+    if (newlyHurt.length) useStore.setState({ injuries: [...injuries, ...newlyHurt] });
+    if (hurt.length && !(reply.ok && reply.result.actions.length)) {
+      misses.current = 0;
+      buzz("success");
+      const noted = text.injuryNoted(spokenAreas(hurt, spoken));
+      setNote({ text: noted, tone: "good", heard: words });
+      void speak(noted, spoken);
+      return;
+    }
+
     if (!reply.ok) {
       buzz("warning");
       const retry = CAN_RETRY.has(reply.code) ? { uri, workoutId } : undefined;
       const problem = text.problems[reply.code] ?? text.problems.not_understood;
+      if (ENDS_HANDS_FREE.has(reply.code)) setHandsFree(false);
+      else if (missed(spoken)) return;
       setNote({ text: problem, tone: "bad", heard: reply.transcript, retry });
-      if (!CANNOT_SPEAK.has(reply.code)) void say(problem, spoken);
+      // In hands-free, a cough or someone else's talk shouldn't get an answer.
+      if (!CANNOT_SPEAK.has(reply.code) && !(handsFree && reply.code === "no_speech")) void speak(problem, spoken);
       return;
     }
     const { transcript, actions, question } = reply.result;
     if (question) {
+      if (missed(spoken)) return;
       buzz("warning");
       setNote({ text: text.questions[question], tone: "ask", heard: transcript });
-      void say(text.questions[question], spoken);
+      if (!(handsFree && question === "off_topic")) void speak(text.questions[question], spoken);
       return;
     }
     // Read the workout again: the person may have edited it while waiting.
     const { active, profile } = useStore.getState();
     if (active?.id !== workoutId) return;
     const result = applyVoice(active, useVoiceHistory.getState().entries, actions, profile, spoken);
-    finish(result, transcript);
-    void say(result.speech, spoken);
+    misses.current = 0;
+    const caution = result.ok ? voiceCaution(active, result.workout, useStore.getState().injuries, spoken) : null;
+    finish(result, transcript, caution);
+    void speak([result.speech, caution].filter(Boolean).join(" "), spoken);
   };
 
   const recorder = useClipRecorder(
@@ -123,14 +191,52 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
       const id = useStore.getState().active?.id;
       if (id) void send(uri, id);
     },
-    (text) => setNote({ text, tone: "bad" }),
+    (text) => {
+      setHandsFree(false);
+      setNote({ text, tone: "bad" });
+    },
   );
+
+  // Listens again whenever nothing else is going on.
+  useEffect(() => {
+    if (handsFree && recorder.state === "idle" && !thinking && !talking) {
+      byItself.current = true;
+      void recorder.start(true);
+    }
+    // Turned off, maybe while the mic was still opening.
+    if (!handsFree && byItself.current && recorder.state === "recording") void recorder.cancel();
+    if (!handsFree && byItself.current && recorder.state === "idle") {
+      byItself.current = false;
+      recorder.releaseHeadset();
+    }
+  }, [handsFree, recorder, thinking, talking]);
+
+  // Phones don't let an app keep the mic in the background, so turn it off there.
+  useEffect(() => {
+    if (!handsFree) return;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "background") setHandsFree(false);
+    });
+    return () => sub.remove();
+  }, [handsFree]);
+
+  const toggleHandsFree = () => {
+    buzz("tap");
+    unlockSpeaker();
+    hush();
+    misses.current = 0;
+    setNote(null);
+    // Turning it off by hand also stops it from starting by itself next time.
+    if (handsFree) useStore.setState({ handsFree: false });
+    setHandsFree(!handsFree);
+  };
 
   const listened = useRef(false);
   useEffect(() => {
     if (!listenNow || listened.current) return;
     listened.current = true;
-    void recorder.start();
+    if (listenNow === "hands_free") setHandsFree(true);
+    else void recorder.start();
   }, [listenNow, recorder]);
 
   /** Silent, because someone who taps Undo is already looking at the screen. */
@@ -146,15 +252,35 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
   };
 
   const recording = recorder.state === "recording";
-  const waiting = thinking || recorder.state === "opening" || recorder.state === "closing";
+  // Hands-free opens and closes the mic all the time, so only thinking counts as waiting there.
+  const waiting = thinking || (!handsFree && (recorder.state === "opening" || recorder.state === "closing"));
   const press = () => {
     buzz("tap");
     unlockSpeaker();
     hush(); // Or the mic would record Inko.
     if (recording) return void recorder.stop();
+    if (handsFree) return; // It starts listening by itself once Inko is quiet.
     setNote(null);
     void recorder.start();
   };
+
+  const status = thinking
+    ? VOICE_TEXT[lang].thinking
+    : handsFree
+      ? talking
+        ? "Inko is talking. Tap to skip"
+        : recorder.hearing
+          ? "I hear you…"
+          : LISTENING
+      : recording
+        ? "Speak now"
+        : waiting
+          ? "Wait…"
+          : null;
+
+  const listeningOnly = handsFree && status === LISTENING;
+  const left = status && !(listeningOnly && resting) ? "status" : resting ? "resting" : null;
+  const usedVoice = useVoiceHistory((st) => st.entries.length > 0);
 
   return (
     <View style={{ gap: space.sm }}>
@@ -171,39 +297,92 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
         </View>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={recording ? "Stop and send" : "Speak a set"}
-        accessibilityState={{ disabled: waiting, busy: waiting }}
-        disabled={waiting}
-        onPress={press}
-        style={({ pressed }) => [s.mic, recording && s.micOn, (pressed || waiting) && { opacity: 0.75 }]}
-      >
-        {waiting ? (
-          <ActivityIndicator color={colors.onAccent} />
-        ) : (
-          <Icon name={recording ? "stop" : "mic"} size={24} color={recording ? colors.onRecording : colors.onAccent} />
-        )}
-        {recording ? (
-          <Listening startedAt={recorder.startedAt} />
-        ) : (
-          <View style={s.micLabel}>
-            <Text style={s.micText}>{thinking ? VOICE_TEXT[lang].thinking : waiting ? "Wait…" : "Tap and speak"}</Text>
-            {example && !waiting ? (
-              <Text style={s.micExample} numberOfLines={1}>
-                “{example}”
-              </Text>
-            ) : null}
+      {handsFree ? <StayAwake /> : null}
+      {/* Only until the first set by voice. After that they know what to say. */}
+      {!left && !note && !usedVoice ? (
+        <Text style={s.example} numberOfLines={1}>
+          {example ? `Say “${example}”` : "Say a set, like “bench 60 kilo, 8 reps”"}
+        </Text>
+      ) : null}
+      <View style={s.row}>
+        {left ? (
+          <View style={{ flex: 1 }}>
+            {left === "resting" ? (
+              resting
+            ) : (
+              <View style={s.status} accessibilityLiveRegion="polite">
+                {recording ? <LiveDot /> : null}
+                <Text style={s.statusText} numberOfLines={1}>
+                  {status}
+                </Text>
+                {recording && !handsFree ? <Seconds startedAt={recorder.startedAt} /> : null}
+              </View>
+            )}
           </View>
+        ) : null}
+        {recording && !handsFree ? null : (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Hands-free"
+            accessibilityState={{ checked: handsFree }}
+            onPress={toggleHandsFree}
+            style={({ pressed }) => [s.hands, left ? s.handsSmall : s.handsWide, handsFree && s.handsOn, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="headset" size={22} color={handsFree ? colors.onAccent : colors.accent} />
+            {left ? (
+              handsFree ? <Text style={s.handsStop}>Stop</Text> : null
+            ) : (
+              <View style={{ flexShrink: 1 }}>
+                <Text style={s.handsTitle} numberOfLines={1}>
+                  Hands-free
+                </Text>
+                <Text style={s.handsHint} numberOfLines={1}>
+                  Just talk, no tapping
+                </Text>
+              </View>
+            )}
+          </Pressable>
         )}
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={handsFree ? "Send now" : recording ? "Stop and send" : "Speak a set"}
+          accessibilityState={{ disabled: waiting, busy: waiting }}
+          disabled={waiting}
+          onPress={press}
+          style={({ pressed }) => [s.mic, recording && s.micOn, (pressed || waiting) && { opacity: 0.75 }]}
+        >
+          {waiting ? (
+            <ActivityIndicator color={colors.onAccent} />
+          ) : (
+            <Icon name={talking ? "volume-high" : recording && !handsFree ? "stop" : "mic"} size={26} color={recording ? colors.onRecording : colors.onAccent} />
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }
 
-function Listening({ startedAt }: { startedAt: number }) {
+const LISTENING = "Say your set";
+
+/** A phone that locks itself would also turn the mic off. */
+function StayAwake() {
+  useEffect(() => {
+    // A browser may refuse, for example in a hidden tab. Hands-free still works then.
+    const on = activateKeepAwakeAsync("hands-free").then(() => true, () => false);
+    return () => {
+      void on.then((active) => (active ? deactivateKeepAwake("hands-free") : undefined)).catch(() => {});
+    };
+  }, []);
+  return null;
+}
+
+function Seconds({ startedAt }: { startedAt: number }) {
   const now = useNow(250);
-  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  return <Text style={s.liveTime}>{formatClock(Math.max(0, Math.floor((now - startedAt) / 1000)))}</Text>;
+}
+
+/** A blinking dot while the mic is on. */
+function LiveDot() {
   const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const native = Platform.OS !== "web";
@@ -216,16 +395,7 @@ function Listening({ startedAt }: { startedAt: number }) {
     loop.start();
     return () => loop.stop();
   }, [pulse]);
-  return (
-    <>
-      <View style={s.micLabel}>
-        <Text style={[s.micText, { color: colors.onRecording }]}>Speak now…</Text>
-        <Text style={[s.micExample, { color: colors.onRecording }]}>Tap to stop</Text>
-      </View>
-      <Animated.View style={[s.liveDot, { opacity: pulse }]} />
-      <Text style={s.liveTime}>{formatClock(seconds)}</Text>
-    </>
-  );
+  return <Animated.View style={[s.liveDot, { opacity: pulse }]} />;
 }
 
 const NOTE_ICON: Record<Note["tone"], IconName> = { good: "checkmark-circle", ask: "help-circle", bad: "alert-circle" };
@@ -242,20 +412,19 @@ const s = themedStyles(() => ({
     backgroundColor: colors.cardRaised,
   },
   noteText: { color: colors.text, fontSize: 15, fontWeight: "600", lineHeight: 23 },
-  mic: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.md,
-    minHeight: 62,
-    paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent,
-  },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 60 },
+  example: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  status: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  statusText: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
+  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.recording },
+  liveTime: { color: colors.textMuted, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  hands: { height: 60, borderRadius: 30, flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.card },
+  handsWide: { flex: 1, paddingHorizontal: space.lg + 2, borderWidth: 1, borderColor: colors.border },
+  handsSmall: { minWidth: 60, justifyContent: "center", gap: 6, paddingHorizontal: space.md },
+  handsTitle: { color: colors.text, fontSize: 16, fontWeight: "700", lineHeight: 21 },
+  handsHint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  handsStop: { color: colors.onAccent, fontSize: 15, fontWeight: "700" },
+  handsOn: { backgroundColor: colors.success },
+  mic: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   micOn: { backgroundColor: colors.recording },
-  micLabel: { flexShrink: 1 },
-  micExample: { color: colors.onAccent, opacity: 0.8, fontSize: 13, fontWeight: "500", marginTop: 1 },
-  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.onRecording, marginLeft: space.sm },
-  liveTime: { minWidth: 40, color: colors.onRecording, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  micText: { color: colors.onAccent, fontSize: 17, fontWeight: "800" },
 }));

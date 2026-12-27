@@ -1,12 +1,16 @@
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DialogHost } from "../components/Dialog";
+import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
 import { fontFiles, Text } from "../components/Text";
+import { Shell } from "../components/web/Shell";
 import { boot } from "../db/persist";
+import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
 import { colors, font, MAX_WIDTH, setScheme, themedStyles } from "../theme";
@@ -65,26 +69,30 @@ export default function RootLayout() {
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {/* A new key redraws every screen in the new colours. */}
       <Fragment key={scheme}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
-          <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
-          <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
-          <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
-        </Stack>
+        <Shell>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
+            <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
+            <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
+            <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
+          </Stack>
+        </Shell>
         <Keypad />
+        <DemoHost />
         <DialogHost />
       </Fragment>
     </PhoneFrame>
   );
 }
 
-/** On a wide screen (web on a laptop) the app sits in the middle at phone width. */
+/** Keeps the installed app at phone width. The website uses the whole window. */
 function PhoneFrame({ children }: { children: ReactNode }) {
+  const whole = usesWholeWindow(useLayout(), usePathname());
   return (
-    <View style={s.outer}>
-      <View style={s.inner}>{children}</View>
-    </View>
+    <GestureHandlerRootView style={s.outer}>
+      <View style={[s.inner, whole && s.whole]}>{children}</View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -98,5 +106,6 @@ const s = themedStyles(() => ({
     overflow: "hidden",
     ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
   },
+  whole: { maxWidth: "100%", borderLeftWidth: 0, borderRightWidth: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },
 }));

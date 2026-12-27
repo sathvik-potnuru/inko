@@ -3,6 +3,7 @@
  * are left empty, so the first workout uses whatever the person types and
  * later ones show last time's numbers.
  */
+import { exerciseKind } from "./exercises";
 import { newId } from "./id";
 import type { Routine } from "./types";
 
@@ -48,21 +49,43 @@ const PLANS: { name: string; notes: string; exercises: Plan[] }[] = [
   },
 ];
 
-export function sampleRoutines(): Routine[] {
-  const now = new Date().toISOString();
-  return PLANS.map((plan) => ({
+/** Offered on Train, and added only when asked for. No gym needed except something to hang from. */
+const CALISTHENICS: (typeof PLANS)[number] = {
+  name: "Calisthenics",
+  notes: "Whole body, with only your own weight.",
+  exercises: [
+    ["push_up", 3, 10, 60],
+    ["pull_up", 3, 5, 60],
+    ["bodyweight_squat", 3, 15, 60],
+    ["bench_dip", 3, 10, 60],
+    ["inverted_row", 3, 8, 60],
+    ["glute_bridge", 3, 15, 60],
+    ["plank", 3, 30, 60],
+  ],
+};
+export const CALISTHENICS_NAME = CALISTHENICS.name;
+
+export const sampleRoutines = (): Routine[] => PLANS.map(build);
+export const calisthenicsRoutine = (): Routine => build(CALISTHENICS);
+
+/** For exercises held for time, the plan's reps are seconds. */
+function build(plan: (typeof PLANS)[number]): Routine {
+  return {
     id: newId(),
     name: plan.name,
     notes: plan.notes,
-    createdAt: now,
+    createdAt: new Date().toISOString(),
     exercises: plan.exercises.map(([exerciseId, sets, reps, restSeconds]) => ({
       id: newId(),
       exerciseId,
       restSeconds,
       notes: "",
-      sets: Array.from({ length: sets }, () => ({ type: "normal" as const, weightKg: null, reps, seconds: null })),
+      sets: Array.from({ length: sets }, () => {
+        const timed = exerciseKind(exerciseId) === "duration";
+        return { type: "normal" as const, weightKg: null, reps: timed ? null : reps, seconds: timed ? reps : null };
+      }),
     })),
-  }));
+  };
 }
 
 /**

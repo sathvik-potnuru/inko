@@ -2,7 +2,8 @@
  * Sample data for the Community feed. Following people and groups needs
  * sign-in and Supabase, which come later; until then the feed shows these
  * made-up people so the screen can be designed and tried. Replace
- * `communityFeed()` with a Supabase query when friends are built.
+ * `communityFeed()` with a Supabase query when friends are built. The person's
+ * own posts are real, and are kept on this phone (`posts` in the store).
  */
 import type { MuscleGroup } from "@inko/shared";
 
@@ -153,6 +154,7 @@ export function initials(name: string): string {
 
 export function timeAgo(iso: string, now = Date.now()): string {
   const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (min < 1) return "Just now";
   if (min < 60) return `${min}m ago`;
   const h = Math.round(min / 60);
   if (h < 24) return `${h}h ago`;

@@ -6,51 +6,49 @@ import { isAuthApiError, isAuthRetryableFetchError, isAuthWeakPasswordError } fr
 import { replaceAll } from "../db/persist";
 import { INITIAL, useStore } from "../store";
 import { download, joinData } from "./download";
+import { forgetSpaces, leaveSpacesAsGuest } from "./spaces";
 import { sampleRoutines } from "./sampleRoutines";
+import { MIN_PASSWORD, SIGN_IN_TEXT, type SignInProblem } from "./signInText";
 import { supabase, temporaryClient } from "./supabase";
 import { deleteCloudCopy, flush, uploadAll, withSyncPaused } from "./sync";
 
-/** Matches the shortest password set in Supabase. */
-export const MIN_PASSWORD = 8;
-
-export type AccountResult = { ok: true } | { ok: false; message: string };
+export type AccountResult = { ok: true } | { ok: false; message: string; /** Set when it can be shown in other languages. */ problem?: SignInProblem };
 
 const failed = (message: string): AccountResult => ({ ok: false, message });
-const OFFLINE = "Can't reach Inko's servers. Check your internet and try again.";
-const NOT_SET_UP = "Accounts aren't set up in this version of Inko.";
+const problem = (code: SignInProblem): AccountResult => ({ ok: false, message: SIGN_IN_TEXT.en.problems[code], problem: code });
 
 /** Turns Supabase's error into something a person can act on. */
 function explain(error: unknown): AccountResult {
-  if (isAuthRetryableFetchError(error)) return failed(OFFLINE);
-  if (isAuthWeakPasswordError(error)) return failed("That password is too easy to guess. Try a longer one.");
+  if (isAuthRetryableFetchError(error)) return problem("offline");
+  if (isAuthWeakPasswordError(error)) return problem("tooEasy");
   if (isAuthApiError(error)) {
     switch (error.code) {
       // Doesn't say which one, so nobody can use it to find out who has an account.
       case "invalid_credentials":
-        return failed("Email or password is wrong.");
+        return problem("wrongLogin");
       case "email_exists":
       case "user_already_exists":
-        return failed("This email already has an account. Sign in instead.");
+        return problem("hasAccount");
       case "email_address_invalid":
       case "validation_failed":
-        return failed("That email doesn't look right.");
+        return problem("badEmail");
       case "email_not_confirmed":
-        return failed("Open the link in the email we sent you, then sign in.");
+        return problem("confirmEmail");
       case "over_request_rate_limit":
-        return failed("Too many tries. Wait a few minutes and try again.");
+        return problem("tooMany");
       case "signup_disabled":
       case "email_provider_disabled":
-        return failed(NOT_SET_UP);
+        return problem("notSetUp");
     }
   }
-  return failed("Something went wrong. Try again.");
+  return problem("unknown");
 }
 
-/** Checks what can be checked without the internet. Returns a message, or null if it's fine. */
-export function checkForm(email: string, password: string, creating: boolean): string | null {
-  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return "That email doesn't look right.";
-  if (!password) return "Enter your password.";
-  if (creating && password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters for your password.`;
+/** Checks what can be checked without the internet. Returns the problem, or null if it's fine. */
+export function checkForm(email: string, password: string, creating: boolean): SignInProblem | null {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return "badEmail";
+  if (!password) return "noPassword";
+  if (creating && password.length < MIN_PASSWORD) return "tooShort";
   return null;
 }
 
@@ -61,7 +59,7 @@ export function checkForm(email: string, password: string, creating: boolean): s
  */
 export async function createAccount(email: string, password: string): Promise<AccountResult> {
   const client = supabase;
-  if (!client) return failed(NOT_SET_UP);
+  if (!client) return problem("notSetUp");
   email = email.trim();
   return withSyncPaused(async () => {
     try {
@@ -72,11 +70,11 @@ export async function createAccount(email: string, password: string): Promise<Ac
         const { data, error } = await client.auth.updateUser({ email, password });
         if (error) return explain(error);
         // With "Confirm email" on, Supabase waits for the link before it adds the email.
-        if (data.user.email?.toLowerCase() !== email.toLowerCase()) return failed("Open the link in the email we sent you, then sign in.");
+        if (data.user.email?.toLowerCase() !== email.toLowerCase()) return problem("confirmEmail");
       } else {
         const { data, error } = await client.auth.signUp({ email, password });
         if (error) return explain(error);
-        if (!data.session) return failed("Open the link in the email we sent you, then sign in.");
+        if (!data.session) return problem("confirmEmail");
       }
       useStore.setState({ accountEmail: email });
       return { ok: true };
@@ -95,14 +93,14 @@ export async function createAccount(email: string, password: string): Promise<Ac
 export async function signIn(email: string, password: string, addPhone: boolean): Promise<AccountResult> {
   const client = supabase;
   const temporary = temporaryClient();
-  if (!client || !temporary) return failed(NOT_SET_UP);
+  if (!client || !temporary) return problem("notSetUp");
   email = email.trim();
   return withSyncPaused(async () => {
     try {
       const { data, error } = await temporary.auth.signInWithPassword({ email, password });
       if (error) return explain(error);
       const cloud = await download(temporary).catch(() => null);
-      if (!cloud) return failed("Your password is right, but your workouts couldn't be downloaded. Nothing changed. Try again.");
+      if (!cloud) return problem("notDownloaded");
 
       const before = useStore.getState();
       const { data: old } = await client.auth.getSession();
@@ -114,8 +112,11 @@ export async function signIn(email: string, password: string, addPhone: boolean)
         // The phone kept its old data, so give it back its old login too.
         if (old.session) await client.auth.setSession(old.session);
         else await client.auth.signOut({ scope: "local" });
-        return failed("Your workouts couldn't be saved on this phone. Nothing changed.");
+        return problem("notSaved");
       }
+      forgetSpaces();
+      // Nobody can get back into the guest, so it shouldn't stay in anyone's space.
+      if (old.session?.user.is_anonymous) await leaveSpacesAsGuest(temporary, old.session);
       return { ok: true };
     } catch (error) {
       return explain(error);
@@ -130,7 +131,7 @@ export async function signIn(email: string, password: string, addPhone: boolean)
  */
 export async function signInAgain(password: string): Promise<AccountResult> {
   const email = useStore.getState().accountEmail;
-  if (!supabase || !email) return failed(NOT_SET_UP);
+  if (!supabase || !email) return problem("notSetUp");
   try {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return explain(error);
@@ -145,7 +146,8 @@ export async function signInAgain(password: string): Promise<AccountResult> {
 async function forgetPerson(): Promise<void> {
   // Clear first. If that fails, the person is still signed in and nothing is lost.
   const routines = sampleRoutines();
-  await replaceAll({ ...INITIAL, theme: useStore.getState().theme, routines, syncQueue: routines.map((r) => ({ kind: "routine", id: r.id })) });
+  await replaceAll({ ...INITIAL, theme: useStore.getState().theme, language: useStore.getState().language, routines, syncQueue: routines.map((r) => ({ kind: "routine", id: r.id })) });
+  forgetSpaces();
   // "local" keeps their other phones signed in, and works without internet.
   await supabase?.auth.signOut({ scope: "local" });
 }
@@ -180,7 +182,7 @@ export async function deleteMyData(): Promise<AccountResult> {
   return withSyncPaused(async () => {
     try {
       const { data, error } = await client.auth.getSession();
-      if (error) return isAuthRetryableFetchError(error) ? failed(OFFLINE) : failed("Sign in again first, so your saved copy can be deleted too.");
+      if (error) return isAuthRetryableFetchError(error) ? problem("offline") : failed("Sign in again first, so your saved copy can be deleted too.");
       if (data.session) await deleteCloudCopy(data.session.user.id);
       else if (useStore.getState().accountEmail) return failed("Sign in again first, so your saved copy can be deleted too.");
     } catch {

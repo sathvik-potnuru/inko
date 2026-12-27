@@ -17,9 +17,12 @@ const cloud = vi.hoisted(() => ({
   sessions: new Map<string, any>(),
   guestsMade: 0,
   failDownload: false,
+  /** Who left their spaces. */
+  left: [] as string[],
   saved: [] as { userId: string; name: string; p: any }[],
 }));
 
+vi.mock("../src/lib/photos", () => ({ sweepPhotos: () => {} }));
 vi.mock("@supabase/supabase-js", () => {
   class Offline extends Error {}
   class ApiError extends Error {
@@ -61,8 +64,12 @@ vi.mock("@supabase/supabase-js", () => {
     };
     return {
       from: query,
-      rpc: (name: string, { p }: any) =>
+      rpc: (name: string, { p }: any = {}) =>
         online(() => {
+          if (name === "leave_all_spaces") {
+            cloud.left.push(user()!.id);
+            return { error: null };
+          }
           cloud.saved.push({ userId: user()!.id, name, p });
           return { error: null };
         }),
@@ -197,7 +204,7 @@ const guestLogs = (...workouts: Workout[]) =>
 beforeEach(async () => {
   await boot();
   phoneDb.broken = false;
-  Object.assign(cloud, { online: true, users: [], rows: { workouts: [], routines: [], profiles: [] }, guestsMade: 0, failDownload: false, saved: [] });
+  Object.assign(cloud, { online: true, users: [], rows: { workouts: [], routines: [], profiles: [] }, guestsMade: 0, failDownload: false, saved: [], left: [] });
   cloud.sessions.clear();
   await replaceAll({ ...INITIAL, routines: sampleRoutines() });
 });
@@ -245,10 +252,10 @@ describe("creating an account", () => {
   });
 
   it("checks the form before sending it", () => {
-    expect(checkForm("asha", "long enough", true)).toMatch(/email/);
-    expect(checkForm("asha@example.com", "short", true)).toMatch(/8/);
+    expect(checkForm("asha", "long enough", true)).toBe("badEmail");
+    expect(checkForm("asha@example.com", "short", true)).toBe("tooShort");
     expect(checkForm("asha@example.com", "short", false)).toBeNull();
-    expect(checkForm("asha@example.com", "", false)).toMatch(/password/);
+    expect(checkForm("asha@example.com", "", false)).toBe("noPassword");
   });
 });
 
@@ -277,6 +284,9 @@ describe("signing in", () => {
     await vi.waitFor(() => expect(state().syncQueue).toEqual([]));
     expect(cloud.saved).toHaveLength(1);
     expect(cloud.saved[0]).toMatchObject({ userId: "ravi", p: { name: "mine" } });
+    // The guest can't be used again, so it doesn't stay in anyone's space.
+    expect(cloud.left).toEqual(["guest1"]);
+    expect(cloud.sessions.get("main").user.id).toBe("ravi");
     const ids = JSON.stringify(cloud.saved[0]!.p);
     expect(ids).not.toMatch(/"mine-e"|"mine-s"|"id":"mine"/);
   });

@@ -14,7 +14,10 @@
     "APP_ORIGIN": "",
     // Voice commands a day, and the same number of spoken replies. "0" turns voice off.
     "USER_DAILY_LIMIT": "60",
-    "TOTAL_DAILY_LIMIT": "1500"
+    "TOTAL_DAILY_LIMIT": "1500",
+    // Workout plans read from a photo or PDF each day. A page costs about ₹1, and a plan has up to 10.
+    "USER_PLAN_LIMIT": "5",
+    "TOTAL_PLAN_LIMIT": "50"
   },
   // Counts each day's voice use. See src/dailyUse.ts.
   "durable_objects": { "bindings": [{ "name": "DAILY_USE", "class_name": "DailyUse" }] },
