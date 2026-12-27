@@ -33,7 +33,7 @@ export async function takePhoto(maxSide: number): Promise<string | null> {
   return asset ? shrink(asset, maxSide) : null;
 }
 
-export async function pickPdf(): Promise<{ uri: string; size?: number } | null> {
+export async function pickPdf(): Promise<{ uri: string; name: string; size?: number } | null> {
   const [file] = (await getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true })).assets ?? [];
   return file ?? null;
 }

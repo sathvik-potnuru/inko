@@ -54,7 +54,8 @@ function Gym({ fadeTo, fadeTop = false }: { fadeTo: string; /** When the picture
       <View style={[s.name, { top }]}>
         <View style={{ alignItems: "center" }}>
           <Text style={[s.letters, { fontSize: letters, lineHeight: letters * 1.2 }]}>ı</Text>
-          <View style={[s.dot, { width: letters * 0.29, height: letters * 0.29, borderRadius: letters, top: letters * 0.105 }]} />
+          {/* The stem starts at 0.425, so the dot stays clear of it. */}
+          <View style={[s.dot, { width: letters * 0.23, height: letters * 0.23, borderRadius: letters, top: letters * 0.065 }]} />
         </View>
         <Text style={[s.letters, { fontSize: letters, lineHeight: letters * 1.2 }]}>nko</Text>
       </View>

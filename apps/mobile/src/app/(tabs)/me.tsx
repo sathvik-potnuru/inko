@@ -1,9 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
-import { ExercisePin, FloorScene } from "../../components/PinPictures";
+import { ExercisePin, WeekBar } from "../../components/PinPictures";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { formatRest } from "../../lib/format";
 import { deleteMyData, logOut } from "../../lib/account";
@@ -12,7 +12,7 @@ import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
 import { confirm, notify } from "../../lib/platform";
 import { hush, say, unlockSpeaker } from "../../lib/speak";
-import { finished, weekStreak } from "../../lib/stats";
+import { daysThisWeek, finished, weekStreak } from "../../lib/stats";
 import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
 import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore, type Store } from "../../store";
@@ -20,6 +20,9 @@ import type { Workout } from "../../lib/types";
 import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
+
+/** The tall cards first and the short ones in the gaps, which keeps the columns even enough to fit a laptop. */
+const WIDE_ORDER = ["profile", "injuries", "account", "data", "voice", "check", "goal", "rest", "theme", "units", "picture"];
 
 const THEMES: { id: ThemeChoice; label: string; icon: "contrast" | "sunny" | "moon" }[] = [
   { id: "auto", label: "Auto", icon: "contrast" },
@@ -59,7 +62,12 @@ function syncText(status: SyncStatus, waiting: number): string {
 }
 
 export default function Me() {
-  const app = useLayout() === "app";
+  const layout = useLayout();
+  const app = layout === "app";
+  const wide = layout === "wide";
+  /** On a laptop every card should fit without scrolling, so the pictures give way first. */
+  const { height } = useWindowDimensions();
+  const short = wide && height < 850;
   const workouts = useStore((st) => st.workouts);
   const profile = useStore((s) => s.profile);
   const injuries = useStore((s) => s.injuries);
@@ -117,6 +125,7 @@ export default function Me() {
 
   const done = finished(workouts);
   const count = done.length;
+  const days = daysThisWeek(workouts);
   const picture = pictured(done);
   const streak = weekStreak(workouts, profile.weeklyGoal);
   const restAt = REST_CHOICES.indexOf(profile.defaultRestSeconds);
@@ -128,13 +137,13 @@ export default function Me() {
     if (next) updateProfile({ defaultRestSeconds: next });
   };
 
-  const pins: (Pin | false)[] = [
+  const all: (Pin | false)[] = [
     {
       id: "profile",
       wideOnPhone: true,
       view: (
-        <View style={s.hero}>
-          <FloorScene height={170} />
+        <View>
+          <WeekBar done={days} goal={profile.weeklyGoal} height={short ? 120 : 170} />
           <View style={s.heroBody}>
             <View style={s.face}>
               <Text style={s.faceText}>{profile.name.charAt(0).toUpperCase() || "?"}</Text>
@@ -151,7 +160,12 @@ export default function Me() {
               style={s.input}
             />
             <Text style={font.small}>
-              {count === 0 ? "Your first workout is waiting." : `${count} workout${count === 1 ? "" : "s"}${streak > 0 ? ` · ${streak} week${streak === 1 ? "" : "s"} in a row` : ""}`}
+              {count === 0
+                ? "Finish a workout to load the bar."
+                : [
+                    `${days} of ${profile.weeklyGoal} days this week`,
+                    streak > 0 ? `${streak} week${streak === 1 ? "" : "s"} in a row` : `${count} workout${count === 1 ? "" : "s"} so far`,
+                  ].join(" · ")}
             </Text>
           </View>
         </View>
@@ -159,9 +173,11 @@ export default function Me() {
     },
     {
       id: "goal",
+      tone: "soft",
       view: (
-        <PinCard icon="trophy-outline" title="Weekly goal" tone="soft">
+        <PinCard icon="trophy-outline" title="Weekly goal">
           <Stepper
+            inRow={wide}
             value={String(profile.weeklyGoal)}
             unit="days a week"
             less={{ label: "Fewer days", onPress: () => updateProfile({ weeklyGoal: Math.max(1, profile.weeklyGoal - 1) }) }}
@@ -190,7 +206,7 @@ export default function Me() {
         </PinCard>
       ),
     },
-    { id: "picture", view: <ExercisePin exerciseId={picture.id} caption={picture.caption} height={240} /> },
+    !short && { id: "picture", tone: "picture", view: <ExercisePin exerciseId={picture.id} caption={picture.caption} height={240} /> },
     voiceAvailable && {
       id: "voice",
       view: (
@@ -212,6 +228,7 @@ export default function Me() {
       view: (
         <PinCard icon="timer-outline" title="Rest between sets">
           <Stepper
+            inRow={wide}
             value={formatRest(profile.defaultRestSeconds)}
             unit="for new exercises"
             less={{ label: "Less rest", onPress: () => moveRest(-1), disabled: restAt === 0 }}
@@ -259,25 +276,25 @@ export default function Me() {
       wideOnPhone: true,
       view: (
         <PinCard icon="person-circle-outline" title="Account">
-              {accountEmail ? (
-                <>
-                  <Text style={font.body}>{accountEmail}</Text>
-                  {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
-                  <Button
-                    label={busy === "logout" ? "Saving, then logging out…" : "Log out"}
-                    icon="log-out-outline"
-                    onPress={askLogOut}
-                    disabled={busy !== null}
-                  />
-                </>
-              ) : (
-                <>
-                  <Text style={font.body}>You're using Inko as a guest.</Text>
-                  <Text style={font.small}>If you remove the app or clear the browser, you can't get your workouts back. Create an account to keep them.</Text>
-                  <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
-                  <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
-                </>
-              )}
+          {accountEmail ? (
+            <>
+              <Text style={font.body}>{accountEmail}</Text>
+              {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
+              <Button
+                label={busy === "logout" ? "Saving, then logging out…" : "Log out"}
+                icon="log-out-outline"
+                onPress={askLogOut}
+                disabled={busy !== null}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={font.body}>You're using Inko as a guest.</Text>
+              <Text style={font.small}>If you remove the app or clear the browser, you can't get your workouts back. Create an account to keep them.</Text>
+              <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
+              <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
+            </>
+          )}
         </PinCard>
       ),
     },
@@ -310,10 +327,13 @@ export default function Me() {
     },
   ];
 
+  const pins = all.filter((p) => p !== false);
+  if (wide) pins.sort((a, b) => WIDE_ORDER.indexOf(a.id) - WIDE_ORDER.indexOf(b.id));
+
   return (
     <Screen title="Me">
-      <PinBoard pins={pins.filter((p) => p !== false)} />
-      <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>
+      <PinBoard pins={pins} />
+      {wide ? null : <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>}
     </Screen>
   );
 }
@@ -324,7 +344,8 @@ interface Step {
   disabled?: boolean;
 }
 
-function Stepper({ value, unit, less, more }: { value: string; unit: string; less: Step; more: Step }) {
+/** @param inRow the buttons beside the number, to save height */
+function Stepper({ value, unit, less, more, inRow }: { inRow: boolean; value: string; unit: string; less: Step; more: Step }) {
   const button = (step: Step, name: "remove" | "add") => (
     <Pressable
       accessibilityRole="button"
@@ -332,15 +353,15 @@ function Stepper({ value, unit, less, more }: { value: string; unit: string; les
       accessibilityState={{ disabled: !!step.disabled }}
       disabled={step.disabled}
       onPress={step.onPress}
-      style={({ pressed }) => [s.step, step.disabled && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.step, inRow && s.stepSmall, step.disabled && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
     >
       <Icon name={name} size={20} color={colors.accent} />
     </Pressable>
   );
   return (
-    <View style={{ gap: space.sm }}>
-      <View>
-        <Text style={s.big}>{value}</Text>
+    <View style={[{ gap: space.sm }, inRow && { flexDirection: "row", alignItems: "center" }]}>
+      <View style={inRow && { flex: 1 }}>
+        <Text style={[s.big, inRow && { fontSize: 36, lineHeight: 44 }]}>{value}</Text>
         <Text style={font.small}>{unit}</Text>
       </View>
       <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -360,14 +381,14 @@ const s = themedStyles(() => ({
     paddingVertical: 10,
     fontSize: 16,
   },
-  hero: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.card },
-  heroBody: { padding: 20, paddingTop: 0, gap: space.md },
+  heroBody: { padding: space.lg, paddingTop: 0, gap: space.md },
   face: { width: 72, height: 72, marginTop: -36, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent, borderWidth: 4, borderColor: colors.card },
   faceText: { color: colors.onAccent, fontSize: 28, lineHeight: 38, fontWeight: "800" },
   themes: { flexDirection: "row", justifyContent: "space-between", maxWidth: 220 },
   theme: { flex: 1, alignItems: "center", gap: 4 },
   themeIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
   step: { flex: 1, maxWidth: 88, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  stepSmall: { flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: "auto", width: 44 },
   big: { fontSize: 44, lineHeight: 56, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 }));

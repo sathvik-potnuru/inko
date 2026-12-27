@@ -1,14 +1,15 @@
 /**
  * The website's frame: the menu on the left and a bar on top with search. On a
- * tablet the menu shows only icons, and on a phone's browser it opens from a
- * button. The installed app doesn't use it.
+ * tablet the menu shows only icons, and on a phone's browser the pages are icons
+ * at the bottom. The installed app doesn't use it.
  */
 import { Link, usePathname, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatClock } from "../../lib/format";
-import { hasMenu, useLayout } from "../../lib/layout";
+import { hasBottomBar, hasMenu, useLayout } from "../../lib/layout";
 import { useNow } from "../../lib/platform";
 import { daysThisWeek, weekDays, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
@@ -25,27 +26,43 @@ const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that b
   { href: "/me", label: "Me", icon: "person" },
 ];
 
+const isOn = (p: (typeof PAGES)[number], path: string) => path === p.href || !!p.also?.some((a) => path.startsWith(a));
+
 export function Shell({ children }: { children: ReactNode }) {
   const layout = useLayout();
   const path = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
   const menu = hasMenu(layout, path);
-  useEffect(() => setMenuOpen(false), [path, layout]);
 
   // The page keeps its place here at every width, so resizing never restarts a workout or voice.
   return (
     <View style={s.shell}>
       {menu && layout !== "narrow" ? <Sidebar path={path} small={layout === "medium"} /> : null}
       <View style={{ flex: 1 }}>
-        {menu ? <TopBar path={path} onMenu={layout === "narrow" ? () => setMenuOpen(true) : undefined} /> : null}
+        {menu ? <TopBar path={path} narrow={layout === "narrow"} /> : null}
         <View style={{ flex: 1 }}>{children}</View>
+        {hasBottomBar(layout, path) ? <BottomBar path={path} /> : null}
       </View>
-      {menu && menuOpen ? (
-        <View style={s.drawer}>
-          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu" />
-          <Sidebar path={path} />
-        </View>
-      ) : null}
+    </View>
+  );
+}
+
+function BottomBar({ path }: { path: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View role="navigation" style={[s.bottom, { paddingBottom: insets.bottom }]}>
+      {PAGES.map((p) => {
+        const on = isOn(p, path);
+        return (
+          <Link key={p.label} href={p.href} dismissTo asChild>
+            <Pressable accessibilityLabel={p.label} aria-current={on ? "page" : undefined} style={s.tab}>
+              <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
+              <Text style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
+                {p.label}
+              </Text>
+            </Pressable>
+          </Link>
+        );
+      })}
     </View>
   );
 }
@@ -56,15 +73,15 @@ function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
   const streak = weekStreak(workouts, goal);
   return (
     <View role="navigation" style={[s.side, small && s.sideSmall]}>
-      <View style={s.logo} accessible accessibilityRole="image" accessibilityLabel="inko">
+      <View style={[s.logo, small && { paddingHorizontal: 0 }]} accessible accessibilityRole="image" accessibilityLabel="inko">
         <View style={{ alignItems: "center" }}>
           <Text style={s.logoText}>ı</Text>
           <View style={s.logoDot} />
         </View>
-        {small ? null : <Text style={s.logoText}>nko</Text>}
+        {small ? null : <Text style={[s.logoText, { marginLeft: 1.5 }]}>nko</Text>}
       </View>
       {PAGES.map((p) => (
-        <MenuLink key={p.label} {...p} small={small} on={path === p.href || !!p.also?.some((a) => path.startsWith(a))} />
+        <MenuLink key={p.label} {...p} small={small} on={isOn(p, path)} />
       ))}
       <View style={{ flex: 1 }} />
       {small ? null : (
@@ -109,14 +126,13 @@ function MenuLink({ href, label, icon, on, small }: { href: Href; label: string;
   );
 }
 
-function TopBar({ path, onMenu }: { path: string; onMenu?: () => void }) {
+function TopBar({ path, narrow }: { path: string; narrow: boolean }) {
   const router = useRouter();
   const name = useStore((st) => st.profile.name);
   return (
-    <View style={[s.top, onMenu && { paddingHorizontal: space.md }]}>
-      {onMenu ? <IconButton name="menu" label="Open menu" size={24} color={colors.text} onPress={onMenu} /> : null}
+    <View style={[s.top, narrow && { paddingHorizontal: space.md }]}>
       <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search />}</View>
-      {path === "/" || path === "/workout" ? null : <Resume small={!!onMenu} />}
+      {path === "/" || path === "/workout" ? null : <Resume small={narrow} />}
       <IconButton
         name={isDark() ? "sunny-outline" : "moon-outline"}
         label={isDark() ? "Use light colours" : "Use dark colours"}
@@ -124,9 +140,12 @@ function TopBar({ path, onMenu }: { path: string; onMenu?: () => void }) {
         color={colors.text}
         onPress={() => useStore.setState({ theme: isDark() ? "light" : "dark" })}
       />
-      <Pressable accessibilityRole="button" accessibilityLabel="Me" onPress={() => router.dismissTo("/me")} style={s.me}>
-        <Text style={s.meText}>{name.charAt(0).toUpperCase() || "?"}</Text>
-      </Pressable>
+      {/* On a phone, Me is one of the icons at the bottom. */}
+      {narrow ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Me" onPress={() => router.dismissTo("/me")} style={s.me}>
+          <Text style={s.meText}>{name.charAt(0).toUpperCase() || "?"}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -232,12 +251,16 @@ function Search() {
 
 const s = themedStyles(() => ({
   shell: { flex: 1, flexDirection: "row", backgroundColor: colors.bg },
-  drawer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 50, flexDirection: "row" },
-  side: { width: 240, padding: space.lg, gap: 4, backgroundColor: colors.bg, borderRightWidth: 1, borderColor: colors.border },
+  bottom: { flexDirection: "row", borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  tab: { flex: 1, height: 60, alignItems: "center", justifyContent: "center", gap: 2 },
+  tabText: { color: colors.textMuted, fontSize: 11, lineHeight: 16, fontWeight: "600" },
+  side: { width: 240, padding: space.lg, paddingTop: 0, gap: 4, backgroundColor: colors.bg, borderRightWidth: 1, borderColor: colors.border },
   sideSmall: { width: 72, paddingHorizontal: space.md, alignItems: "center" },
-  logo: { flexDirection: "row", paddingHorizontal: space.md, marginBottom: space.lg },
+  /** As tall as the top bar, so the two line up. */
+  logo: { height: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, marginBottom: space.sm },
   logoText: { color: colors.text, fontSize: 30, lineHeight: 36, fontWeight: "800" },
-  logoDot: { position: "absolute", top: 3.5, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
+  /** The stem starts 12.8 px down, so there are about 4 px between them. */
+  logoDot: { position: "absolute", top: 2, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
   link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.md, borderRadius: radius.md },
   linkSmall: { width: 48, height: 48, paddingHorizontal: 0, justifyContent: "center" },
   linkText: { color: colors.textMuted, fontSize: 15, fontWeight: "600" },
