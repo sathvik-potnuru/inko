@@ -1,7 +1,7 @@
 /** The parts Community and a space's page share: a member's workout, the feed, and the sharing switch. */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import type { MuscleGroup } from "@inko/shared";
 import { initials, timeAgo } from "../lib/community";
 import { exerciseById, MUSCLE_GROUPS } from "../lib/exercises";
@@ -13,7 +13,7 @@ import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 import { EquipmentBadge } from "./ExerciseDemo";
 import { Text } from "./Text";
-import { Button, Icon } from "./ui";
+import { Button, Icon, Toggle } from "./ui";
 
 /** Always the same colour for the same person. */
 const tintOf = (id: string): MuscleGroup => MUSCLE_GROUPS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0) % MUSCLE_GROUPS.length]!;
@@ -139,27 +139,17 @@ export function Problem({ text, onRetry }: { text: string; onRetry?: () => void 
 
 export function ShareSwitch({ on, onChange, disabled }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel="Share my workouts here"
-      aria-checked={on}
-      accessibilityState={{ checked: on, disabled: !!disabled }}
+    <Toggle
+      label="Share my workouts here"
+      hint={
+        on
+          ? "Members see workouts you finish from when you turned this on: name, time, exercises, sets and best weights. Not your notes, goals, photos or injuries."
+          : "Members can't see any of your workouts. You still see theirs."
+      }
+      on={on}
+      onChange={onChange}
       disabled={disabled}
-      onPress={() => onChange(!on)}
-      style={({ pressed }) => [s.share, (pressed || disabled) && { opacity: 0.6 }]}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { fontWeight: "700" }]}>Share my workouts here</Text>
-        <Text style={font.small}>
-          {on
-            ? "Members see workouts you finish from when you turned this on: name, time, exercises, sets and best weights. Not your notes, goals, photos or injuries."
-            : "Members can't see any of your workouts. You still see theirs."}
-        </Text>
-      </View>
-      <View style={[s.track, on && { backgroundColor: colors.accent }]}>
-        <View style={[s.knob, on && { backgroundColor: colors.onAccent, alignSelf: "flex-end" }]} />
-      </View>
-    </Pressable>
+    />
   );
 }
 
@@ -174,7 +164,4 @@ const s = themedStyles(() => ({
   exName: { flex: 1, color: colors.text, fontSize: 14 },
   exBest: { color: colors.textMuted, fontSize: 13, fontVariant: ["tabular-nums"] },
   problem: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft, marginBottom: space.md },
-  share: { flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: 56 },
-  track: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: colors.border },
-  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.text },
 }));

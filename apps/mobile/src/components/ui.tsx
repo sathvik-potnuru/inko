@@ -185,6 +185,29 @@ export function Chip({ label, active, onPress, color, raised }: { label: string;
   );
 }
 
+/** An on and off switch with its words beside it. The whole row can be tapped. */
+export function Toggle({ label, hint, on, onChange, disabled }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      aria-checked={on}
+      accessibilityState={{ checked: on, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!on)}
+      style={({ pressed }) => [styles.toggle, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[font.body, { fontWeight: "700" }]}>{label}</Text>
+        {hint ? <Text style={font.small}>{hint}</Text> : null}
+      </View>
+      <View style={[styles.track, on && { backgroundColor: colors.accent }]}>
+        <View style={[styles.knob, on && { backgroundColor: colors.onAccent, alignSelf: "flex-end" }]} />
+      </View>
+    </Pressable>
+  );
+}
+
 export function Empty({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
   return (
     <View style={styles.empty}>
@@ -227,5 +250,8 @@ export const styles = themedStyles(() => ({
   statValue: { fontSize: 28, letterSpacing: -0.8, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
   chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
+  toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
+  track: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: colors.border },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.text },
   empty: { alignItems: "center", gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.lg },
 }));

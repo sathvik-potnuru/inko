@@ -106,7 +106,7 @@ centred. Under 768 px it becomes the app version.
 - **Plan**: choose a file, check what was read (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
-- **Progress**: one large chart first, then plain rows. **Me**: plain rows.
+- **Progress**: one large chart first, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
 
 ## 5. The gym floor (Train)
 
@@ -168,7 +168,9 @@ light or dark, account. Each page keeps its own title below it.
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
-  Me: two columns of settings.
+  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column. Three columns on wide, two below.
+  One setting per card. The profile card has a barbell on the gym floor (`FloorScene`), and one picture tile shows the
+  exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.
 - Cards are allowed here because a wide screen shows many things at once. Still never a card in a card.
 - Hover shows the exact number on a chart and the exercise figure on a picture. The same must
   work with the keyboard and by touch.
