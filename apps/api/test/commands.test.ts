@@ -65,6 +65,15 @@ it("passes the chosen language to Saaras", async () => {
   expect((init.body as FormData).get("language_code")).toBe("ta-IN");
 });
 
+it("hints the workout's exercises to Saaras first, and ignores ids it doesn't know", async () => {
+  const sarvam = stubSarvam(squats);
+  await send({ id: ID, audio, exercises: "plank,custom_1,moon_walk" });
+  const [, init] = sarvam.mock.calls[0] as unknown as [string, RequestInit];
+  const terms = JSON.parse((init.body as FormData).get("keyterms") as string) as string[];
+  expect(terms[0]).toBe("Plank");
+  expect(terms).toHaveLength(50);
+});
+
 it("takes typed text without calling Saaras", async () => {
   const sarvam = stubSarvam(squats);
   const response = await send({ id: ID, text: " Squats 4 sets " });

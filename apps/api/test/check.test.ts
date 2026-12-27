@@ -32,6 +32,25 @@ describe("numbersSaid", () => {
     ["one hundred and twenty", [120]],
     ["ek sau bees kilo", [120]],
     ["dhai kilo", [2.5]],
+    ["Single rep.", [1]],
+    ["twelve and a half kilo 10 reps", [12.5, 10]],
+    ["12 and a half kilo", [12.5]],
+    ["12½ kg", [12.5]],
+    ["sixty two and a half", [62.5]],
+    ["sixty two point five kilo", [62.5]],
+    ["62 point 5 kilo, 8 reps", [62.5, 8]],
+    ["seven point two five kilo", [7.25]],
+    ["saadhe barah kilo", [12.5]],
+    ["साढ़े बारह किलो, दस reps", [12.5, 10]],
+    ["साढ़े 12 किलो", [12.5]],
+    ["baees kilo, अड़तालीस किलो", [22, 48]],
+    ["అరవై ఐదు కిలో, ఎనిమిది reps", [65, 8]],
+    ["నూట ఇరవై కిలో, పన్నెండున్నర", [120, 12.5]],
+    ["அறுபத்தைந்து கிலோ, பத்து reps", [65, 10]],
+    ["இருபத்தி ரெண்டு, முப்பத்திமூன்று, பன்னிரண்டரை", [22, 33, 12.5]],
+    ["நூற்றி இருபது கிலோ", [120]],
+    ["ಅರವತ್ತೈದು ಕಿಲೋ, ಹತ್ತು reps", [65, 10]],
+    ["ಇಪ್ಪತ್ತೆರಡು, ಏಳೂವರೆ", [22, 7.5]],
   ])("reads %s", (sentence, numbers) => {
     const said = numbersSaid(sentence);
     for (const number of numbers) expect(said).toContain(number);
@@ -39,6 +58,17 @@ describe("numbersSaid", () => {
 
   it("does not join separate numbers", () => {
     expect(numbersSaid("ten eight six")).toEqual([10, 8, 6]);
+  });
+
+  it("leaves out a whole number when a half or decimals belong to it", () => {
+    expect(numbersSaid("twelve and a half kilo")).toEqual([12.5]);
+    expect(numbersSaid("saadhe barah kilo")).toEqual([12.5]);
+    expect(numbersSaid("12 point 5 kilo")).toEqual([12.5]);
+    expect(numbersSaid("10 reps, half range")).toEqual([10]);
+  });
+
+  it("doesn't count the 'single' in an exercise's name", () => {
+    expect(numbersSaid("Single-leg Romanian deadlift 20 kilo")).toEqual([20]);
   });
 });
 
@@ -54,7 +84,7 @@ describe("exercise names", () => {
     ["Push up sets 3", ["push_up"]],
   ])("finds %s", (sentence, ids) => expect(exercisesNamed(sentence)).toEqual(ids));
 
-  it.each(["Benchmark 60", "workbench 60", "butterfly 20", "dipped 8", "squatting 5", "pull, down 40", "40 kilo 10 reps"])(
+  it.each(["Benchmark 60", "workbench 60", "dragonfly 20", "dipped 8", "squatting 5", "pull, down 40", "40 kilo 10 reps"])(
     "finds nothing in %s",
     (sentence) => expect(exercisesNamed(sentence)).toEqual([]),
   );
@@ -74,6 +104,17 @@ describe("checkActions", () => {
       reps: 8,
       weight_kg: 60,
     });
+  });
+
+  it("accepts 'single' as the answer to how many reps", () => {
+    const fix: RawAction = { type: "fix_last", which: "all", exercise_id: null, sets: null, reps: 1, weight: null, unit: null };
+    expect(checked(fix, "Single rep.")).toMatchObject({ type: "fix_last", reps: 1 });
+  });
+
+  it("keeps the half in a weight, and doesn't believe a model that lost it", () => {
+    const sentence = "twelve and a half kilo 10 reps";
+    expect(checked(log({ reps: 10, weight: 12.5, unit: "kg" }), sentence)).toMatchObject({ reps: 10, weight_kg: 12.5 });
+    expect(checked(log({ reps: 10, weight: 12, unit: "kg" }), sentence)).toMatchObject({ weight_kg: null });
   });
 
   it("drops a weight and reps the model made up", () => {

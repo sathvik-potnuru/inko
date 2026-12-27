@@ -26,19 +26,55 @@ export const AREA_LABEL: Record<BodyArea, string> = {
 const LOADS: Record<BodyArea, readonly string[]> = {
   shoulder: [
     "flat_barbell_bench", "incline_barbell_bench", "flat_dumbbell_press", "incline_dumbbell_press", "chest_fly", "cable_crossover",
-    "push_up", "pike_push_up", "dip", "bench_dip", "pull_up", "chin_up", "mountain_climber", "lat_pulldown", "back_squat", "overhead_press", "dumbbell_shoulder_press", "lateral_raise",
-    "front_raise", "overhead_triceps_extension",
+    "push_up", "pike_push_up", "dip", "bench_dip", "pull_up", "chin_up", "mountain_climber", "lat_pulldown", "back_squat",
+    "overhead_press", "dumbbell_shoulder_press", "lateral_raise", "front_raise", "overhead_triceps_extension",
+    "decline_barbell_bench", "decline_dumbbell_press", "machine_chest_press", "pec_deck", "incline_dumbbell_fly", "smith_bench",
+    "smith_incline_bench", "incline_push_up", "decline_push_up", "dumbbell_pullover", "dand", "straight_arm_pulldown",
+    "close_grip_lat_pulldown", "muscle_up", "power_clean", "smith_squat", "kettlebell_swing", "burpee", "arnold_press",
+    "machine_shoulder_press", "upright_row", "cable_lateral_raise", "push_press", "landmine_press", "handstand_push_up",
+    "close_grip_bench", "incline_dumbbell_curl", "close_grip_push_up", "hanging_leg_raise", "side_plank", "ab_wheel",
+    "cable_wood_chop",
   ],
-  elbow: ["dip", "bench_dip", "pull_up", "chin_up", "pike_push_up", "push_up", "barbell_curl", "preacher_curl", "triceps_pushdown", "overhead_triceps_extension", "skull_crusher"],
-  wrist: ["flat_barbell_bench", "incline_barbell_bench", "push_up", "pike_push_up", "bench_dip", "mountain_climber", "dip", "front_squat", "overhead_press", "barbell_curl"],
-  neck: ["pike_push_up", "back_squat", "overhead_press", "shrug", "crunch"],
+  elbow: [
+    "dip", "bench_dip", "pull_up", "chin_up", "pike_push_up", "push_up", "barbell_curl", "preacher_curl", "triceps_pushdown",
+    "overhead_triceps_extension", "skull_crusher", "decline_push_up", "dand", "muscle_up", "handstand_push_up", "close_grip_bench",
+    "incline_dumbbell_curl", "concentration_curl", "cable_curl", "triceps_kickback", "reverse_curl", "ez_bar_curl",
+    "machine_biceps_curl", "close_grip_push_up",
+  ],
+  wrist: [
+    "flat_barbell_bench", "incline_barbell_bench", "push_up", "pike_push_up", "bench_dip", "mountain_climber", "dip", "front_squat",
+    "overhead_press", "barbell_curl", "decline_barbell_bench", "smith_bench", "smith_incline_bench", "incline_push_up",
+    "decline_push_up", "dand", "muscle_up", "power_clean", "burpee", "upright_row", "push_press", "handstand_push_up",
+    "close_grip_bench", "reverse_curl", "wrist_curl", "close_grip_push_up", "farmers_walk", "ab_wheel",
+  ],
+  neck: [
+    "pike_push_up", "back_squat", "overhead_press", "shrug", "crunch", "push_press", "handstand_push_up", "cable_crunch", "sit_up",
+    "bicycle_crunch",
+  ],
   lower_back: [
-    "deadlift", "romanian_deadlift", "barbell_row", "t_bar_row", "back_squat", "front_squat", "overhead_press", "crunch", "leg_raise",
-    "russian_twist",
+    "deadlift", "romanian_deadlift", "barbell_row", "t_bar_row", "back_squat", "front_squat", "overhead_press", "crunch",
+    "leg_raise", "russian_twist", "dand", "back_extension", "rack_pull", "pendlay_row", "good_morning", "trap_bar_deadlift",
+    "power_clean", "sumo_deadlift", "stiff_legged_deadlift", "smith_squat", "cable_pull_through", "single_leg_romanian_deadlift",
+    "kettlebell_swing", "push_press", "farmers_walk", "cable_crunch", "sit_up", "ab_wheel", "bicycle_crunch", "cable_wood_chop",
+    "dumbbell_side_bend",
   ],
-  hip: ["deadlift", "romanian_deadlift", "back_squat", "front_squat", "leg_press", "lunge", "hip_thrust", "leg_raise", "bodyweight_squat", "mountain_climber"],
-  knee: ["bodyweight_squat", "wall_sit", "back_squat", "front_squat", "leg_press", "lunge", "leg_extension"],
-  ankle: ["bodyweight_squat", "back_squat", "front_squat", "lunge", "calf_raise"],
+  hip: [
+    "deadlift", "romanian_deadlift", "back_squat", "front_squat", "leg_press", "lunge", "hip_thrust", "leg_raise",
+    "bodyweight_squat", "mountain_climber", "rack_pull", "good_morning", "trap_bar_deadlift", "power_clean",
+    "bulgarian_split_squat", "hack_squat", "goblet_squat", "sumo_deadlift", "stiff_legged_deadlift", "hip_abduction",
+    "hip_adduction", "step_up", "smith_squat", "walking_lunge", "glute_kickback", "cable_pull_through",
+    "single_leg_romanian_deadlift", "pistol_squat", "kettlebell_swing", "box_jump", "burpee", "hanging_leg_raise", "sit_up",
+  ],
+  knee: [
+    "bodyweight_squat", "wall_sit", "back_squat", "front_squat", "leg_press", "lunge", "leg_extension", "trap_bar_deadlift",
+    "power_clean", "bulgarian_split_squat", "hack_squat", "goblet_squat", "step_up", "smith_squat", "walking_lunge", "nordic_curl",
+    "pistol_squat", "baithak", "box_jump", "burpee", "push_press",
+  ],
+  ankle: [
+    "bodyweight_squat", "back_squat", "front_squat", "lunge", "calf_raise", "bulgarian_split_squat", "hack_squat", "goblet_squat",
+    "step_up", "seated_calf_raise", "smith_squat", "walking_lunge", "single_leg_romanian_deadlift", "pistol_squat", "baithak",
+    "box_jump", "burpee",
+  ],
 };
 
 /** The person's injured parts that this exercise loads. Empty means no warning. */
@@ -82,7 +118,7 @@ const INJURY_WORDS = /injur|hurt|\bpain|sprain|\bdard\b|\bchot\b|चोट|द�
 /** "No pain now" must not add an injury. */
 const NOT_ANY_MORE = /\b(no|not|isn't|doesn't|don't|without)\b[^,.]{0,20}(pain|hurt|injur|dard)|\b(healed|recovered|better|gone|fine)\b|ठीक (है|हो)|(दर्द|चोट|pain|injury) नहीं|తగ్గి|(నొప్పి|గాయం|pain|injury) లేదు/i;
 /** These hold a body part's name but mean an exercise. */
-const EXERCISE_NAMES = /shoulder press|back squats?|hip thrusts?/gi;
+const EXERCISE_NAMES = /shoulder press|back (squat|extension)s?|hip (thrust|abduction|adduction)s?/gi;
 const AREA_WORDS: Record<BodyArea, RegExp> = {
   shoulder: /shoulder|कंध|कन्ध|शोल्डर|భుజ|షోల్డర్/i,
   elbow: /elbow|कोहनी|మోచే/i,

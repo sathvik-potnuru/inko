@@ -202,6 +202,60 @@ const DRAW: Record<Equipment, (p: Paint) => ReactNode> = {
       <Ellipse cx={17.5} cy={13} rx={5.5} ry={3} fill={art.shine} fillOpacity={0.28} transform="rotate(-32 17.5 13)" />
     </>
   ),
+  machine: (p) => (
+    <>
+      <Rect x={33} y={4} width={3.6} height={38} fill={p.post} />
+      <Rect x={5} y={41} width={36} height={3.4} rx={1.2} fill={p.rubber} />
+      <Rect x={13} y={30} width={3.6} height={12} fill={p.post} />
+      <Rect x={5} y={8} width={6.6} height={22} rx={3} fill={p.pad} />
+      <Rect x={5} y={26} width={19} height={6.4} rx={3} fill={p.pad} />
+      <Path d="M35 7 L24 11 V19" fill="none" stroke={art.steelLow} strokeWidth={3.4} strokeLinejoin="round" strokeLinecap="round" />
+      <Path d="M35 6.3 L23.6 10.4" stroke={art.steelHigh} strokeWidth={1.3} strokeLinecap="round" />
+      <Rect x={17} y={18} width={12} height={4.4} rx={2.2} fill={p.color} />
+      {[22, 26.4, 30.8, 35.2].map((y, i) => (
+        <Rect key={y} x={30} y={y} width={13} height={3.7} rx={0.7} fill={i === 0 ? p.color : p.bronze} />
+      ))}
+    </>
+  ),
+  smith: (p) => (
+    <>
+      {both(
+        <>
+          <Rect x={11} y={4} width={3.4} height={38} fill={p.post} />
+          <Rect x={6} y={41} width={13} height={3.4} rx={1.2} fill={p.rubber} />
+        </>,
+      )}
+      <Rect x={10} y={3} width={28} height={3.6} rx={1.2} fill={p.steel} />
+      <Rect x={0} y={22.6} width={48} height={2.8} fill={p.steel} />
+      {both(
+        <>
+          <Rect x={3} y={11} width={5} height={26} rx={1.9} fill={p.rubber} />
+          <Rect x={4.8} y={11.4} width={1.5} height={25.2} fill={p.color} />
+          <Rect x={10.4} y={20.4} width={4.6} height={7.2} rx={1} fill={p.bronze} />
+        </>,
+      )}
+    </>
+  ),
+  kettlebell: (p) => (
+    <>
+      <Ellipse cx={24} cy={43} rx={13} ry={2.4} fill={art.dark} />
+      <Path d="M15.5 21 L17 9.5 Q17.6 5.5 21.6 5.5 H26.4 Q30.4 5.5 31 9.5 L32.5 21" fill="none" stroke={art.steelLow} strokeWidth={4.6} />
+      <Path d="M17 9.5 Q17.6 5.2 21.6 5 H26.4 Q30.4 5.2 31 9.5" fill="none" stroke={art.steelHigh} strokeWidth={1.7} />
+      <Circle cx={24} cy={29} r={14} fill={p.face} />
+      <Circle cx={24} cy={29} r={8} fill="none" stroke={p.color} strokeWidth={2} />
+      <Ellipse cx={18} cy={20.5} rx={4.6} ry={2.4} fill={art.shine} fillOpacity={0.28} transform="rotate(-32 18 20.5)" />
+    </>
+  ),
+  ab_wheel: (p) => (
+    <>
+      <Ellipse cx={24} cy={42} rx={13} ry={2.2} fill={art.dark} />
+      <Rect x={2} y={21.8} width={44} height={4.4} rx={2.2} fill={p.steel} />
+      {both(<Rect x={1} y={20.6} width={11} height={6.8} rx={3.2} fill={p.color} />)}
+      <Circle cx={24} cy={24} r={17} fill={p.face} />
+      <Circle cx={24} cy={24} r={11.5} fill="none" stroke={p.color} strokeWidth={2} />
+      <Circle cx={24} cy={24} r={4} fill={p.steel} />
+    </>
+  ),
 };
 
 /** The equipment on its tile. The exercise's name is always beside it. */

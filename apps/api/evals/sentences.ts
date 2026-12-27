@@ -154,3 +154,35 @@ export const NEXT_SETS: Example[] = [
   { say: "Bench galat hai, 65 kilo tha", state: bench1, expect: [fix({ weight_kg: 65 })] },
   { say: "Change the bench to 12 reps", state: bench1, expect: [fix({ reps: 12 })] },
 ];
+
+/** The exercises added in December 2026. Their names contain older ones, so they are easy to mix up. */
+export const NEW_EXERCISES: Example[] = [
+  { say: "Decline dumbbell press 20 kilo 10 reps", expect: [log("decline_dumbbell_press", [[1, 10, 20]])] },
+  { say: "Decline dumbbell press 22.5 kilo, 8 reps ho gaye", state: bench1, expect: [log("decline_dumbbell_press", [[1, 8, 22.5]])] },
+  { say: "Decline bench 60 kilo 8 reps", expect: [log("decline_barbell_bench", [[1, 8, 60]])] },
+  { say: "Dumbbell press 20 kilo 10 reps", expect: [log("flat_dumbbell_press", [[1, 10, 20]])] },
+  { say: "Hack squat 80 kilo 10 reps", state: squats2, expect: [log("hack_squat", [[1, 10, 80]])] },
+  { say: "Bulgarian split squat 12 kilo 10 reps 3 sets", expect: [log("bulgarian_split_squat", [[3, 10, 12]])] },
+  { say: "Sumo deadlift 100 kilo 5 reps", expect: [log("sumo_deadlift", [[1, 5, 100]])] },
+  { say: "Pec deck 40 kilo 12 reps maara", expect: [log("pec_deck", [[1, 12, 40]])] },
+  { say: "Close grip bench press 50 kilo 10 reps", state: bench1, expect: [log("close_grip_bench", [[1, 10, 50]])] },
+  { say: "Smith machine squat 60 kilo 10 reps", expect: [log("smith_squat", [[1, 10, 60]])] },
+  { say: "Cable crunch 30 kilo 15 reps", expect: [log("cable_crunch", [[1, 15, 30]])] },
+  { say: "Hanging leg raise 12 reps", expect: [log("hanging_leg_raise", [[1, 12, null]])] },
+  { say: "Dand 25 reps", expect: [log("dand", [[1, 25, null]])] },
+  { say: "Baithak 50 reps ho gaye", expect: [log("baithak", [[1, 50, null]])] },
+  { say: "Good morning Inko", expect: "off_topic" },
+];
+
+/** Numbers said as words. The first is from a real person, and Inko didn't understand it. */
+export const NUMBER_WORDS: Example[] = [
+  { say: "Single rep.", state: { today: [], last_command: { exercise_id: "incline_dumbbell_press", sets_added: 1 }, inko_just_asked: "reps" }, expect: [fix({ reps: 1 })] },
+  { say: "Bench twelve and a half kilo 10 reps", expect: [log("flat_barbell_bench", [[1, 10, 12.5]])] },
+  { say: "Lateral raise saadhe saat kilo, barah reps", expect: [log("lateral_raise", [[1, 12, 7.5]])] },
+  { say: "Bench sixty two point five kilo 8 reps", expect: [log("flat_barbell_bench", [[1, 8, 62.5]])] },
+  { say: "Dumbbell press बाईस किलो, दस reps", expect: [log("flat_dumbbell_press", [[1, 10, 22]])] },
+  { say: "Bench అరవై ఐదు కిలో, ఎనిమిది reps", expect: [log("flat_barbell_bench", [[1, 8, 65]])] },
+  { say: "Bench அறுபத்தைந்து கிலோ, பத்து reps", expect: [log("flat_barbell_bench", [[1, 10, 65]])] },
+  { say: "Bench ಅರವತ್ತು ಕಿಲೋ, ಹತ್ತು reps", expect: [log("flat_barbell_bench", [[1, 10, 60]])] },
+  { say: "Single leg Romanian deadlift 20 kilo 8 reps", expect: [log("single_leg_romanian_deadlift", [[1, 8, 20]])] },
+];

@@ -110,7 +110,31 @@ function Weight({ kind, at, paint, color }: { kind: Load; at: Point; paint: stri
       </>
     );
   }
+  if (kind === "kettlebell") {
+    return (
+      <>
+        <Circle cx={x} cy={y + 3} r={5.5} fill="none" stroke={art.steelHigh} strokeWidth={2.4} />
+        <Circle cx={x} cy={y + 13} r={9} fill={paint} />
+        <Circle cx={x} cy={y + 13} r={5} fill="none" stroke={color} strokeWidth={1.5} />
+      </>
+    );
+  }
   return <Circle cx={x} cy={y} r={kind === "bar" ? 3.6 : 4.4} fill={kind === "bar" ? art.steelHigh : color} />;
+}
+
+/** A whole barbell from the front, at the height of the hands. */
+function FrontBarbell({ y, paint, color }: { y: number; paint: string; color: string }) {
+  return (
+    <>
+      <Rod from={[36, y]} to={[164, y]} />
+      {[42, 152].map((x) => (
+        <G key={x}>
+          <Rect x={x} y={y - 15} width={6} height={30} rx={2} fill={paint} />
+          <Rect x={x + 2.2} y={y - 14} width={1.6} height={28} fill={color} />
+        </G>
+      ))}
+    </>
+  );
 }
 
 /** Colours for the body. The working muscle has the muscle group's colour. */
@@ -151,7 +175,7 @@ function SideFigure({ move, t, muscle, color, paint, calf }: { move: SideMove; t
       {j.foot2 && j.knee2 ? back([j.hip, j.knee2, j.foot2, add(j.foot2, 8, 2)], 8, c.leg) : null}
       {j.hand2 && j.elbow2 ? back([j.shoulder, j.elbow2, j.hand2], 6.5, art.skin) : null}
       {move.lever ? <Rod from={move.lever} to={j.hand} width={3.6} /> : null}
-      {move.cable ? <Limb points={[move.cable, j.hand]} width={1.2} color={art.steelHigh} /> : null}
+      {move.cable ? <Limb points={[move.cable, move.at === "foot" ? loadAt : j.hand]} width={1.2} color={art.steelHigh} /> : null}
       {move.load === "plate" && move.at === "foot" ? (
         <Rod from={add(j.foot, down[0] * 4 - down[1] * 13, down[1] * 4 + down[0] * 13)} to={add(j.foot, down[0] * 4 + down[1] * 13, down[1] * 4 - down[0] * 13)} width={5} />
       ) : null}
@@ -178,10 +202,14 @@ function FrontFigure({ move, t, muscle, color, paint }: { move: FrontMove; t: nu
   const sides = ([-1, 1] as const).map((flip) => ({ flip, j: frontJoints(move, t, flip) }));
   const left = sides[0]!.j;
   const right = sides[1]!.j;
-  const y = (left.shoulder[1] + left.hip[1]) / 2;
+  // The middle of the shoulders. It moves sideways when the body leans.
+  const top: Point = [(left.shoulder[0] + right.shoulder[0]) / 2, (left.shoulder[1] + right.shoulder[1]) / 2];
+  const y = (top[1] + left.hip[1]) / 2;
+  const x = (top[0] + 100) / 2;
+  const neck = (top[0] - 100) * 0.3;
   return (
     <>
-      {move.cable ? sides.map(({ flip, j }) => <Limb key={flip} points={[[100 + move.cable![0] * flip, move.cable![1]], j.hand]} width={1.2} color={art.steelHigh} />) : null}
+      {move.cable ? (move.together ? sides.slice(1) : sides).map(({ flip, j }) => <Limb key={flip} points={[[100 + move.cable![0] * flip, move.cable![1]], j.hand]} width={1.2} color={art.steelHigh} />) : null}
       {sides.map(({ flip, j }) => (
         <G key={flip}>
           <Limb points={[j.foot, add(j.foot, 5 * flip, 1.5)]} width={5.5} color={art.shoe} />
@@ -189,14 +217,15 @@ function FrontFigure({ move, t, muscle, color, paint }: { move: FrontMove; t: nu
           <Limb points={[j.hip, j.knee]} width={10.5} color={c.leg} />
         </G>
       ))}
-      <Limb points={[[100, left.shoulder[1] - 12], [100, left.shoulder[1]]]} width={6} color={art.skin} />
-      <Block points={[left.hip, right.hip, [105, y], [95, y]]} width={11} color={c.middle} />
-      <Block points={[[91, left.shoulder[1] + 4], [109, left.shoulder[1] + 4], [105, y], [95, y]]} width={12} color={c.chest} />
-      <Circle cx={100} cy={left.shoulder[1] - 17} r={9} fill={art.skin} />
+      <Limb points={[[top[0] + neck, top[1] - 12], top]} width={6} color={art.skin} />
+      <Block points={[left.hip, right.hip, [x + 5, y], [x - 5, y]]} width={11} color={c.middle} />
+      <Block points={[[left.shoulder[0] + 5, left.shoulder[1] + 4], [right.shoulder[0] - 5, right.shoulder[1] + 4], [x + 5, y], [x - 5, y]]} width={12} color={c.chest} />
+      <Circle cx={top[0] + neck * 1.4} cy={top[1] - 17} r={9} fill={art.skin} />
+      {move.load === "barbell" ? <FrontBarbell y={right.hand[1]} paint={paint} color={color} /> : null}
       {move.load && move.together ? <Weight kind={move.load} at={right.hand} paint={paint} color={color} /> : null}
       {sides.map(({ flip, j }) => (
         <G key={flip}>
-          {move.load && !move.together ? <Weight kind={move.load} at={j.hand} paint={paint} color={color} /> : null}
+          {move.load && move.load !== "barbell" && !move.together ? <Weight kind={move.load} at={j.hand} paint={paint} color={color} /> : null}
           <Limb points={[j.elbow, j.hand]} width={6} color={art.skin} />
           <Limb points={[j.shoulder, j.elbow]} width={7.5} color={c.upperArm} />
           <Circle cx={j.shoulder[0]} cy={j.shoulder[1]} r={6} fill={c.shoulder} />
@@ -207,6 +236,9 @@ function FrontFigure({ move, t, muscle, color, paint }: { move: FrontMove; t: nu
   );
 }
 
+/** Exercises where the lower leg does the work. */
+const CALVES = new Set(["calf_raise", "seated_calf_raise"]);
+
 /** The movement of an exercise or a warm-up. */
 const moveOf = (id: string) => MOVES[id] ?? warmupById(id)?.move;
 
@@ -216,7 +248,7 @@ export function DemoFigure({ exerciseId, t, paint }: { exerciseId: string; t: nu
   if (!move) return null;
   const muscle = warmupById(exerciseId)?.muscle ?? exerciseById(exerciseId).muscleGroup;
   const shared = { muscle, color: darkMuscles[muscle] ?? art.steelHigh, paint };
-  return move.view === "side" ? <SideFigure move={move} t={t} calf={exerciseId === "calf_raise"} {...shared} /> : <FrontFigure move={move} t={t} {...shared} />;
+  return move.view === "side" ? <SideFigure move={move} t={t} calf={CALVES.has(exerciseId)} {...shared} /> : <FrontFigure move={move} t={t} {...shared} />;
 }
 
 /** The figure on its bench or machine. When `calm`, it's the end over a faint start. */

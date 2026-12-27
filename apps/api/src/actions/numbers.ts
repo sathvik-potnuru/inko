@@ -1,62 +1,14 @@
+import { HALF, HALF_MORE, POINT, SIDES, VALUE_OF } from "./numberWords";
+
 /**
  * Finds the numbers a person actually said.
  *
  * check.ts uses this to stop the model from inventing a weight. Saaras usually
  * writes digits, but typed text and some speech have words like "saath".
  *
- * The word list covers English and Hindi. A number word we don't know is
- * treated as "not said", so Inko asks for it. That is slower but never wrong.
+ * The words are in numberWords.ts. One we don't know is treated as "not said":
+ * Inko asks for reps, and leaves a weight empty. It never saves a guess.
  */
-const WORDS = `
-1 one ek एक
-2 two do दो
-3 three teen तीन
-4 four char chaar चार
-5 five paanch panch पांच पाँच
-6 six chhe che chhah छह छः छे
-7 seven saat सात
-8 eight aath आठ
-9 nine nau नौ
-10 ten das दस
-11 eleven gyarah ग्यारह
-12 twelve barah baarah बारह
-13 thirteen terah तेरह
-14 fourteen chaudah चौदह
-15 fifteen pandrah पंद्रह पन्द्रह
-16 sixteen solah सोलह
-17 seventeen satrah सत्रह
-18 eighteen atharah अठारह
-19 nineteen unnees उन्नीस
-20 twenty bees बीस
-25 pachees pachis पच्चीस
-30 thirty tees तीस
-35 paintees पैंतीस
-40 forty chalis chaalis चालीस
-45 paintalis पैंतालीस
-50 fifty pachas pachaas पचास
-55 pachpan पचपन
-60 sixty saath sath साठ
-65 painsath पैंसठ
-70 seventy sattar सत्तर
-75 pachattar पचहत्तर
-80 eighty assi अस्सी
-85 pachasi पचासी
-90 ninety nabbe नब्बे
-95 pachanve पचानवे
-100 hundred sau सौ
-1.5 dedh डेढ़
-2.5 dhai ढाई
-`;
-
-const VALUE_OF = new Map(
-  WORDS.trim()
-    .normalize("NFC")
-    .split("\n")
-    .flatMap((line) => {
-      const [value, ...words] = line.split(" ");
-      return words.map((word): [string, number] => [word, Number(value)]);
-    }),
-);
 
 /**
  * Turns digits from any Indian script into 0-9, for example "६०" into "60".
@@ -69,30 +21,66 @@ function toAsciiDigits(text: string): string {
 }
 
 /**
+ * Reads what follows a number: "and a half" or "point five".
+ *
+ * @param rest the words after the number
+ * @returns what to add to it. "Point two five" gives 0.2 and 0.25, because the second
+ *   word may already be the next number. Empty if nothing belongs to it
+ */
+function fractionsAfter(rest: string[]): number[] {
+  const skipped = rest.findIndex((word) => word !== "and" && word !== "a");
+  if (HALF.has(rest[skipped] ?? "")) return [0.5];
+  if (!POINT.has(rest[0] ?? "")) return [];
+  const digits = rest.slice(1, 3).map((word) => (/^\d+$/.test(word) ? word : String(VALUE_OF.get(word) ?? "")));
+  const first = digits[0];
+  // A half can't come after "point", and neither can a number that has its own.
+  if (!first || !/^\d+$/.test(first)) return [];
+  const second = first.length === 1 && /^\d$/.test(digits[1] ?? "") ? [Number(`0.${first}${digits[1]}`)] : [];
+  return [Number(`0.${first}`), ...second];
+}
+
+/**
  * @param text the sentence, in any script
  * @returns every number that could be read from it, once per time it was said.
  *   "ek sau bees" gives 1, 100, 20 and 120. Extra readings are fine, because
- *   this only answers "was it said?"
+ *   this only answers "was it said?" But "twelve and a half" doesn't give 12, or
+ *   a model that forgot the half would be believed.
  */
 export function numbersSaid(text: string): number[] {
   const clean = toAsciiDigits(text.normalize("NFC").toLowerCase())
+    .replace(/½/g, " and a half ")
     // Saaras sometimes writes "fortyfive" as one word.
     .replace(/(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?=\p{L})/gu, "$1 ");
-  const found = (clean.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const words = clean.match(/\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? [];
+  const found: number[] = [];
 
-  const words = clean.split(/[^\p{L}\p{M}]+/u).filter((word) => word && word !== "and");
-  words.forEach((_, start) => {
+  /** Adds a number that ends just before `next`, with its half or decimals if it has them. */
+  const add = (value: number, next: number, halfMore: boolean) => {
+    const fractions = halfMore ? [0.5] : fractionsAfter(words.slice(next));
+    // Rounded, because 62 + 0.3 isn't exactly 62.3 on a computer.
+    if (fractions.length === 0) found.push(value);
+    else for (const fraction of fractions) found.push(Math.round((value + fraction) * 100) / 100);
+  };
+
+  words.forEach((word, start) => {
+    // These digits belong to the number before them, as in "62 point 5".
+    if (POINT.has(words[start - 1] ?? "") && start > 1) return;
+    const halfMore = HALF_MORE.has(words[start - 1] ?? "");
+    if (/^\d/.test(word)) return add(Number(word), start + 1, halfMore);
+    if (word === "single" && SIDES.has(words[start + 1] ?? "")) return;
+
     // Read on from each word, joining "sixty two" or "ek sau bees" as we go.
     let total = 0;
-    for (const word of words.slice(start)) {
-      const value = VALUE_OF.get(word);
+    for (let i = start; i < words.length; i++) {
+      if (words[i] === "and" && i > start) continue;
+      const value = VALUE_OF.get(words[i]!);
       if (value === undefined) break;
       if (total === 0) total = value;
       else if (value === 100 && total < 10) total *= 100;
       else if (total % 100 === 0 && value < 100) total += value;
       else if (total % 10 === 0 && total % 100 >= 20 && value < 10) total += value;
       else break;
-      found.push(total);
+      add(total, i + 1, halfMore);
     }
   });
   return found;

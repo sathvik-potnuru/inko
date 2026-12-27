@@ -39,6 +39,12 @@ it.each([[true, "on"], [false, "off"]])("tells the server if the person wants se
   expect((server.mock.calls[0]![1].body as FormData).get("double_check")).toBe(sent);
 });
 
+it("tells the server which exercises are in the workout", async () => {
+  server.mockImplementation(async () => Response.json({ id: "id", actions: [] }));
+  await sendClip("clip", CONTEXT, true, ["plank", "deadlift"]);
+  expect((server.mock.calls[0]![1].body as FormData).get("exercises")).toBe("plank,deadlift");
+});
+
 it("renews a refused token and sends the same clip again", async () => {
   server.mockResolvedValueOnce(refuse("login_required", 401)).mockResolvedValueOnce(Response.json({ id: "id", actions: [] }));
   expect(await sendClip("clip", CONTEXT, true)).toMatchObject({ ok: true });

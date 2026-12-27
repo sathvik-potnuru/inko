@@ -80,8 +80,9 @@ async function post(path: string, body: FormData | string, signal: AbortSignal):
  * @param uri where the recorder saved the clip
  * @param context what the current workout already holds
  * @param doubleCheck true to have Inko ask when it isn't sure what was meant
+ * @param exerciseIds the workout's exercises, so their names are heard better
  */
-export async function sendClip(uri: string, context: CommandContext, doubleCheck: boolean): Promise<VoiceReply> {
+export async function sendClip(uri: string, context: CommandContext, doubleCheck: boolean, exerciseIds: readonly string[] = []): Promise<VoiceReply> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   try {
@@ -90,6 +91,7 @@ export async function sendClip(uri: string, context: CommandContext, doubleCheck
     form.append("audio", await readClip(uri), Platform.OS === "web" ? "clip" : "clip.m4a");
     form.append("context", JSON.stringify(context));
     form.append("double_check", doubleCheck ? "on" : "off");
+    form.append("exercises", exerciseIds.join(","));
     const response = await post("/v1/commands", form, stop.signal);
     const body = (await response.json()) as CommandResult | CommandError;
     if ("error" in body) return { ok: false, code: body.error.code, transcript: body.transcript };

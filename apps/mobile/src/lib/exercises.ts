@@ -29,6 +29,7 @@ const KINDS: readonly ExerciseKind[] = ["weight_reps", "reps", "duration"];
 const EQUIPMENT: Record<Equipment, true> = {
   barbell: true, dumbbell: true, ez_bar: true, t_bar: true, cable: true, leg_press: true,
   leg_machine: true, pull_up_bar: true, dip_bars: true, mat: true, ball: true,
+  machine: true, smith: true, kettlebell: true, ab_wheel: true,
 };
 /** Often done with no added weight. */
 const BODYWEIGHT: readonly Equipment[] = ["mat", "pull_up_bar", "dip_bars"];

@@ -9,33 +9,33 @@ let nextId = 0;
 vi.mock("../src/lib/id", () => ({ newId: () => `id${++nextId}` }));
 
 const store = () => useStore.getState();
-const make = (name = "Farmer's walk") => store().saveCustomExercise({ name, muscleGroup: "back", kind: "duration", equipment: "dumbbell" });
+const make = (name = "Sled push") => store().saveCustomExercise({ name, muscleGroup: "back", kind: "duration", equipment: "dumbbell" });
 
 beforeEach(() => store().resetAll());
 
 describe("custom exercises", () => {
   it("can be found, looked up and searched like built-in ones", () => {
     const id = make();
-    expect(exerciseById(id).name).toBe("Farmer's walk");
+    expect(exerciseById(id).name).toBe("Sled push");
     expect(exerciseKind(id)).toBe("duration");
     expect(equipmentOf(id)).toBe("dumbbell");
-    expect(searchExercises("farmer", null).map((e) => e.id)).toEqual([id]);
+    expect(searchExercises("sled", null).map((e) => e.id)).toEqual([id]);
   });
 
   it("keeps its name in old workouts after it's removed", () => {
     const id = make();
     store().removeCustomExercise(id);
-    expect(searchExercises("farmer", null)).toEqual([]);
-    expect(exerciseById(id).name).toBe("Farmer's walk");
-    expect(nameProblem("Farmer's walk")).toBeNull();
+    expect(searchExercises("sled", null)).toEqual([]);
+    expect(exerciseById(id).name).toBe("Sled push");
+    expect(nameProblem("Sled push")).toBeNull();
   });
 
   it("refuses an empty name or one already in the list", () => {
     const id = make();
     expect(nameProblem("  ")).toBeTruthy();
     expect(nameProblem("deadlift")).toBeTruthy();
-    expect(nameProblem("farmer's WALK")).toBeTruthy();
-    expect(nameProblem("Farmer's walk", id)).toBeNull();
+    expect(nameProblem("sled PUSH")).toBeTruthy();
+    expect(nameProblem("Sled push", id)).toBeNull();
   });
 
   it("is queued for Supabase with the profile", () => {

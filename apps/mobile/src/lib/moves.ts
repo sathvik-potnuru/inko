@@ -36,15 +36,18 @@ export interface FrontPose {
   /** Measured from the middle. Mirrored, unless `together`. */
   hand: Point;
   foot: Point;
+  /** Leans the upper body towards the right of the picture. */
+  sway?: number;
 }
 
-export type Load = "plate" | "dumbbell" | "bar" | "handle" | "ball";
+/** `barbell` is a whole bar with its plates, for moves seen from the front. */
+export type Load = "plate" | "dumbbell" | "bar" | "handle" | "ball" | "kettlebell" | "barbell";
 
 interface Shared {
   load?: Load;
   /** Where the load is. The hands unless it says otherwise. */
   at?: "shoulder" | "hip" | "foot";
-  /** Cables run from here to the hands. */
+  /** Cables run from here to the hands, or to the foot if the load is there. */
   cable?: Point;
   /** A bar on a pivot, from here to the hands. */
   lever?: Point;
@@ -84,6 +87,22 @@ const flatPress = (load: Load) => side({ ...LIE, hand: [74, 47] }, { ...LIE, han
 const inclinePress = (load: Load) => side({ ...INCLINE, hand: [80, 34] }, { ...INCLINE, hand: [92, 66] }, { load, ...INCLINE_BENCH });
 const curl = (load: Load) => side({ ...STAND, arm: [2, 8] }, { ...STAND, arm: [10, 142] }, { load });
 const BENT: SidePose = { hip: [82, 86], lean: 62, foot: FOOT };
+
+const CABLE_POSTS = [[12, -18, 12, 138], [188, -18, 188, 138]] as const;
+const HANG_BAR = { load: "bar", posts: [[60, -6, 140, -6], [60, -6, 60, 138], [140, -6, 140, 138]] } as const;
+const LOW_PULLEY = { cable: [160, 130], posts: [[160, 124, 160, 138], [176, -18, 176, 138], [160, 130, 176, 130]] } as const;
+const DECLINE = { hip: [106, 86], lean: -108, foot: [140, 104] } as const;
+const DECLINE_BENCH = { pads: [[48, 116, 112, 97], [130, 114, 142, 114]], posts: [[60, 116, 60, 138], [104, 102, 104, 138], [136, 117, 136, 138]] } as const;
+const declinePress = (load: Load) => side({ ...DECLINE, hand: [68, 58] }, { ...DECLINE, hand: [76, 88] }, { load, ...DECLINE_BENCH });
+/** Rails on both sides of the hands, like a Smith machine's. */
+const smith = (x: number) => [[x, -18, x, 138], [x - 14, -18, x + 14, -18]] as const;
+/** On an upright seat, arms open to the sides or closed in front. */
+const OPEN: FrontPose = { shoulderY: 50, hipY: 92, hand: [54, 48], foot: [18, 134] };
+const CLOSED: FrontPose = { ...OPEN, hand: [8, 54] };
+const FRONT_SEAT = { load: "handle", pads: [[82, 101, 118, 101]], posts: [[100, 28, 100, 138]] } as const;
+/** On the knees, seen from the side. */
+const KNEEL = { hip: [92, 100], leg: [0, -90] } as const;
+const GRIP_SIDES: Point = [2, 42];
 
 export const MOVES: Readonly<Record<string, Move>> = {
   flat_barbell_bench: flatPress("plate"),
@@ -236,6 +255,216 @@ export const MOVES: Readonly<Record<string, Move>> = {
     { shoulderY: 84, hipY: 126, hand: [38, 116], foot: [22, 134] },
     { load: "ball", together: true },
   ),
+  decline_barbell_bench: declinePress("plate"),
+  decline_dumbbell_press: declinePress("dumbbell"),
+  machine_chest_press: side({ ...SIT, hand: [112, 66] }, { ...SIT, hand: [134, 62] }, { load: "handle", lever: [146, -10], ...SEAT, posts: [...SEAT.posts, [146, -10, 146, 138]] }),
+  pec_deck: front(OPEN, CLOSED, FRONT_SEAT),
+  // Seen from above, on the bench.
+  incline_dumbbell_fly: front(
+    { shoulderY: 38, hipY: 80, hand: [53, 26], foot: [15, 136] },
+    { shoulderY: 38, hipY: 80, hand: [9, 24], foot: [15, 136] },
+    { load: "dumbbell", pads: [[89, 10, 89, 94], [96, 10, 96, 94], [104, 10, 104, 94], [111, 10, 111, 94]] },
+  ),
+  smith_bench: side({ ...LIE, hand: [75, 47] }, { ...LIE, hand: [77, 77] }, { load: "plate", ...BENCH, posts: [...BENCH.posts, ...smith(76)] }),
+  smith_incline_bench: side({ ...INCLINE, hand: [87, 35] }, { ...INCLINE, hand: [89, 66] }, { load: "plate", ...INCLINE_BENCH, posts: [...INCLINE_BENCH.posts, ...smith(88)] }),
+  incline_push_up: side(
+    { hip: [92.9, 96.9], lean: 52, hand: [142, 108], foot: [48, 132] },
+    { hip: [98.3, 105.2], lean: 62, hand: [142, 108], foot: [48, 132] },
+    { pads: [[132, 113, 176, 113]], posts: [[140, 116, 140, 138], [168, 116, 168, 138]] },
+  ),
+  decline_push_up: side(
+    { hip: [104.7, 98], lean: 84, hand: [146, 134], foot: [48, 104] },
+    { hip: [104.4, 111], lean: 97, hand: [146, 134], foot: [48, 104] },
+    { pads: [[24, 113, 58, 113]], posts: [[32, 116, 32, 138], [52, 116, 52, 138]] },
+  ),
+  dumbbell_pullover: side({ ...LIE, arm: [184, 186] }, { ...LIE, arm: [245, 262] }, { load: "dumbbell", ...BENCH }),
+  dand: side(
+    { hip: [86, 90], lean: 112, hand: [146, 134], foot: [48, 132] },
+    { hip: [102, 122], lean: 48, hand: [146, 134], foot: [48, 132] },
+  ),
+  back_extension: side(
+    { hip: [104, 92], lean: 122, grip: [6, 12], foot: [58, 118] },
+    { hip: [104, 92], lean: 60, grip: [12, 8], foot: [58, 118] },
+    { pads: [[94, 108, 112, 100], [50, 130, 64, 130]], posts: [[102, 107, 102, 138], [56, 133, 56, 138]] },
+  ),
+  straight_arm_pulldown: side(
+    { hip: [92, 78], lean: 16, foot: FOOT, arm: [116, 118] },
+    { hip: [92, 78], lean: 16, foot: FOOT, arm: [8, 12] },
+    { load: "bar", cable: [150, -18], posts: [[172, -18, 172, 138], [150, -18, 172, -18]] },
+  ),
+  seated_machine_row: side(
+    { ...SIT, hand: [134, 62] },
+    { ...SIT, lean: -3, hand: [106, 68] },
+    { load: "handle", lever: [150, 132], pads: [[82, 109, 110, 109], [113, 66, 113, 92]], posts: [[96, 112, 96, 138], [113, 92, 113, 138]] },
+  ),
+  close_grip_lat_pulldown: side(
+    { ...SIT, lean: -4, hand: [106, 18] },
+    { ...SIT, lean: -16, hand: [100, 62] },
+    { load: "handle", cable: [106, -18], pads: [[80, 109, 110, 109], [108, 86, 122, 86]], posts: [[96, 112, 96, 138], [150, -18, 150, 138], [106, -18, 150, -18]] },
+  ),
+  rack_pull: side({ hip: [80, 88], lean: 44, hand: [108, 99], foot: FOOT }, { ...STAND, hand: [103, 77] }, { load: "plate", posts: [[130, 60, 130, 138], [108, 115, 130, 115]] }),
+  pendlay_row: side({ hip: [80, 84], lean: 78, hand: [118, 122], foot: FOOT }, { hip: [80, 84], lean: 78, hand: [104, 88], foot: FOOT }, { load: "plate" }),
+  chest_supported_row: side(
+    { hip: [78, 100], lean: 50, hand: [114, 114], foot: [52, 134] },
+    { hip: [78, 100], lean: 50, hand: [96, 92], foot: [52, 134] },
+    { load: "dumbbell", pads: [[84, 112, 122, 80]], posts: [[104, 98, 104, 138]] },
+  ),
+  good_morning: side({ ...STAND, lean: 4, grip: [5, 3] }, { hip: [78, 84], lean: 74, foot: FOOT, grip: [5, 3] }, { load: "plate", at: "shoulder" }),
+  trap_bar_deadlift: side({ hip: [80, 102], lean: 36, hand: [101, 110], foot: FOOT }, { ...STAND, hand: [99, 77] }, { load: "plate" }),
+  muscle_up: side(
+    { hip: [98, 104], lean: 0, hand: [102, 20], leg: [50, -70] },
+    { hip: [92, 41], lean: 10, hand: [102, 20], leg: [8, -10] },
+    { load: "bar", posts: [[60, 20, 144, 20], [60, 20, 60, 138], [144, 20, 144, 138]] },
+  ),
+  power_clean: side({ hip: [76, 98], lean: 56, hand: [108, 118], foot: FOOT }, { hip: [94, 80], lean: 2, hand: [107, 40], foot: FOOT }, { load: "plate" }),
+  bulgarian_split_squat: side(
+    { hip: [96, 80], lean: 4, grip: GRIP_SIDES, foot: [112, 134], foot2: [60, 112] },
+    { hip: [94, 104], lean: 12, grip: GRIP_SIDES, foot: [112, 134], foot2: [60, 112] },
+    { load: "dumbbell", pads: [[36, 119, 66, 119]], posts: [[42, 122, 42, 138], [60, 122, 60, 138]] },
+  ),
+  hack_squat: side(
+    { hip: [88, 82], lean: -20, grip: [10, 2], foot: [114, 131] },
+    { hip: [97, 107], lean: -20, grip: [10, 2], foot: [114, 131] },
+    { load: "plate", at: "shoulder", posts: [[46, -6, 98, 136], [98, 136, 134, 136]] },
+  ),
+  goblet_squat: side({ ...STAND, grip: [13, 9] }, { hip: [78, 110], lean: 24, foot: FOOT, grip: [13, 9] }, { load: "dumbbell" }),
+  sumo_deadlift: front(
+    { shoulderY: 62, hipY: 102, hand: [9, 104], foot: [40, 134] },
+    { shoulderY: 38, hipY: 80, hand: [9, 80], foot: [40, 134] },
+    { load: "barbell" },
+  ),
+  stiff_legged_deadlift: side({ ...STAND, hand: [103, 77] }, { hip: [86, 79], lean: 84, hand: [122, 115], foot: FOOT }, { load: "plate" }),
+  hip_abduction: front({ ...OPEN, hand: [24, 88], foot: [8, 134] }, { ...OPEN, hand: [24, 88], foot: [42, 130] }, { pads: [[82, 101, 118, 101]], posts: [[100, 28, 100, 138]] }),
+  hip_adduction: front({ ...OPEN, hand: [24, 88], foot: [42, 130] }, { ...OPEN, hand: [24, 88], foot: [8, 134] }, { pads: [[82, 101, 118, 101]], posts: [[100, 28, 100, 138]] }),
+  step_up: side(
+    { hip: [88, 80], lean: 12, grip: GRIP_SIDES, foot: [122, 104], foot2: [84, 134] },
+    { hip: [120, 48], lean: 0, grip: GRIP_SIDES, foot: [122, 104], foot2: [116, 102] },
+    { load: "dumbbell", pads: [[112, 110, 156, 110]], posts: [[118, 113, 118, 138], [150, 113, 150, 138]] },
+  ),
+  seated_calf_raise: side(
+    { hip: [80, 100], lean: 8, hand: [110, 90], foot: [112, 131], toe: [124, 128] },
+    { hip: [80, 100], lean: 8, hand: [112, 82], foot: [114, 122], toe: [124, 128] },
+    { load: "plate", pads: [[62, 111, 92, 111]], posts: [[76, 114, 76, 138], [118, 133, 136, 133]] },
+  ),
+  smith_squat: side({ ...STAND, lean: 2, grip: [5, 3] }, { hip: [84, 108], lean: 22, foot: FOOT, grip: [5, 3] }, { load: "plate", at: "shoulder", posts: smith(95) }),
+  walking_lunge: side(
+    { hip: [82, 79], lean: 0, grip: GRIP_SIDES, foot: [84, 134], foot2: [72, 134] },
+    { hip: [102, 104], lean: 2, grip: GRIP_SIDES, foot: [128, 134], foot2: [68, 130] },
+    { load: "dumbbell" },
+  ),
+  glute_kickback: side(
+    { hip: [92, 78], lean: 26, hand: [142, 54], foot: [104, 131], foot2: [92, 134] },
+    { hip: [92, 78], lean: 32, hand: [142, 54], foot: [44, 104], foot2: [92, 134] },
+    { load: "handle", at: "foot", cable: [164, 130], posts: [[164, -18, 164, 138], [142, 54, 164, 54]] },
+  ),
+  cable_pull_through: side(
+    { hip: [78, 84], lean: 72, hand: [90, 101], foot: FOOT },
+    { ...STAND, hand: [106, 75] },
+    { load: "handle", cable: [22, 126], posts: [[22, -18, 22, 138]] },
+  ),
+  single_leg_romanian_deadlift: side(
+    { ...STAND, hand: [102, 77], foot2: [92, 133] },
+    { hip: [92, 80], lean: 78, foot: FOOT, hand: [131, 112], foot2: [38, 70] },
+    { load: "dumbbell" },
+  ),
+  nordic_curl: side(
+    { hip: [86, 102], lean: 0, leg: [0, -90], grip: [12, 12] },
+    { hip: [108.2, 112.4], lean: 52, leg: [-50, -90], grip: [22, 20] },
+    { pads: [[48, 122, 66, 122]], posts: [[44, 122, 44, 138]] },
+  ),
+  pistol_squat: side({ ...STAND, arm: [70, 80], foot2: [114, 128] }, { hip: [78, 107], lean: 40, foot: FOOT, arm: [88, 92], foot2: [134, 108] }),
+  baithak: side({ ...STAND, arm: [70, 80], toe: [110, 135] }, { hip: [84, 107], lean: 18, foot: [98, 127], arm: [-10, -4], toe: [110, 135] }),
+  kettlebell_swing: side({ hip: [78, 88], lean: 60, hand: [92, 104], foot: FOOT }, { ...STAND, hand: [140, 40] }, { load: "kettlebell" }),
+  box_jump: side(
+    { hip: [66, 99], lean: 38, foot: [84, 134], arm: [-30, -20] },
+    { hip: [140, 62], lean: 24, foot: [152, 104], arm: [70, 84] },
+    { pads: [[132, 110, 180, 110]], posts: [[138, 113, 138, 138], [174, 113, 174, 138]] },
+  ),
+  burpee: side({ ...STAND, hand: [104, -6] }, { hip: [100.7, 110.3], lean: 67.5, hand: [142, 134], foot: [48, 132] }),
+  arnold_press: side({ ...SIT, hand: [111, 54] }, { ...SIT, hand: [98, 15] }, { load: "dumbbell", ...SEAT }),
+  machine_shoulder_press: side({ ...SIT, hand: [110, 48] }, { ...SIT, hand: [104, 16] }, { load: "handle", lever: [160, 44], ...SEAT, posts: [...SEAT.posts, [160, 44, 160, 138]] }),
+  upright_row: front(
+    { shoulderY: 35, hipY: 77, hand: [10, 77], foot: [12, 134] },
+    { shoulderY: 35, hipY: 77, hand: [10, 44], foot: [12, 134] },
+    { load: "barbell" },
+  ),
+  cable_lateral_raise: front(
+    { shoulderY: 35, hipY: 77, hand: [20, 77], foot: [12, 134] },
+    { shoulderY: 35, hipY: 77, hand: [57, 34], foot: [12, 134] },
+    { load: "handle", cable: [88, 128], posts: CABLE_POSTS },
+  ),
+  reverse_pec_deck: front(CLOSED, OPEN, FRONT_SEAT),
+  push_press: side({ hip: [92, 85], lean: 2, hand: [103, 40], foot: FOOT }, { ...STAND, hand: [101, -6] }, { load: "plate" }),
+  landmine_press: side({ ...STAND, lean: 8, hand: [118, 42] }, { ...STAND, lean: 8, hand: [134, 10] }, { load: "plate", lever: [186, 134] }),
+  handstand_push_up: side(
+    { hip: [104, 53], lean: 180, hand: [110, 134], leg: [180, 180] },
+    { hip: [104, 71], lean: 180, hand: [110, 134], leg: [180, 180] },
+    { posts: [[88, -18, 88, 138]] },
+  ),
+  close_grip_bench: flatPress("plate"),
+  incline_dumbbell_curl: side({ ...INCLINE, arm: [4, 6] }, { ...INCLINE, arm: [8, 142] }, { load: "dumbbell", ...INCLINE_BENCH }),
+  concentration_curl: side(
+    { hip: [74, 100], lean: 42, arm: [14, 18], foot: [106, 134] },
+    { hip: [74, 100], lean: 42, arm: [14, 150], foot: [106, 134] },
+    { load: "dumbbell", pads: [[54, 111, 88, 111]], posts: [[62, 114, 62, 138], [80, 114, 80, 138]] },
+  ),
+  cable_curl: side({ ...STAND, arm: [2, 14] }, { ...STAND, arm: [10, 142] }, { load: "bar", ...LOW_PULLEY }),
+  triceps_kickback: side({ ...BENT, lean: 70, arm: [-74, 0] }, { ...BENT, lean: 70, arm: [-74, -78] }, { load: "dumbbell" }),
+  reverse_curl: curl("plate"),
+  ez_bar_curl: curl("plate"),
+  machine_biceps_curl: side(
+    { hip: [74, 100], lean: 16, arm: [52, 60], foot: [100, 134] },
+    { hip: [74, 100], lean: 16, arm: [52, 165], foot: [100, 134] },
+    { load: "handle", lever: [106, 76], pads: [[60, 111, 88, 111], [94, 70, 116, 87]], posts: [[74, 114, 74, 138], [108, 86, 108, 138]] },
+  ),
+  wrist_curl: side(
+    { hip: [76, 100], lean: 26, arm: [10, 78], foot: [106, 134] },
+    { hip: [76, 100], lean: 26, arm: [10, 104], foot: [106, 134] },
+    { load: "plate", pads: [[58, 111, 90, 111]], posts: [[66, 114, 66, 138], [82, 114, 82, 138]] },
+  ),
+  close_grip_push_up: side(
+    { hip: [100.7, 110.3], lean: 67.5, hand: [138, 134], foot: [48, 132] },
+    { hip: [104.6, 125], lean: 83, hand: [138, 134], foot: [48, 132] },
+  ),
+  farmers_walk: side(
+    { hip: [98, 79], lean: 0, grip: GRIP_SIDES, foot: [112, 133], foot2: [82, 132] },
+    { hip: [98, 79], lean: 0, grip: GRIP_SIDES, foot: [82, 132], foot2: [112, 133] },
+    { load: "dumbbell" },
+  ),
+  hanging_leg_raise: side({ hip: [100, 78], lean: 0, hand: [100, -6], leg: [4, -8] }, { hip: [98, 77], lean: -6, hand: [100, -6], leg: [92, 88] }, HANG_BAR),
+  cable_crunch: side({ ...KNEEL, lean: 12, grip: [12, -12] }, { ...KNEEL, lean: 78, grip: [14, 4] }, { load: "handle", cable: [150, -18], posts: [[172, -18, 172, 138], [150, -18, 172, -18]] }),
+  sit_up: side(
+    { hip: [98, 129], lean: -90, grip: [-9, -7], foot: [134, 134] },
+    { hip: [98, 127], lean: 6, grip: [6, -10], foot: [134, 134] },
+  ),
+  side_plank: side(
+    { hip: [100, 115], lean: 73, hand: [156, 133], hand2: [140, 62], foot: [46, 132] },
+    { hip: [100, 113], lean: 73, hand: [156, 133], hand2: [140, 60], foot: [46, 132] },
+  ),
+  ab_wheel: side(
+    { hip: [78, 104.1], lean: 75, leg: [-16, -90], hand: [126, 129] },
+    { hip: [95.6, 118.4], lean: 82, leg: [-62, -90], hand: [172, 129] },
+    { load: "ball" },
+  ),
+  bicycle_crunch: side(
+    { hip: [98, 129], lean: -58, grip: [-5, -13], foot: [112, 98], foot2: [152, 116] },
+    { hip: [98, 129], lean: -58, grip: [-5, -13], foot: [152, 116], foot2: [112, 98] },
+  ),
+  dead_bug: side(
+    { hip: [98, 129], lean: -90, hand: [58, 88], hand2: [58, 88], foot: [127, 100], foot2: [127, 100] },
+    { hip: [98, 129], lean: -90, hand: [58, 88], hand2: [18, 116], foot: [127, 100], foot2: [153, 120] },
+  ),
+  cable_wood_chop: front(
+    { shoulderY: 35, hipY: 77, hand: [17, 8], foot: [18, 134] },
+    { shoulderY: 37, hipY: 79, hand: [-14, 71], foot: [18, 134] },
+    { load: "handle", together: true, cable: [86, -14], posts: [[186, -18, 186, 138]] },
+  ),
+  pallof_press: side({ ...STAND, hand: [110, 52] }, { ...STAND, hand: [139, 42] }, { load: "handle", cable: [184, 46], posts: [[184, -18, 184, 138]] }),
+  dumbbell_side_bend: front(
+    { shoulderY: 35, hipY: 77, hand: [20, 77], foot: [12, 134], sway: -3 },
+    { shoulderY: 38, hipY: 77, hand: [20, 80], foot: [12, 134], sway: 16 },
+    { load: "dumbbell" },
+  ),
 };
 
 /** What to look at in the movement, in a few words. */
@@ -290,6 +519,77 @@ export const CUES: Readonly<Record<string, string>> = {
   crunch: "Lift your shoulders off the floor",
   leg_raise: "Lift straight legs, lower slowly",
   russian_twist: "Lean back, turn from side to side",
+  decline_barbell_bench: "Lower to your lower chest, then press up",
+  decline_dumbbell_press: "Lower beside your lower chest, then press up",
+  machine_chest_press: "Back on the pad, push the handles forward",
+  pec_deck: "Bring the handles together, open slowly",
+  incline_dumbbell_fly: "Bench tilted up, open wide, then close",
+  smith_bench: "Bar over your chest, lower, then press up",
+  smith_incline_bench: "Bar over your upper chest, lower, then press",
+  incline_push_up: "Hands on the bench, body straight",
+  decline_push_up: "Feet on the bench, chest to the floor",
+  dumbbell_pullover: "Lower behind your head, then pull back over",
+  dand: "From hips high, sweep low, then chest up",
+  back_extension: "Bend at your hips, rise until you're straight",
+  straight_arm_pulldown: "Arms nearly straight, pull to your thighs",
+  seated_machine_row: "Chest on the pad, pull your elbows back",
+  close_grip_lat_pulldown: "Hands close, pull to your upper chest",
+  rack_pull: "Start at knee height, flat back, stand",
+  pendlay_row: "Start each rep on the floor, pull to your chest",
+  chest_supported_row: "Chest on the bench, pull to your sides",
+  good_morning: "Bar on your back, push your hips back",
+  trap_bar_deadlift: "Stand inside the bar, push the floor away",
+  muscle_up: "Pull up fast, then push over the bar",
+  power_clean: "Stand up fast, catch the bar on your shoulders",
+  bulgarian_split_squat: "Back foot on the bench, drop straight down",
+  hack_squat: "Back on the pad, bend, then push up",
+  goblet_squat: "Hold it at your chest, sit down, then stand",
+  sumo_deadlift: "Feet wide, hands inside your knees, stand",
+  stiff_legged_deadlift: "Legs nearly straight, hips back, flat back",
+  hip_abduction: "Push your knees apart, close slowly",
+  hip_adduction: "Squeeze your knees together, open slowly",
+  step_up: "Whole foot on the bench, stand up on it",
+  seated_calf_raise: "Weight on your knees, lift your heels",
+  smith_squat: "Feet slightly forward, sit down, then stand",
+  walking_lunge: "Step forward, drop your back knee, step again",
+  glute_kickback: "Push one leg back, keep your back still",
+  cable_pull_through: "Hips back, then push them forward to stand",
+  single_leg_romanian_deadlift: "One leg goes back as you lean forward",
+  nordic_curl: "Feet held, lean forward as slowly as you can",
+  pistol_squat: "One leg out in front, sit down on the other",
+  baithak: "Squat onto your toes, arms swing back",
+  kettlebell_swing: "Push your hips forward, arms stay loose",
+  box_jump: "Land softly, stand up, then step down",
+  burpee: "Down to a push-up, back up, then jump",
+  arnold_press: "Start palms facing you, turn as you press",
+  machine_shoulder_press: "Back on the pad, press overhead",
+  upright_row: "Pull up along your body, elbows out",
+  cable_lateral_raise: "Lift out to shoulder height, lower slowly",
+  reverse_pec_deck: "Face the pad, open your arms wide",
+  push_press: "Dip your knees, then drive the bar overhead",
+  landmine_press: "Press the end of the bar up and forward",
+  handstand_push_up: "Against a wall, lower your head to the floor",
+  close_grip_bench: "Hands shoulder width, elbows close",
+  incline_dumbbell_curl: "Lean back, arms hang down, curl up",
+  concentration_curl: "Elbow on your thigh, curl up slowly",
+  cable_curl: "Keep your elbows still, curl up",
+  triceps_kickback: "Upper arm still, straighten your elbow back",
+  reverse_curl: "Palms down, elbows still, curl up",
+  ez_bar_curl: "Hands on the angled grips, curl up",
+  machine_biceps_curl: "Arms on the pad, curl the handles up",
+  wrist_curl: "Forearms on your thighs, move only your wrists",
+  close_grip_push_up: "Hands close together, elbows by your sides",
+  farmers_walk: "Stand tall and walk. One length is one rep",
+  hanging_leg_raise: "Hang still, lift your legs, lower slowly",
+  cable_crunch: "Kneel, curl your chest towards your hips",
+  sit_up: "Sit all the way up, lower slowly",
+  side_plank: "On one forearm, body straight, hold",
+  ab_wheel: "Roll out as far as your back stays flat",
+  bicycle_crunch: "Elbow to the opposite knee, switch sides",
+  dead_bug: "Lower back down, opposite arm and leg out",
+  cable_wood_chop: "Pull down across your body, turn your chest",
+  pallof_press: "Press out and don't let the cable turn you",
+  dumbbell_side_bend: "Lean to one side, then stand straight",
 };
 
 export interface Joints {
@@ -364,11 +664,14 @@ export function sideJoints(move: SideMove, t: number): Joints & { hand2?: Point;
 export function frontJoints(move: FrontMove, t: number, flip: 1 | -1): Joints {
   const { from, to } = move;
   const x = 100;
-  const shoulder: Point = [x + 14 * flip, mix(from.shoulderY, to.shoulderY, t) + 2];
+  const sway = mix(from.sway ?? 0, to.sway ?? 0, t);
+  // The side it leans to drops, and the other one rises.
+  const drop = sway * flip * 0.4;
+  const shoulder: Point = [x + 14 * flip + sway, mix(from.shoulderY, to.shoulderY, t) + 2 + drop];
   const hip: Point = [x + 7 * flip, mix(from.hipY, to.hipY, t)];
   const hand = mixPoint(from.hand, to.hand, t)!;
   const foot = mixPoint(from.foot, to.foot, t)!;
-  const target: Point = move.together ? [x + hand[0], hand[1]] : [x + hand[0] * flip, hand[1]];
+  const target: Point = move.together ? [x + hand[0], hand[1]] : [x + hand[0] * flip + sway, hand[1] + drop];
   const arms = reach(shoulder, target, BODY.upperArm, BODY.forearm, flip === 1 ? -1 : 1);
   const legs = reach(hip, [x + foot[0] * flip, foot[1]], BODY.thigh, BODY.shin, flip === 1 ? -1 : 1);
   return { shoulder, hip, elbow: arms.joint, hand: arms.end, knee: legs.joint, foot: legs.end };
