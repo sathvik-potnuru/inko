@@ -1,6 +1,7 @@
 import type { CommandContext } from "@inko/shared";
 import { checkActions, looksLikeNewSet, type CheckResult } from "./actions/check";
 import { exercisesNamed, withListedNames } from "./actions/names";
+import { numbersSaid } from "./actions/numbers";
 import type { RawAction } from "./actions/tools";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
 import { soundsRight } from "./sarvam/prism";
@@ -52,7 +53,7 @@ export async function understand(
       );
     }
   }
-  raw = withoutEmptyRepeats(raw.map(joinSplitSets));
+  raw = withSaidRoles(withoutEmptyRepeats(raw.map(joinSplitSets)), sentence);
   const result = checkActions(raw, sentence, last);
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
@@ -114,4 +115,38 @@ function joinSplitSets(action: RawAction): RawAction {
     } else groups.push(group);
   }
   return { ...action, groups };
+}
+
+// A number with its unit right after it: "15 kilos", "35 reps", "barah kilo". The
+// number is one word, digits or a number word, which numbersSaid reads.
+const WEIGHT_SAID = /([\p{L}\p{M}\d.]+)\s*(kgs?|kilos?|kilograms?|किलो|lbs?|pounds?)(?![\p{L}\p{M}])/giu;
+const REPS_SAID = /([\p{L}\p{M}\d]+)\s*(reps?|repetitions?|रेप्स|रेप|baar|times)(?![\p{L}\p{M}])/giu;
+
+/** The number in one word, or null if it isn't one. */
+function numberIn(word: string): number | null {
+  const found = numbersSaid(word);
+  return found.length === 1 ? found[0]! : null;
+}
+
+/**
+ * Puts each number where the speaker said it goes, for one plain set.
+ *
+ * With high reps, 105B swapped "15 kilos, 35 reps" into 35 kg × 15, or made two
+ * sets of it. Prism caught it, so Inko asked again and again. When the sentence
+ * has just one weight and one reps count, each with its unit next to it, and no
+ * other number, our code knows the set without guessing. "Twenty five kilo" has
+ * two words, so its "five" doesn't match the 25 that was said, and 105B decides.
+ */
+function withSaidRoles(raw: RawAction[], sentence: string): RawAction[] {
+  const logs = raw.filter((action) => action.type === "log_sets");
+  if (raw.length !== 1 || logs.length !== 1) return raw;
+  const weights = [...sentence.matchAll(WEIGHT_SAID)];
+  const reps = [...sentence.matchAll(REPS_SAID)];
+  if (weights.length !== 1 || reps.length !== 1) return raw;
+  const weight = numberIn(weights[0]![1]!);
+  const count = numberIn(reps[0]![1]!);
+  const said = numbersSaid(sentence).sort((a, b) => a - b);
+  if (weight === null || count === null || said.length !== 2 || said.join() !== [weight, count].sort((a, b) => a - b).join()) return raw;
+  const unit = /^(lbs?|pounds?)$/i.test(weights[0]![2]!) ? "lb" : "kg";
+  return [{ ...logs[0]!, groups: [{ sets: 1, reps: count, weight, unit }] }];
 }

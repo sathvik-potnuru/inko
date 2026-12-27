@@ -69,3 +69,25 @@ it("carries a weight said once to the sets after it", async () => {
   const result = await run("60 kilo, 10, 8, 6", BENCH_OPEN, fakeSarvam(pyramid));
   expect(result).toMatchObject({ actions: [{ groups: [{ reps: 10, weight_kg: 60 }, { reps: 8, weight_kg: 60 }, { reps: 6, weight_kg: 60 }] }], question: null });
 });
+
+it.each([
+  ["swapped", [{ sets: 1, reps: 15, weight: 35, unit: "kg" }]],
+  ["split in two", [{ sets: 1, reps: 15, weight: null, unit: null }, { sets: 1, reps: 35, weight: null, unit: null }]],
+])("puts the numbers where the speaker said when 105B %s them", async (_how, groups) => {
+  const result = await run("15 kilos, 35 reps.", { ...EMPTY_CONTEXT, open_exercise: "cable_crossover" }, fakeSarvam(["log_sets", { exercise_id: "cable_crossover", mode: "add", groups }]));
+  expect(result).toEqual({
+    actions: [{ type: "log_sets", exercise_id: "cable_crossover", mode: "add", groups: [{ sets: 1, reps: 35, weight_kg: 15 }] }],
+    question: null,
+  });
+});
+
+it("leaves a sentence with more numbers to 105B", async () => {
+  const sets = ["log_sets", { exercise_id: "flat_barbell_bench", mode: "add", groups: [{ sets: 3, reps: 10, weight: 60, unit: "kg" }] }] as [string, object];
+  expect(await run("3 sets, 60 kilo, 10 reps", BENCH_OPEN, fakeSarvam(sets))).toMatchObject({ actions: [{ groups: [{ sets: 3, reps: 10, weight_kg: 60 }] }] });
+});
+
+it("reads number words next to their units too", async () => {
+  const swapped = ["log_sets", { exercise_id: "cable_crossover", mode: "add", groups: [{ sets: 1, reps: 12, weight: 8, unit: "kg" }] }] as [string, object];
+  const result = await run("barah kilo aath reps", { ...EMPTY_CONTEXT, open_exercise: "cable_crossover" }, fakeSarvam(swapped));
+  expect(result).toMatchObject({ actions: [{ groups: [{ sets: 1, reps: 8, weight_kg: 12 }] }], question: null });
+});
