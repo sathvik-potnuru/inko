@@ -167,7 +167,9 @@ server. The plan behind accounts and the voice server is
 
 **Live now:** the web app is at https://inko-gym.pages.dev (Cloudflare Pages project
 `inko-gym`) and the voice server at https://inko-api.inko-gym.workers.dev (Worker
-`inko-api`). `npm run deploy:web` and `npm run deploy:api` update them from your computer.
+`inko-api`). GitHub Actions
+(`.github/workflows/deploy.yml`) tests and deploys both when `main` changes.
+`npm run deploy:web` and `npm run deploy:api` do it from your computer.
 
 See the README. In short: `npm install`, then `npm run dev:mobile` for the app
 (press `w` for web) and `npm run dev:api` for the voice server.
