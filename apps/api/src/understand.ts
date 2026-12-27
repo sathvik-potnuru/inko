@@ -1,5 +1,5 @@
 import type { CommandContext } from "@inko/shared";
-import { checkActions, looksLikeNewSet, type CheckResult } from "./actions/check";
+import { checkActions, looksLikeNewSet, saysAnother, type CheckResult } from "./actions/check";
 import { couldMean, exercisesNamed, withListedNames } from "./actions/names";
 import { numbersSaid } from "./actions/numbers";
 import type { RawAction } from "./actions/tools";
@@ -39,13 +39,17 @@ export async function understand(
   { doubleCheck = false, onScore, ...options }: UnderstandOptions,
 ): Promise<CheckResult> {
   const forModel = withListedNames(sentence);
-  let raw = await chooseActions(forModel, { ...options, context });
+  const tidy = (actions: RawAction[]) =>
+    withNamedExercise(withSaidRoles(withoutEmptyRepeats(actions.map(joinSplitSets)), sentence), sentence);
+  let raw = tidy(await chooseActions(forModel, { ...options, context }));
   const last = context.last_command?.exercise_id ?? null;
   // While Inko waits for the reps, "bench 8 reps" really is about the last set.
   const waitingFor = context.inko_just_asked ? last : null;
-  if (looksLikeNewSet(raw, sentence, waitingFor, last)) {
+  const again = last !== null && waitingFor === null ? asCorrection(raw, sentence, last) : null;
+  if (again) raw = again;
+  else if (looksLikeNewSet(raw, sentence, waitingFor, last)) {
     const sameExercise = meansLastExercise(raw, sentence, last) ? last : null;
-    raw = await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } });
+    raw = tidy(await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } }));
     if (looksLikeNewSet(raw, sentence, null, last)) return { actions: [], question: "unclear" };
     if (sameExercise) {
       raw = raw.map((action) =>
@@ -53,7 +57,6 @@ export async function understand(
       );
     }
   }
-  raw = withNamedExercise(withSaidRoles(withoutEmptyRepeats(raw.map(joinSplitSets)), sentence), sentence);
   const result = checkActions(raw, sentence, last);
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
@@ -129,7 +132,8 @@ function numberIn(word: string): number | null {
 }
 
 /**
- * Puts each number where the speaker said it goes, for one plain set.
+ * Puts each number where the speaker said it goes, for one plain set or a
+ * correction of one.
  *
  * With high reps, 105B swapped "15 kilos, 35 reps" into 35 kg × 15, or made two
  * sets of it. Prism caught it, so Inko asked again and again. When the sentence
@@ -138,8 +142,8 @@ function numberIn(word: string): number | null {
  * two words, so its "five" doesn't match the 25 that was said, and 105B decides.
  */
 function withSaidRoles(raw: RawAction[], sentence: string): RawAction[] {
-  const logs = raw.filter((action) => action.type === "log_sets");
-  if (raw.length !== 1 || logs.length !== 1) return raw;
+  const [only] = raw;
+  if (raw.length !== 1 || (only?.type !== "log_sets" && only?.type !== "fix_last")) return raw;
   const weights = [...sentence.matchAll(WEIGHT_SAID)];
   const reps = [...sentence.matchAll(REPS_SAID)];
   if (weights.length !== 1 || reps.length !== 1) return raw;
@@ -148,7 +152,8 @@ function withSaidRoles(raw: RawAction[], sentence: string): RawAction[] {
   const said = numbersSaid(sentence).sort((a, b) => a - b);
   if (weight === null || count === null || said.length !== 2 || said.join() !== [weight, count].sort((a, b) => a - b).join()) return raw;
   const unit = /^(lbs?|pounds?)$/i.test(weights[0]![2]!) ? "lb" : "kg";
-  return [{ ...logs[0]!, groups: [{ sets: 1, reps: count, weight, unit }] }];
+  if (only.type === "fix_last") return [{ ...only, reps: count, weight, unit }];
+  return [{ ...only, groups: [{ sets: 1, reps: count, weight, unit }] }];
 }
 
 /**
@@ -167,4 +172,28 @@ function withNamedExercise(raw: RawAction[], sentence: string): RawAction[] {
   const log = logs[0]!;
   if (log.exercise_id === id || (log.exercise_id !== "unclear" && couldMean(id, log.exercise_id))) return raw;
   return [{ ...log, exercise_id: id }];
+}
+
+/**
+ * Reads one set said during the rest as a correction of the last one.
+ *
+ * The app sends the last entry only while the rest timer runs with that exercise
+ * open (or while Inko waits for the reps, which isn't handled here). Then saying
+ * the weight and reps again fixes that set: "15 kilo, 35 reps". Once the rest is
+ * over the app leaves it out, so the same words are a new set.
+ *
+ * Naming an exercise, even the same one ("Squat 70 kilo"), or asking for another
+ * set ("ek aur"), is still new: that's how people start the next set. A change
+ * 105B already made (fix_last) is left to looksLikeNewSet.
+ *
+ * @returns the correction, or null if the sentence isn't one
+ */
+function asCorrection(raw: RawAction[], sentence: string, last: string): RawAction[] | null {
+  if (saysAnother(sentence) || exercisesNamed(sentence).length > 0) return null;
+  const [only] = raw;
+  if (!only || raw.length !== 1 || only.type !== "log_sets" || only.groups.length !== 1) return null;
+  const group = only.groups[0]!;
+  if (group.sets !== 1 || (group.reps === null && group.weight === null)) return null;
+  if (only.exercise_id !== last && only.exercise_id !== "unclear") return null;
+  return [{ type: "fix_last", which: "last_set", exercise_id: null, sets: null, reps: group.reps, weight: group.weight, unit: group.unit }];
 }

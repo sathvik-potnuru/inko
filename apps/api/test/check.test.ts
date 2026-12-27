@@ -269,11 +269,3 @@ describe("a new set must not replace the last one", () => {
   });
 });
 
-it("reads a whole set said during the rest as a new set, not a change", () => {
-  const fix = { type: "fix_last", which: "all", exercise_id: null, sets: null, reps: 15, weight: 13, unit: "kg" } as const;
-  expect(looksLikeNewSet([fix], "13 kilos, 15 reps")).toBe(true);
-  expect(looksLikeNewSet([fix], "nahi, 13 kilo 15 reps")).toBe(false);
-  expect(looksLikeNewSet([{ ...fix, reps: null }], "13 kilo tha")).toBe(false);
-  // While Inko waits for the reps, it's the answer.
-  expect(looksLikeNewSet([fix], "13 kilos, 15 reps", "lateral_raise")).toBe(false);
-});

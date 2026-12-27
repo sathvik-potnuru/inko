@@ -1,5 +1,5 @@
 import type { CommandContext } from "@inko/shared";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { exercisesNamed } from "../src/actions/names";
 import { EMPTY_CONTEXT } from "../src/sarvam/llm";
 import { understand } from "../src/understand";
@@ -101,4 +101,32 @@ it("keeps 105B's pick when the name said could mean it", async () => {
   // After incline bench, "bench" usually means incline bench again.
   const result = await run("bench 60 kilo 8 reps", BENCH_OPEN, fakeSarvam(logSets("incline_barbell_bench", 8, 60)));
   expect(result).toMatchObject({ actions: [{ exercise_id: "incline_barbell_bench" }], question: null });
+});
+
+describe("during the rest", () => {
+  const RESTING: CommandContext = { ...EMPTY_CONTEXT, open_exercise: "cable_crossover", last_command: { exercise_id: "cable_crossover", sets_added: 1 } };
+  const said = (exercise_id = "cable_crossover") =>
+    ["log_sets", { exercise_id, mode: "add", groups: [{ sets: 1, reps: 35, weight: 15, unit: "kg" }] }] as [string, object];
+
+  it("reads the weight and reps said again as a correction of the last set", async () => {
+    expect(await run("15 kilos, 35 reps.", RESTING, fakeSarvam(said()))).toEqual({
+      actions: [{ type: "fix_last", which: "last_set", exercise_id: null, sets: null, reps: 35, weight_kg: 15 }],
+      question: null,
+    });
+  });
+
+  it("reads the same words as a new set once the rest is over", async () => {
+    const result = await run("15 kilos, 35 reps.", { ...RESTING, last_command: null }, fakeSarvam(said()));
+    expect(result).toMatchObject({ actions: [{ type: "log_sets", exercise_id: "cable_crossover" }], question: null });
+  });
+
+  it("goes to another exercise when one is named", async () => {
+    const result = await run("Dumbbell curls, 15 kilos, 35 reps", RESTING, fakeSarvam(said("dumbbell_curl")));
+    expect(result).toMatchObject({ actions: [{ type: "log_sets", exercise_id: "dumbbell_curl" }], question: null });
+  });
+
+  it("adds a set when asked for another one", async () => {
+    const result = await run("ek aur set, 15 kilos, 35 reps", RESTING, fakeSarvam(said()));
+    expect(result).toMatchObject({ actions: [{ type: "log_sets" }], question: null });
+  });
 });

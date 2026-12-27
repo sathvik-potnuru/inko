@@ -226,20 +226,15 @@ export function looksLikeNewSet(
   const text = sentence.normalize("NFC");
   const named = exercisesNamed(text);
   const corrections = [text.search(CHANGE), text.search(CORRECTION)].filter((at) => at >= 0);
-  if (corrections.length === 0) return ANOTHER.test(text) || named.some((id) => id !== waitingFor) || wholeSet(raw, waitingFor);
+  if (corrections.length === 0) return ANOTHER.test(text) || named.some((id) => id !== waitingFor);
 
   if (lastExerciseId === null || named.some((id) => couldMean(id, lastExerciseId))) return false;
   return exercisesNamed(text.slice(0, Math.min(...corrections))).length > 0;
 }
 
-/**
- * True if a change gives both the weight and the reps, as in "13 kilo, 15 reps".
- * That's how a new set sounds. Someone fixing the last set says so ("nahi") or
- * gives the one number that was wrong ("65 kilo tha"). While Inko waits for the
- * reps, a whole set is still the answer.
- */
-function wholeSet(raw: RawAction[], waitingFor: string | null): boolean {
-  return waitingFor === null && raw.some((action) => action.type === "fix_last" && action.reps !== null && action.weight !== null);
+/** True if the sentence asks for another set: "10 more reps", "ek aur set". */
+export function saysAnother(sentence: string): boolean {
+  return ANOTHER.test(sentence.normalize("NFC"));
 }
 
 /** Splits at commas and full stops, but not inside a number such as 7.5. */
