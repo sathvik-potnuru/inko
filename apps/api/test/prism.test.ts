@@ -128,3 +128,9 @@ it.each([
   expect(((await response.json()) as { question?: string | null }).question).toBe(question);
   expect(sarvam).toHaveBeenCalledTimes(requests);
 });
+
+it("doesn't name an exercise nobody said, when it's the one on the screen", async () => {
+  const fetchFn = prism(0.9);
+  await soundsRight("12 kilo 8 reps ho gaye", [log([{ sets: 1, reps: 8, weight_kg: 12 }], "barbell_row")], { ...EMPTY_CONTEXT, open_exercise: "barbell_row" }, { apiKey: "test-key", fetchFn });
+  expect(sent(fetchFn).questions.meant.instructions).toContain('"Add new, already done: the exercise on the screen: 1 set, 12 kg, 8 reps"');
+});

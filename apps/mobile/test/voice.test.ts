@@ -166,6 +166,13 @@ describe("fixing and undoing", () => {
   });
 });
 
+it("tells the server which exercise is open, but not one it doesn't know", () => {
+  expect(voiceContext(push(), [], "bench").open_exercise).toBe("flat_barbell_bench");
+  expect(voiceContext(push(), []).open_exercise).toBeNull();
+  const custom = { ...push(), exercises: [{ ...push().exercises[0]!, exerciseId: "custom_band_pull" }] };
+  expect(voiceContext(custom, [], "bench").open_exercise).toBeNull();
+});
+
 it("says goals and summaries aren't ready instead of ignoring them", () => {
   for (const action of [
     { type: "set_goal", kind: "week_days", exercise_id: null, target: 4 },

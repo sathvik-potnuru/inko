@@ -1,5 +1,6 @@
 import { EXERCISES, type Action, type CommandContext } from "@inko/shared";
 import { z } from "zod";
+import { exercisesNamed } from "../actions/names";
 import { postToSarvam, type SarvamOptions } from "./client";
 
 /**
@@ -49,8 +50,13 @@ function waitsForReps(actions: Action[]): boolean {
   return actions.every((action) => action.type === "log_sets" && action.groups.every((group) => group.reps === null));
 }
 
-/** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
-function inWords(action: Action, last: string): string {
+/**
+ * What the app would save, in plain words. Our tests used exactly these, so test again after changing them.
+ *
+ * @param onScreen true if the sentence names no exercise, so a set is for the one on the screen.
+ *   Prism can't check a name nobody said, and doubted right entries when it saw one.
+ */
+function inWords(action: Action, last: string, onScreen = false): string {
   switch (action.type) {
     case "log_sets": {
       const groups = action.groups.map(({ sets, reps, weight_kg }) =>
@@ -60,7 +66,7 @@ function inWords(action: Action, last: string): string {
           reps === null ? "reps not said" : `${reps} reps${sets > 1 ? " each" : ""}`,
         ].join(", "),
       );
-      const { name } = exercise(action.exercise_id);
+      const name = onScreen ? "the exercise on the screen" : exercise(action.exercise_id).name;
       return `${action.mode === "add" ? `Add new, already done: ${name}:` : `Set today's total for ${name} to:`} ${groups.join("; then ")}`;
     }
     case "fix_last": {
@@ -100,7 +106,8 @@ export async function soundsRight(
 ): Promise<boolean> {
   if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
-  const entry = actions.map((action) => inWords(action, last)).join(". AND ");
+  const onScreen = Boolean(context.open_exercise) && exercisesNamed(sentence).length === 0;
+  const entry = actions.map((action) => inWords(action, last, onScreen)).join(". AND ");
   try {
     const response = await postToSarvam(
       "/v2/systemone",

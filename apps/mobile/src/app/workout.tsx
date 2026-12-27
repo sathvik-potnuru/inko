@@ -548,7 +548,7 @@ function Dock({ current }: { current: WorkoutExercise | null }) {
   }, [listen, router]);
   const timer = resting ? <RestTimer /> : undefined;
   if (!voiceAvailable) return timer ?? null;
-  return <VoiceBar example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} />;
+  return <VoiceBar example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} openRowId={current?.id ?? null} />;
 }
 
 /** Counts down the rest between sets. Buzzes when it's time for the next set. Tap the time to skip. */

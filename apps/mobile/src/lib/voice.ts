@@ -66,8 +66,12 @@ const join = (parts: Reply[]): Reply => ({
 });
 const countsAsSet = (s: WorkoutSet) => s.done && s.type !== "warmup";
 
-/** What the server needs to know to understand the next sentence. */
-export function voiceContext(workout: Workout, history: VoiceEntry[]): CommandContext {
+/**
+ * What the server needs to know to understand the next sentence.
+ *
+ * @param openRowId the exercise open on the screen, so a set that names none is for it
+ */
+export function voiceContext(workout: Workout, history: VoiceEntry[], openRowId: string | null = null): CommandContext {
   const sets = new Map<string, number>();
   for (const e of workout.exercises) {
     // The server knows only the built-in exercises and refuses a request with any other id.
@@ -76,11 +80,13 @@ export function voiceContext(workout: Workout, history: VoiceEntry[]): CommandCo
     if (n > 0) sets.set(e.exerciseId, (sets.get(e.exerciseId) ?? 0) + n);
   }
   const entry = history.filter((h) => h.workoutId === workout.id).at(-1);
+  const open = workout.exercises.find((e) => e.id === openRowId);
   return {
     today: [...sets].slice(0, 50).map(([exercise_id, n]) => ({ exercise_id, sets: n })),
     goals: [],
     last_command: entry ? { exercise_id: entry.last.exerciseId, sets_added: entry.last.setIds.length } : null,
     inko_just_asked: entry?.needsReps ? "reps" : null,
+    open_exercise: open && !isCustom(open.exerciseId) ? open.exerciseId : null,
   };
 }
 

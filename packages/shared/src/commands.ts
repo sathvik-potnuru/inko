@@ -30,6 +30,12 @@ export interface CommandContext {
   last_command: { exercise_id: string; sets_added: number } | null;
   /** Set when Inko is waiting for a missing number. */
   inko_just_asked: "reps" | "weight" | null;
+  /**
+   * The exercise open on the screen, so "8 reps, 12 kilo" is for it. Null on the
+   * page for adding exercises, or for one the server doesn't know. Older apps
+   * don't send it.
+   */
+  open_exercise?: string | null;
 }
 
 /** Every problem the app needs to show a message for. */
