@@ -25,9 +25,11 @@ import { Button, Icon, IconButton, type IconName } from "./ui";
 
 /**
  * Kept outside the screen so Undo still works after shrinking the workout.
- * `lang` is the language last spoken, for messages before the next words are known.
+ * `lang` is the language of the last reply, or null before the first one. It's
+ * used for messages before the next words are known, and for sentences that could
+ * be in any language.
  */
-const useVoiceHistory = create<{ entries: VoiceEntry[]; lang: ReplyLang }>(() => ({ entries: [], lang: "en" }));
+const useVoiceHistory = create<{ entries: VoiceEntry[]; lang: ReplyLang | null }>(() => ({ entries: [], lang: null }));
 
 /** Problems where sending the same clip again can help. */
 const CAN_RETRY = new Set<string>(["sarvam_busy", "offline", "login_required"]);
@@ -67,7 +69,7 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
   const byItself = useRef(false);
   const heard = useVoiceHistory((st) => st.lang);
   const chosen = useStore((st) => st.language);
-  const lang = canReplyIn(chosen) ? chosen : heard;
+  const lang = canReplyIn(chosen) ? chosen : (heard ?? "en");
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -116,27 +118,22 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
   };
 
   const send = async (uri: string, workoutId: string) => {
-    const before = useStore.getState().active;
+    const { active: before, doubleCheck } = useStore.getState();
     if (before?.id !== workoutId) return;
     setNote(null);
     setThinking(true);
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries));
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries), doubleCheck);
     if (!mounted.current) return;
     setThinking(false);
 
+    const { transcript: words = "", lang: detected = null } = reply.ok ? reply.result : { transcript: reply.transcript };
     const picked = useStore.getState().language;
     // The language chosen on the sign-in page wins, if Inko can speak it.
-    const spoken: ReplyLang = canReplyIn(picked)
-      ? picked
-      : reply.ok
-      ? replyLanguage(reply.result.lang, reply.result.transcript)
-      : reply.transcript
-        ? replyLanguage(null, reply.transcript)
-        : useVoiceHistory.getState().lang;
-    useVoiceHistory.setState({ lang: spoken });
+    if (canReplyIn(picked)) useVoiceHistory.setState({ lang: picked });
+    else if (words) useVoiceHistory.setState((st) => ({ lang: replyLanguage(detected, words, st.lang) }));
+    const spoken = useVoiceHistory.getState().lang ?? "en";
     const text = VOICE_TEXT[spoken];
 
-    const words = reply.ok ? reply.result.transcript : (reply.transcript ?? "");
     if (handsFree && wantsToStop(words)) {
       setHandsFree(false);
       setNote({ text: text.handsFreeOff, tone: "good", heard: words });

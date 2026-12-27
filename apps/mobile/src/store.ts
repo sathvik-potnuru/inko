@@ -4,6 +4,7 @@
  * back. Each change to a workout, routine or profile also goes into
  * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background.
  */
+import type { Voice } from "@inko/shared";
 import { create } from "zustand";
 import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
 import { hasGoal } from "./lib/goals";
@@ -53,6 +54,12 @@ interface Data {
   plan: Plan | null;
   /** One that was just read and still has to be checked. */
   planDraft: Plan | null;
+  /** Whether Inko says its voice replies aloud. Belongs to this phone, like the theme. */
+  speakReplies: boolean;
+  /** The voice Inko speaks with. */
+  voice: Voice;
+  /** Whether Inko asks again when it isn't sure what was said. Belongs to this phone. */
+  doubleCheck: boolean;
 }
 
 /** Everything the store holds, for swapping it all at once (see db/persist.ts). */
@@ -140,6 +147,9 @@ export const INITIAL: Data = {
   posts: [],
   plan: null,
   planDraft: null,
+  speakReplies: true,
+  voice: "male",
+  doubleCheck: true,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

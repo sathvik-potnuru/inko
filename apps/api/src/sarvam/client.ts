@@ -38,11 +38,13 @@ export interface SarvamOptions {
   apiKey: string;
   /** Replaced in tests, so they need no internet, key or credits. */
   fetchFn?: typeof fetch;
+  /** How long to wait for each try. */
+  timeoutMs?: number;
+  /** 1 means a busy answer isn't tried again. */
+  tries?: 1 | 2;
 }
 
 interface RequestOptions extends SarvamOptions {
-  /** For sending a file, which takes longer than a few seconds of voice. */
-  timeoutMs?: number;
   /** Sarvam runs a request with the same key only once, so sending it twice isn't charged twice. */
   idempotencyKey?: string;
 }
@@ -75,7 +77,7 @@ async function request(
   method: "GET" | "POST",
   path: string,
   body: FormData | Record<string, unknown> | undefined,
-  { apiKey, fetchFn = fetch, timeoutMs = TIMEOUT_MS, idempotencyKey }: RequestOptions,
+  { apiKey, fetchFn = fetch, timeoutMs = TIMEOUT_MS, tries = 2, idempotencyKey }: RequestOptions,
 ): Promise<Response> {
   if (!apiKey) throw new SarvamError("voice_unavailable");
 
@@ -100,7 +102,7 @@ async function request(
   };
 
   let response = await send();
-  if (RETRYABLE_STATUSES.includes(response.status)) {
+  if (tries > 1 && RETRYABLE_STATUSES.includes(response.status)) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     response = await send();
   }

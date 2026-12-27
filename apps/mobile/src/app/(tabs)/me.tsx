@@ -9,8 +9,10 @@ import { deleteMyData, logOut } from "../../lib/account";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { confirm, notify } from "../../lib/platform";
+import { hush, say, unlockSpeaker } from "../../lib/speak";
 import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
-import { useStore } from "../../store";
+import { voiceAvailable } from "../../lib/voiceApi";
+import { useStore, type Store } from "../../store";
 import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
@@ -20,6 +22,14 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
 ];
+
+/** Changes the voice settings, then lets the person hear the result. */
+function setVoice(change: Partial<Pick<Store, "speakReplies" | "voice">>) {
+  useStore.setState(change);
+  if (!useStore.getState().speakReplies) return hush();
+  unlockSpeaker();
+  void say("Hi, I'm Inko. Bench, 60 kilos, 8 reps.", "en");
+}
 
 function syncText(status: SyncStatus, waiting: number): string {
   switch (status.state) {
@@ -41,6 +51,9 @@ export default function Me() {
   const profile = useStore((s) => s.profile);
   const injuries = useStore((s) => s.injuries);
   const theme = useStore((s) => s.theme);
+  const speakReplies = useStore((s) => s.speakReplies);
+  const voice = useStore((s) => s.voice);
+  const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
@@ -139,6 +152,38 @@ export default function Me() {
           </Section>
         </Cell>
         <Cell wide={6} medium={6}>
+          {voiceAvailable ? (
+            <>
+              <Section title="Spoken replies" bare fill={false}>
+                <View style={s.chips}>
+                  <Chip label="On" active={speakReplies} onPress={() => setVoice({ speakReplies: true })} />
+                  <Chip label="Off" active={!speakReplies} onPress={() => setVoice({ speakReplies: false })} />
+                </View>
+                <Text style={[font.small, { marginTop: space.sm }]}>
+                  {speakReplies ? "Inko says each voice reply aloud." : "Inko shows its replies but doesn't say them."}
+                </Text>
+              </Section>
+              {speakReplies ? (
+                <Section title="Inko's voice" bare fill={false}>
+                  <View style={s.chips}>
+                    <Chip label="Male" active={voice === "male"} onPress={() => setVoice({ voice: "male" })} />
+                    <Chip label="Female" active={voice === "female"} onPress={() => setVoice({ voice: "female" })} />
+                  </View>
+                </Section>
+              ) : null}
+              <Section title="Double-check my sets" bare fill={false}>
+                <View style={s.chips}>
+                  <Chip label="On" active={doubleCheck} onPress={() => useStore.setState({ doubleCheck: true })} />
+                  <Chip label="Off" active={!doubleCheck} onPress={() => useStore.setState({ doubleCheck: false })} />
+                </View>
+                <Text style={[font.small, { marginTop: space.sm }]}>
+                  {doubleCheck
+                    ? "If Inko isn't sure it understood you, it asks you to say it again."
+                    : "Inko asks less often, so check the numbers after you speak."}
+                </Text>
+              </Section>
+            </>
+          ) : null}
           <Section title="Appearance" bare fill={false}>
             <View style={s.chips}>
               {THEMES.map((t) => (

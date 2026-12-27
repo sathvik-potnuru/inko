@@ -3,7 +3,7 @@
  * app never talks to Sarvam itself: that needs a secret key, and anyone can
  * read a key out of an app.
  */
-import type { CommandContext, CommandError, CommandErrorCode, CommandResult, PlanError, PlanErrorCode, PlanResult, ReplyLang, SpeechRequest } from "@inko/shared";
+import type { CommandContext, CommandError, CommandErrorCode, CommandResult, PlanError, PlanErrorCode, PlanResult, SpeechRequest } from "@inko/shared";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
@@ -79,8 +79,9 @@ async function post(path: string, body: FormData | string, signal: AbortSignal):
  *
  * @param uri where the recorder saved the clip
  * @param context what the current workout already holds
+ * @param doubleCheck true to have Inko ask when it isn't sure what was meant
  */
-export async function sendClip(uri: string, context: CommandContext): Promise<VoiceReply> {
+export async function sendClip(uri: string, context: CommandContext, doubleCheck: boolean): Promise<VoiceReply> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   try {
@@ -88,6 +89,7 @@ export async function sendClip(uri: string, context: CommandContext): Promise<Vo
     form.append("id", newId());
     form.append("audio", await readClip(uri), Platform.OS === "web" ? "clip" : "clip.m4a");
     form.append("context", JSON.stringify(context));
+    form.append("double_check", doubleCheck ? "on" : "off");
     const response = await post("/v1/commands", form, stop.signal);
     const body = (await response.json()) as CommandResult | CommandError;
     if ("error" in body) return { ok: false, code: body.error.code, transcript: body.transcript };
@@ -134,13 +136,13 @@ export async function sendPlan(uri: string, type: "jpg" | "pdf", cancel: AbortSi
  * @param cancel stops the request when the reply isn't wanted any more
  * @returns the MP3, or null if it failed, was cancelled or took too long
  */
-export async function fetchSpeech(text: string, lang: ReplyLang, cancel: AbortSignal): Promise<ArrayBuffer | null> {
+export async function fetchSpeech(request: SpeechRequest, cancel: AbortSignal): Promise<ArrayBuffer | null> {
   const stop = new AbortController();
   const abort = () => stop.abort();
   const timer = setTimeout(abort, SPEECH_TIMEOUT_MS);
   cancel.addEventListener("abort", abort);
   try {
-    const response = await post("/v1/speech", JSON.stringify({ text, lang } satisfies SpeechRequest), stop.signal);
+    const response = await post("/v1/speech", JSON.stringify(request), stop.signal);
     return response.ok ? await response.arrayBuffer() : null;
   } catch {
     return null;

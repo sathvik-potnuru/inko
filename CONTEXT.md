@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 27 Dec 2026 (injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family). Branch: `voice-limits-ui-test`.
+Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family). Branch: `voice-limits-ui-test`.
 
 ---
 
@@ -43,7 +43,7 @@ Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works of
 Supabase (save_workout / save_routine functions, row-level security)
    ^
    |  later: the Hono server reads it for the buddy call
-Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul, Vision)
+Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 ```
 
 - **SQLite on the phone is the source of truth.** The app works with no
@@ -86,10 +86,10 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul, Vision)
 | 18 | First start | A separate welcome screen asks for a name and weekly goal before Home opens. |
 | 19 | Home views | Home's title ("inko") is a dropdown: **Home** (default) or **Community** (spaces for friends and family). The **sample people** (`src/lib/community.ts`) show only until they have a space, so made-up workouts never sit beside real ones. |
 | 20 | Font | Noto Sans, through `components/Text.tsx`: plain and easy to read, and English, Hindi and Telugu match. Telugu text uses Noto Sans Telugu automatically. The other scripts in the welcome greeting use the phone's own font. Import Text and TextInput from there, not from react-native. |
-| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. **Language** is chosen on the sign-in pages: English or 10 Indian languages. It changes the greeting, explanations and problems there (`src/lib/signInText.ts`), and stays on the phone. It isn't in Me yet. **Voice replies** use the chosen language if it's English, Hindi or Telugu. Otherwise they follow the language just spoken, and English for any other (`src/lib/voiceText.ts`). `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, and no Hindi or Telugu is spelled in English letters. |
+| 21 | Hindi script | Inko's Hindi messages are written in Devanagari, not English letters. Gym words (workout, set, reps, goal), buttons, labels and exercise names stay in English. **Language** is chosen on the sign-in pages: English or 10 Indian languages. It changes the greeting, explanations and problems there (`src/lib/signInText.ts`), and stays on the phone. It isn't in Me yet. **Voice replies** use the chosen language if it's English, Hindi or Telugu. Otherwise they follow the language just spoken, and English for any other (`src/lib/voiceText.ts`). A sentence that could be in any language ("Bench 60 kilo, 8 reps") keeps the language of the reply before it. `test/i18n.test.ts` checks this: every reply exists in each language and in its own script, no Hindi or Telugu is spelled in English letters, and no Hindi shows whether Inko is a man or a woman. |
 | 22 | Our own look | No set tables (Set / Previous / kg / Reps / tick) and no Duration / Volume / Sets strip: that's how Hevy looks. Sets are plain rows with the unit beside each number and no column headings. The current one is larger. One exercise fills the screen (`components/SetRows.tsx`). |
 | 23 | Finishing a set | A set needs its numbers first. If one is empty and there's none from last time, the Done button opens the keypad to ask for it. Pull-ups and dips can be done without a weight. |
-| 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Male voices, to match the Hindi. Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
+| 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Me has a switch to turn it off and a choice of a male or female voice, saved on the phone and not synced. Because of that choice, Inko's Hindi never uses "करता हूँ" or "करती हूँ". Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
 | 25 | Voice login and limits | Every voice request needs the person's Supabase token. **60 commands and 60 spoken replies a day** for each person, 1,500 of each for everyone, counted in a Cloudflare Durable Object. The day changes at 4 AM in India. If a setting is missing, the server refuses everyone. |
 | 26 | Logging out | Uploads first, then clears the phone. If something can't be uploaded, it asks. Guests have no log out button, because they couldn't get back in. |
 | 27 | Injuries | Chosen in Me, or said during a workout ("I have a shoulder injury", also in Hindi and Telugu). Inko marks exercises that load that part and asks before adding one, with "Add anyway". It never blocks, and it's general guidance, not medical advice (`src/lib/injuries.ts`). The list **stays on the phone**: not in Supabase, and it's cleared on log out. |
@@ -107,6 +107,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul, Vision)
 | 39 | Photos and posts | A finished workout's page has "Share it": up to 4 photos and a caption, posted to Community. **Posts are only on this device** (spaces show the workout, not its photos or caption), and every place that shows one says so. Photos are made smaller, which also removes their location. On a phone they're files in the app's folder (`src/lib/photos.ts`); in a browser they're in the database. One post per workout. Deleting the workout, logging out or deleting my data deletes them. |
 | 40 | Goals from a photo or PDF | "Upload your goals or roadmap" on Train. The server (`POST /v1/plans`) checks the file, then **Sarvam Vision** (Document AI, Extract) reads it. The person **checks every line before it's used**, and a line Inko isn't sure about asks for an exercise instead of guessing. The day's numbers become set goals. A plan with days of the week follows them, others go in order, and one with weeks runs once (`todaysDay` in `src/lib/plan.ts`). The plan stays on the phone. Up to 10 pages and 10 MB, **5 files a day** each and 50 for everyone (`USER_PLAN_LIMIT`, `TOTAL_PLAN_LIMIT`), because a page costs about ₹1. We don't keep the file; Sarvam keeps it for up to 8 days, and the page says so. |
 | 41 | Spaces | Community has spaces for **close friends** and **family** (`src/lib/spaces.ts`, `..._spaces.sql`). Members see each other's workouts: name, time, exercises, sets, volume and best set. **Never** notes, goals, photos, injuries or unfinished sets. Joining needs a 12-character code; the owner can change it or remove someone, which also changes it. Only workouts finished after joining are shown, and "Share my workouts here" can be turned off in each space. Nothing is copied: the feed reads the synced workouts, so an edit or delete shows everywhere. The app can't read these tables, only call functions that check membership. Up to 30 people in a space and 10 spaces each. Needs Supabase and the internet. A guest who signs in to another account leaves their spaces; deleting my data leaves them too. Nobody is notified yet. |
+| 42 | Double-check | After our own checks, Sarvam Prism scores how likely it is that we understood the set. Below 0.15, Inko asks instead of saving. Sets with no reps yet skip it, because Inko asks for the reps anyway. On by default, with a switch in Me, saved on the phone and not synced. If Prism is slow or down, the set is saved as usual. See `docs/sarvam/PRISM.md`. |
 
 ## App layout
 
@@ -128,7 +129,7 @@ screen and can be shrunk to a bar above the tabs.
 | Exercise library | Search, filter by muscle, create your own |
 | Exercise detail | How to do it, two-month stats with a chart, next-weight suggestion, all-time best, every past set |
 | Progress | Stat tiles, weekly volume chart, month calendar with the streak, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, injuries, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
+| Me | Name, weekly goal, injuries, spoken replies on or off, male or female voice, double-check on or off, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
 
 ---
 
@@ -138,11 +139,12 @@ screen and can be shrunk to a bar above the tabs.
 - "Start push one" / "start pull one" starts a saved routine by its name.
 - Routine names are said the way they're written: "start push one" → **Push 1**.
 - Inko speaks a short summary after a workout (Bulbul).
-- Spoken replies in the other eight languages. The language list and voice settings in Me, including a switch to turn spoken replies off.
+- Spoken replies in the other eight languages. The language list in Me.
 
 **App**
 - Voice for custom exercises, and a figure for them.
 - Google sign-in, confirming emails, and "forgot password" (needs our own email service).
+- Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
 - Supersets, plate calculator, warm-up calculator, body measurements.
 
 **Community, after sign-in**
@@ -162,6 +164,10 @@ it online on your own accounts: Supabase, the Cloudflare Pages web link
 (`npm run build:apk`, profiles in `apps/mobile/eas.json`), and the voice
 server. The plan behind accounts and the voice server is
 [LOGIN_AND_DEPLOY.md](docs/plan/LOGIN_AND_DEPLOY.md).
+
+**Live now:** the web app is at https://inko-gym.pages.dev (Cloudflare Pages project
+`inko-gym`) and the voice server at https://inko-api.inko-gym.workers.dev (Worker
+`inko-api`). `npm run deploy:web` and `npm run deploy:api` update them from your computer.
 
 See the README. In short: `npm install`, then `npm run dev:mobile` for the app
 (press `w` for web) and `npm run dev:api` for the voice server.

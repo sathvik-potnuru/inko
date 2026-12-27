@@ -59,7 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const speak = (authorization?: string, body: object = { text: "Set 1.", lang: "en" }) =>
+const speak = (authorization?: string, body: object = { text: "Set 1.", lang: "en", voice: "male" }) =>
   app.request(
     "/v1/speech",
     {

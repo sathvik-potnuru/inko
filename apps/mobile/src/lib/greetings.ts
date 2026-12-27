@@ -1,7 +1,7 @@
 /** Inko's hello on the welcome screen, English first. "set" stays in English, like everywhere in the app. */
 export const GREETINGS = [
   { lang: "en", name: "English", english: "English", hello: "Hi there!", lead: "I'm Inko, your gym buddy. I'll remember every set. You just lift." },
-  { lang: "hi", name: "हिन्दी", english: "Hindi", hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मैं याद रखूँगा, तुम बस लिफ़्ट करो।" },
+  { lang: "hi", name: "हिन्दी", english: "Hindi", hello: "नमस्ते!", lead: "मैं Inko हूँ, तुम्हारा जिम बडी। हर set मुझे याद रहेगा, तुम बस लिफ़्ट करो।" },
   { lang: "te", name: "తెలుగు", english: "Telugu", hello: "నమస్తే!", lead: "నేను Inko, నీ జిమ్ బడ్డీని. ప్రతి set నేను గుర్తుంచుకుంటాను, నువ్వు లిఫ్ట్ చెయ్యి చాలు." },
   { lang: "ta", name: "தமிழ்", english: "Tamil", hello: "வணக்கம்!", lead: "நான் Inko, உன் ஜிம் நண்பன். ஒவ்வொரு set-ஐயும் நான் நினைவில் வைத்துக்கொள்கிறேன், நீ தூக்கினால் போதும்." },
   { lang: "kn", name: "ಕನ್ನಡ", english: "Kannada", hello: "ನಮಸ್ಕಾರ!", lead: "ನಾನು Inko, ನಿನ್ನ ಜಿಮ್ ಗೆಳೆಯ. ಪ್ರತಿ set ನಾನು ನೆನಪಿಟ್ಟುಕೊಳ್ಳುತ್ತೇನೆ, ನೀನು ಲಿಫ್ಟ್ ಮಾಡಿದರೆ ಸಾಕು." },
