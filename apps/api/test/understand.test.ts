@@ -91,3 +91,14 @@ it("reads number words next to their units too", async () => {
   const result = await run("barah kilo aath reps", { ...EMPTY_CONTEXT, open_exercise: "cable_crossover" }, fakeSarvam(swapped));
   expect(result).toMatchObject({ actions: [{ groups: [{ sets: 1, reps: 8, weight_kg: 12 }] }], question: null });
 });
+
+it("uses the one exercise the sentence names when 105B picks another", async () => {
+  const result = await run("Dumbbell curls, 12 kilos, 12 reps, new exercise.", BENCH_OPEN, fakeSarvam(logSets("barbell_curl", 12, 12)));
+  expect(result).toMatchObject({ actions: [{ exercise_id: "dumbbell_curl" }], question: null });
+});
+
+it("keeps 105B's pick when the name said could mean it", async () => {
+  // After incline bench, "bench" usually means incline bench again.
+  const result = await run("bench 60 kilo 8 reps", BENCH_OPEN, fakeSarvam(logSets("incline_barbell_bench", 8, 60)));
+  expect(result).toMatchObject({ actions: [{ exercise_id: "incline_barbell_bench" }], question: null });
+});

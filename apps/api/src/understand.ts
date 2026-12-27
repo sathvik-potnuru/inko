@@ -1,6 +1,6 @@
 import type { CommandContext } from "@inko/shared";
 import { checkActions, looksLikeNewSet, type CheckResult } from "./actions/check";
-import { exercisesNamed, withListedNames } from "./actions/names";
+import { couldMean, exercisesNamed, withListedNames } from "./actions/names";
 import { numbersSaid } from "./actions/numbers";
 import type { RawAction } from "./actions/tools";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
@@ -53,7 +53,7 @@ export async function understand(
       );
     }
   }
-  raw = withSaidRoles(withoutEmptyRepeats(raw.map(joinSplitSets)), sentence);
+  raw = withNamedExercise(withSaidRoles(withoutEmptyRepeats(raw.map(joinSplitSets)), sentence), sentence);
   const result = checkActions(raw, sentence, last);
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
@@ -149,4 +149,22 @@ function withSaidRoles(raw: RawAction[], sentence: string): RawAction[] {
   if (weight === null || count === null || said.length !== 2 || said.join() !== [weight, count].sort((a, b) => a - b).join()) return raw;
   const unit = /^(lbs?|pounds?)$/i.test(weights[0]![2]!) ? "lb" : "kg";
   return [{ ...logs[0]!, groups: [{ sets: 1, reps: count, weight, unit }] }];
+}
+
+/**
+ * Uses the exercise the sentence names, when it names exactly one.
+ *
+ * 105B once logged "Dumbbell curls, 12 kilos, 12 reps" as barbell curl. Prism
+ * caught it, so Inko kept asking. Our matcher reads the longest name it finds,
+ * so "dumbbell curl" wins over "curl". A short name that could mean 105B's pick
+ * is left alone: after incline bench, people just say "bench".
+ */
+function withNamedExercise(raw: RawAction[], sentence: string): RawAction[] {
+  const named = [...new Set(exercisesNamed(sentence))];
+  const logs = raw.filter((action) => action.type === "log_sets");
+  if (named.length !== 1 || logs.length !== 1 || raw.length !== 1) return raw;
+  const id = named[0]!;
+  const log = logs[0]!;
+  if (log.exercise_id === id || (log.exercise_id !== "unclear" && couldMean(id, log.exercise_id))) return raw;
+  return [{ ...log, exercise_id: id }];
 }
