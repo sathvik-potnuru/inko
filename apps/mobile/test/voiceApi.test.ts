@@ -83,8 +83,8 @@ it("stops waiting for the login after the time limit", async () => {
 it("sends a plan's file, and passes on why it couldn't be read", async () => {
   const never = new AbortController().signal;
   server.mockResolvedValueOnce(Response.json({ title: "", days: [] })).mockResolvedValueOnce(refuse("no_plan", 422));
-  expect(await sendPlan("plan", "pdf", never)).toMatchObject({ ok: true });
+  expect(await sendPlan(new Blob(["plan"]), "pdf", never)).toMatchObject({ ok: true });
   expect(server.mock.calls[0]![0]).toBe("https://api.example/v1/plans");
   expect(((server.mock.calls[0]![1].body as FormData).get("file") as File).name).toBe("plan.pdf");
-  expect(await sendPlan("plan", "jpg", never)).toEqual({ ok: false, code: "no_plan" });
+  expect(await sendPlan(new Blob(["plan"]), "jpg", never)).toEqual({ ok: false, code: "no_plan" });
 });

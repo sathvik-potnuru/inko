@@ -21,7 +21,9 @@ import { goalText, hasGoal } from "../lib/goals";
 import { useLayout } from "../lib/layout";
 import { hasCamera, pickPdf, pickPhotos, PLAN_WIDTH, takePhoto } from "../lib/pickFile";
 import { dayTitle, planFrom, todaysDay, unclearIn, weeksOf, type Plan, type PlanDay, type PlanExercise } from "../lib/plan";
+import { checkPlanFile, sizeText, tooBig } from "../lib/planFile";
 import { confirm, notify } from "../lib/platform";
+import { readClip } from "../lib/readClip";
 import { useStartPlanDay } from "../lib/useStartWorkout";
 import { sendPlan, voiceAvailable, type PlanReply } from "../lib/voiceApi";
 import { useStore } from "../store";
@@ -66,55 +68,78 @@ export default function PlanPage() {
   );
 }
 
+interface Chosen {
+  uri: string;
+  type: "jpg" | "pdf";
+  name: string;
+  size?: number;
+}
+
 function Upload() {
-  const [reading, setReading] = useState(false);
+  const [busy, setBusy] = useState<"checking" | "reading" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const waiting = useRef<AbortController | null>(null);
   useEffect(() => () => waiting.current?.abort(), []);
 
-  const read = async (choose: () => Promise<{ uri: string; type: "jpg" | "pdf" } | null>) => {
+  /** Checks the file on this device, then asks. Nothing is sent, and no credits are used, until the person says yes. */
+  const choose = async (pick: () => Promise<Chosen | null>) => {
     setProblem(null);
-    const stop = new AbortController();
     try {
-      const file = await choose();
-      if (!file) return;
-      waiting.current = stop;
-      setReading(true);
-      const reply = await sendPlan(file.uri, file.type, stop.signal);
-      if (stop.signal.aborted) return;
-      if (reply.ok) useStore.getState().setPlanDraft(planFrom(reply.result));
-      else setProblem(PROBLEMS[reply.code]);
+      const chosen = await pick();
+      if (!chosen) return;
+      const big = tooBig(chosen.size ?? 0);
+      if (big && !big.ok) return setProblem(big.problem);
+      setBusy("checking");
+      const file = await readClip(chosen.uri);
+      const check = await checkPlanFile(file, chosen.type);
+      if (!check.ok) return setProblem(check.problem);
+      const pages = chosen.type === "pdf" ? ` · ${check.pages} ${check.pages === 1 ? "page" : "pages"}` : "";
+      showDialog({
+        title: chosen.type === "pdf" ? "Read this PDF?" : "Read this photo?",
+        message: `${chosen.name}${pages} · ${sizeText(check.size)}\n\nIt uses one of your uploads for today.`,
+        buttons: [{ label: "Read it", tone: "primary", onPress: () => void read(file, chosen.type) }, { label: "Cancel" }],
+      });
     } catch {
       setProblem(PROBLEMS.bad_file);
     } finally {
-      setReading(false);
+      setBusy(null);
     }
   };
-  const photo = async () => {
-    const [uri] = await pickPhotos(1, PLAN_WIDTH);
-    return uri ? { uri, type: "jpg" as const } : null;
+  const read = async (file: Blob, type: Chosen["type"]) => {
+    const stop = new AbortController();
+    waiting.current = stop;
+    setBusy("reading");
+    const reply = await sendPlan(file, type, stop.signal);
+    setBusy(null);
+    if (stop.signal.aborted) return;
+    if (reply.ok) useStore.getState().setPlanDraft(planFrom(reply.result));
+    else setProblem(PROBLEMS[reply.code]);
   };
-  const camera = async () => {
+  const photo = async (): Promise<Chosen | null> => {
+    const [uri] = await pickPhotos(1, PLAN_WIDTH);
+    return uri ? { uri, type: "jpg", name: "Your photo" } : null;
+  };
+  const camera = async (): Promise<Chosen | null> => {
     const uri = await takePhoto(PLAN_WIDTH);
     if (uri === "denied") notify("Camera is off", "Allow the camera for Inko in your phone's settings, or choose a photo instead.");
-    return uri && uri !== "denied" ? { uri, type: "jpg" as const } : null;
+    return uri && uri !== "denied" ? { uri, type: "jpg", name: "Your photo" } : null;
   };
-  const pdf = async () => {
+  const pdf = async (): Promise<Chosen | null> => {
     const file = await pickPdf();
-    if (file?.size && file.size > MAX_PLAN_MB * 1024 * 1024) {
-      setProblem(PROBLEMS.too_long);
-      return null;
-    }
-    return file ? { uri: file.uri, type: "pdf" as const } : null;
+    return file ? { ...file, type: "pdf" } : null;
   };
 
-  if (reading) {
+  if (busy) {
     return (
       <View style={s.reading} accessibilityLiveRegion="polite">
         <ActivityIndicator size="large" color={colors.accent} />
-        <Text style={font.heading}>Reading your plan</Text>
-        <Text style={[font.small, { textAlign: "center" }]}>This can take up to a minute. Keep this page open.</Text>
-        <Button label="Cancel" variant="ghost" onPress={() => waiting.current?.abort()} />
+        <Text style={font.heading}>{busy === "checking" ? "Checking the file" : "Reading your plan"}</Text>
+        {busy === "reading" ? (
+          <>
+            <Text style={[font.small, { textAlign: "center" }]}>This can take up to a minute. Keep this page open.</Text>
+            <Button label="Cancel" variant="ghost" onPress={() => waiting.current?.abort()} />
+          </>
+        ) : null}
       </View>
     );
   }
@@ -129,15 +154,15 @@ function Upload() {
       ) : null}
       {voiceAvailable ? (
         <View style={{ gap: space.md }}>
-          {hasCamera ? <Choice icon="camera-outline" label="Take a photo" onPress={() => void read(camera)} primary /> : null}
-          <Choice icon="image-outline" label="Choose a photo" onPress={() => void read(photo)} primary={!hasCamera} />
-          <Choice icon="document-text-outline" label="Choose a PDF" onPress={() => void read(pdf)} />
+          {hasCamera ? <Choice icon="camera-outline" label="Take a photo" onPress={() => void choose(camera)} primary /> : null}
+          <Choice icon="image-outline" label="Choose a photo" onPress={() => void choose(photo)} primary={!hasCamera} />
+          <Choice icon="document-text-outline" label="Choose a PDF" onPress={() => void choose(pdf)} />
         </View>
       ) : (
         <Text style={font.small}>Reading files needs Inko's server, which isn't set up in this version.</Text>
       )}
       <Text style={font.small}>
-        PDFs can have up to {MAX_PLAN_PAGES} pages. The file is sent to Sarvam AI to be read, and Sarvam keeps it for up to 8 days. Inko doesn't keep the file, so leave out pages with
+        PDFs can have up to {MAX_PLAN_PAGES} pages and {MAX_PLAN_MB} MB. The file is sent to Sarvam AI to be read, and Sarvam keeps it for up to 8 days. Inko doesn't keep the file, so leave out pages with
         personal or medical details.
       </Text>
     </ScrollView>

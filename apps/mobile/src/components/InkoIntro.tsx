@@ -23,8 +23,9 @@ const LETTERS = 68;
 const LINE = 82;
 /** From the top of the text to the foot of the letters, and to the middle of the dot. */
 const FOOT = 67;
-const DOT_Y = 17;
-const BALL = 20;
+const DOT_Y = 12;
+/** Small enough to leave a clear space above the stem, which starts at 29. */
+const BALL = 16;
 /** Space between the letters and the bar. */
 const GAP = 20;
 

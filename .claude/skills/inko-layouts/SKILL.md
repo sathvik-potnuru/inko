@@ -16,7 +16,7 @@ update their text in the same change.
 | Android / iOS app, any size | **App**: one thing per screen, bottom tabs, thumb reach |
 | Web, 1100 px and wider | **Dashboard**: 240 px sidebar, top bar, grid of cards |
 | Web, 768 to 1099 | **Dashboard**: 72 px icon-only sidebar, two columns |
-| Web, under 768 (phone browser) | **Dashboard**: one column of the same cards, top bar with a menu button. No bottom tabs |
+| Web, under 768 (phone browser) | **Dashboard**: one column of the same cards, top bar with search, and the five pages as icons at the bottom |
 
 - Choose the layout in one hook, `useLayout()` in `src/lib/layout.ts`. It returns
   `"app" | "narrow" | "medium" | "wide"`, from `Platform.OS` first and then the width.
@@ -168,8 +168,9 @@ light or dark, account. Each page keeps its own title below it.
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
-  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column. Three columns on wide, two below.
-  One setting per card. The profile card has a barbell on the gym floor (`FloorScene`), and one picture tile shows the
+  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. Four columns on wide (three when tight), two below.
+  On wide it must fit a 1366 × 768 window without scrolling: titles sit beside their icons, tall cards go first, and the exercise picture shows only on taller windows.
+  One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an ivory plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
   exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.
 - Cards are allowed here because a wide screen shows many things at once. Still never a card in a card.
 - Hover shows the exact number on a chart and the exercise figure on a picture. The same must

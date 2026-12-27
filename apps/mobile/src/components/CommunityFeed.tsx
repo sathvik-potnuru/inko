@@ -120,13 +120,6 @@ function SampleFeed() {
 
   return (
     <View>
-      <View style={s.notice}>
-        <Icon name="information-circle-outline" size={16} color={colors.textMuted} />
-        <Text style={s.noticeText}>
-          {own.length > 0 ? "Your posts are real, but only on this device. Everyone else below is made up, and goes away when you have a space." : "The people below are made up. They go away when you have a space."}
-        </Text>
-      </View>
-
       <View style={s.filters}>
         {FILTERS.map((f) => (
           <Pressable
@@ -163,7 +156,7 @@ function Post({ post }: { post: FeedPost }) {
           <Text style={s.name}>{post.person.name}</Text>
           <Text style={s.when}>
             {timeAgo(post.at)}
-            {post.group ? ` · ${post.group.name}` : " · Following"}
+            {post.group ? ` · ${post.group.name}` : ""} · Sample
           </Text>
         </View>
       </View>
@@ -259,16 +252,6 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 }
 
 const s = themedStyles(() => ({
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    padding: space.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    marginBottom: space.lg,
-  },
-  noticeText: { flex: 1, color: colors.textMuted, fontSize: 13 },
   label: { color: colors.text, fontSize: 17, fontWeight: "700", marginBottom: space.md },
   spacesHead: { flexDirection: "row", alignItems: "center", minHeight: 36, marginBottom: space.sm },
   spaces: { flexDirection: "row", flexWrap: "wrap", gap: space.md, marginBottom: space.sm },

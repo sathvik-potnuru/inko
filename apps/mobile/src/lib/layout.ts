@@ -21,5 +21,10 @@ export function useLayout(): Layout {
 const SIGN_IN = ["/welcome", "/account"];
 export const hasMenu = (layout: Layout, path: string) => layout !== "app" && !SIGN_IN.includes(path);
 
+/** Pages with their own buttons at the bottom, and a way back at the top. */
+const OWN_BOTTOM = ["/workout", "/warmup", "/exercises"];
+/** The row of icons at the bottom, in a phone's browser. The installed app has its own tabs. */
+export const hasBottomBar = (layout: Layout, path: string) => layout === "narrow" && hasMenu(layout, path) && !OWN_BOTTOM.includes(path);
+
 /** False when the page stays at phone width: the installed app, and signing in on a phone's browser. */
 export const usesWholeWindow = (layout: Layout, path: string) => layout === "medium" || layout === "wide" || hasMenu(layout, path);

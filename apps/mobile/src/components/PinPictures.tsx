@@ -1,37 +1,49 @@
-/** The pictures on the Me board: a barbell on the gym floor, and exercises being done. Dark in both themes. */
+/** The pictures on the Me board: this week as a barbell, and an exercise being done. Dark in both themes. */
 import { useIsFocused, useRouter } from "expo-router";
 import { useId, useState } from "react";
 import { Pressable, View } from "react-native";
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { exerciseById } from "../lib/exercises";
 import { useReducedMotion } from "../lib/platform";
-import { equipmentArt as art, radius, scene, space, themedStyles } from "../theme";
+import { equipmentArt as art, scene, space, themedStyles } from "../theme";
 import { DemoStage, FLOOR, useProgress } from "./ExerciseDemo";
 import { Text } from "./Text";
 
 const stops = (list: readonly string[]) => list.map((c, i) => <Stop key={i} offset={i / (list.length - 1)} stopColor={c} />);
 /** Chalk on the rubber. Always the same, so the picture doesn't change as it's drawn again. */
-const CHALK = Array.from({ length: 90 }, (_, i) => ({ x: (i * 137.5) % 400, y: 74 + ((i * 61.8) % 126), r: 0.4 + (i % 4) * 0.25 }));
+const CHALK = Array.from({ length: 60 }, (_, i) => ({ x: (i * 137.5) % 400, y: 144 + ((i * 61.8) % 56), r: 0.4 + (i % 4) * 0.25 }));
 
-/** One plate, seen from the side at an angle: its thickness, then its face. */
-function Plate({ x, r, thick, id }: { x: number; r: number; thick: number; id: string }) {
-  const rx = r * 0.4;
+/** Where the plates start, how far apart they are, and the bar's height in the picture. */
+const INSIDE = 92;
+const STEP = 14;
+const BAR_Y = 86;
+
+/** A plate from its edge. Those further out are smaller, like on a real bar. */
+function Plate({ at, flip, day, id }: { at: number; flip: 1 | -1; day: "done" | "next" | "later"; id: string }) {
+  const r = 50 - at * 4;
+  const x = 200 + flip * (INSIDE + at * STEP) - (flip < 0 ? STEP - 2 : 0);
+  const box = { x, y: BAR_Y - r, width: STEP - 2, height: r * 2, rx: 4 };
+  if (day !== "done") {
+    const next = day === "next";
+    return <Rect {...box} fill={art.shine} fillOpacity={next ? 0.14 : 0} stroke={art.shine} strokeWidth={next ? 1.8 : 1} strokeOpacity={next ? 1 : 0.3} />;
+  }
   return (
     <G>
-      <Ellipse cx={x + thick} cy={0} rx={rx} ry={r} fill={art.dark} />
-      <Rect x={x} y={-r} width={thick} height={r * 2} fill={`url(#${id}edge)`} />
-      <Ellipse cx={x} cy={0} rx={rx} ry={r} fill={`url(#${id}rubber)`} />
-      <Ellipse cx={x} cy={0} rx={rx * 0.86} ry={r * 0.86} fill={art.black[2]} />
-      <Ellipse cx={x} cy={0} rx={rx * 0.8} ry={r * 0.8} fill={`url(#${id}face)`} />
-      <Ellipse cx={x} cy={0} rx={rx * 0.42} ry={r * 0.42} fill="none" stroke={art.bronze[0]} strokeWidth={r * 0.025} />
-      <Ellipse cx={x} cy={0} rx={rx * 0.2} ry={r * 0.2} fill={`url(#${id}steel)`} />
+      <Rect {...box} fill={`url(#${id}ivory)`} />
+      <Rect x={x + 2} y={BAR_Y - r + 6} width={1.6} height={r * 2 - 12} rx={0.8} fill={art.shine} opacity={0.35} />
     </G>
   );
 }
 
-/** A loaded barbell from close to the ground, running away from you. */
-export function FloorScene({ height }: { height: number }) {
+/**
+ * This week as a barbell: an ivory plate on each side for every day trained, a
+ * white outline for the next one, and faint ones for the days after it. It's empty again each Monday.
+ */
+export function WeekBar({ done, goal, height }: { done: number; goal: number; height: number }) {
   const id = `f${useId().replace(/\W/g, "")}`;
+  const plates = Array.from({ length: Math.min(7, Math.max(done, goal)) }, (_, i) => i);
+  // A little longer than the plates, so there's always bar to see at the ends.
+  const end = INSIDE + plates.length * STEP + 12;
   return (
     <View aria-hidden style={{ height }}>
       <Svg width="100%" height="100%" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice">
@@ -39,47 +51,50 @@ export function FloorScene({ height }: { height: number }) {
           <LinearGradient id={`${id}floor`} x1="0" y1="0" x2="0" y2="1">
             {stops([art.slab[2], art.slab[1], art.floorLine])}
           </LinearGradient>
-          <RadialGradient id={`${id}light`} cx="62%" cy="35%" r="60%">
+          <RadialGradient id={`${id}light`} cx="50%" cy="36%" r="62%">
             <Stop offset="0" stopColor={art.padShine} stopOpacity={0.5} />
             <Stop offset="1" stopColor={art.padShine} stopOpacity={0} />
           </RadialGradient>
-          <LinearGradient id={`${id}rubber`} x1="0" y1="0" x2="0.4" y2="1">
-            {stops(art.rubber)}
-          </LinearGradient>
-          <LinearGradient id={`${id}face`} x1="0" y1="0" x2="0.5" y2="1">
-            {stops(art.black)}
-          </LinearGradient>
-          <LinearGradient id={`${id}edge`} x1="0" y1="0" x2="0" y2="1">
-            {stops([art.rubber[1], art.black[2], art.dark])}
+          <LinearGradient id={`${id}ivory`} x1="0" y1="0" x2="0" y2="1">
+            {stops([scene.shine, scene.ball, scene.shade])}
           </LinearGradient>
           <LinearGradient id={`${id}steel`} x1="0" y1="0" x2="0" y2="1">
             {stops(art.steel)}
           </LinearGradient>
+          <LinearGradient id={`${id}post`} x1="0" y1="0" x2="1" y2="0">
+            {stops(art.black)}
+          </LinearGradient>
         </Defs>
         <Rect width={400} height={200} fill={`url(#${id}floor)`} />
         {/* Rubber tiles, closer together further away. */}
-        {[70, 86, 112, 154].map((y) => (
-          <Line key={y} x1={0} y1={y} x2={400} y2={y - 14} stroke={art.dark} strokeWidth={y / 60} />
+        {[142, 156, 176].map((y) => (
+          <Line key={y} x1={0} y1={y} x2={400} y2={y} stroke={art.dark} strokeWidth={y / 100} />
         ))}
-        {[-360, -200, -40, 120, 280, 440, 600].map((x) => (
-          <Line key={x} x1={200 + (x - 120) * 0.36} y1={60} x2={x} y2={200} stroke={art.dark} strokeWidth={1.6} />
+        {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
+          <Line key={n} x1={200 + n * 62} y1={142} x2={200 + n * 112} y2={200} stroke={art.dark} strokeWidth={1.5} />
         ))}
         <Rect width={400} height={200} fill={`url(#${id}light)`} />
         {CHALK.map((c, i) => (
           <Circle key={i} cx={c.x} cy={c.y} r={c.r} fill={art.shoe} opacity={0.12 + (i % 3) * 0.08} />
         ))}
-        <Ellipse cx={272} cy={184} rx={100} ry={13} fill={art.dark} opacity={0.75} />
-        <Ellipse cx={92} cy={97} rx={46} ry={6} fill={art.dark} opacity={0.7} />
-        {/* Drawn level, then turned. x grows away from you. */}
-        <G transform="translate(288 112) scale(-1 1) rotate(-17)">
-          <Plate x={204} r={42} thick={9} id={id} />
-          <Plate x={192} r={42} thick={9} id={id} />
-          <Polygon points="0,-6 192,-2.6 192,2.6 0,6" fill={`url(#${id}steel)`} />
-          <Plate x={16} r={76} thick={17} id={id} />
-          <Plate x={-6} r={76} thick={17} id={id} />
-          <Rect x={-52} y={-8} width={46} height={16} fill={`url(#${id}steel)`} />
-          <Ellipse cx={-52} cy={0} rx={3.4} ry={8} fill={art.steelHigh} />
-        </G>
+        <Ellipse cx={200} cy={172} rx={end} ry={7} fill={art.dark} opacity={0.6} />
+        {/* The rack it rests on. */}
+        {[138, 262].map((x) => (
+          <G key={x}>
+            <Rect x={x - 5} y={58} width={10} height={114} rx={2} fill={`url(#${id}post)`} />
+            <Rect x={x - 15} y={168} width={30} height={6} rx={2} fill={art.black[1]} />
+            <Rect x={x - 8} y={BAR_Y + 3} width={16} height={6} rx={2} fill={art.bronze[1]} />
+          </G>
+        ))}
+        <Rect x={200 - end} y={BAR_Y - 3.5} width={end * 2} height={7} rx={3} fill={`url(#${id}steel)`} />
+        {([-1, 1] as const).map((flip) => (
+          <G key={flip}>
+            <Rect x={200 + flip * (INSIDE - 5) - 3} y={BAR_Y - 9} width={6} height={18} rx={2} fill={`url(#${id}steel)`} />
+            {plates.map((at) => (
+              <Plate key={at} at={at} flip={flip} day={at < done ? "done" : at === done ? "next" : "later"} id={id} />
+            ))}
+          </G>
+        ))}
       </Svg>
     </View>
   );
@@ -126,7 +141,7 @@ function Moving({ exerciseId, paint }: { exerciseId: string; paint: string }) {
 }
 
 const s = themedStyles(() => ({
-  tile: { borderRadius: radius.lg, overflow: "hidden", padding: space.lg, gap: space.sm, backgroundColor: art.tile[1] },
+  tile: { padding: space.lg, gap: space.sm },
   name: { color: scene.text, fontSize: 16, fontWeight: "700" },
   caption: { color: scene.muted, fontSize: 13 },
 }));

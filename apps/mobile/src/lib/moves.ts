@@ -129,9 +129,10 @@ export const MOVES: Readonly<Record<string, Move>> = {
     { hip: [102, 84], lean: 132, hand: [155, 134], foot: [78, 132] },
   ),
   bench_dip: side(
-    { hip: [96, 95], lean: 0, hand: [88, 95], foot: [139, 134] },
-    { hip: [97, 116], lean: 0, hand: [88, 95], foot: [139, 134] },
-    { elbowsBack: true, pads: [[52, 100, 86, 100]], posts: [[58, 103, 58, 138], [80, 103, 80, 138]] },
+    // Hands behind the body on the edge, so the elbows bend backwards.
+    { hip: [102, 92], lean: -20, hand: [84, 95], foot: [142, 134], toe: [148, 126] },
+    { hip: [97, 118], lean: 5, hand: [84, 95], foot: [142, 134], toe: [148, 126] },
+    { pads: [[52, 100, 86, 100]], posts: [[58, 103, 58, 138], [80, 103, 80, 138]] },
   ),
   inverted_row: side(
     { hip: [90.7, 123.7], lean: -80.8, hand: [52, 75], foot: [148, 133] },
