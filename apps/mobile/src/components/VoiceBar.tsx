@@ -137,7 +137,9 @@ export function VoiceBar({
     setNote(null);
     setThinking(true);
     const inWorkout = before.exercises.map((e) => e.exerciseId);
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, open.current), doubleCheck, inWorkout);
+    const { rest } = useStore.getState();
+    const resting = rest !== null && rest.endsAt > Date.now();
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, { openRowId: open.current, resting }), doubleCheck, inWorkout);
     if (!mounted.current) return;
     setThinking(false);
 

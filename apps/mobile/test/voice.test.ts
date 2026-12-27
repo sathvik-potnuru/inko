@@ -167,10 +167,28 @@ describe("fixing and undoing", () => {
 });
 
 it("tells the server which exercise is open, but not one it doesn't know", () => {
-  expect(voiceContext(push(), [], "bench").open_exercise).toBe("flat_barbell_bench");
+  expect(voiceContext(push(), [], { openRowId: "bench" }).open_exercise).toBe("flat_barbell_bench");
   expect(voiceContext(push(), []).open_exercise).toBeNull();
   const custom = { ...push(), exercises: [{ ...push().exercises[0]!, exerciseId: "custom_band_pull" }] };
-  expect(voiceContext(custom, [], "bench").open_exercise).toBeNull();
+  expect(voiceContext(custom, [], { openRowId: "bench" }).open_exercise).toBeNull();
+});
+
+it("treats what comes after the rest as the next set, not a change to the last one", () => {
+  const set1 = ok(push(), [], said([group({ reps: 8, weight_kg: 60 })]));
+  expect(voiceContext(set1.workout, set1.history).last_command).toEqual({ exercise_id: "flat_barbell_bench", sets_added: 1 });
+  expect(voiceContext(set1.workout, set1.history, { resting: false }).last_command).toBeNull();
+
+  // The next sentence then fills set 2 instead of changing set 1.
+  const set2 = ok(set1.workout, set1.history, said([group({ reps: 8, weight_kg: 12 })]));
+  expect(rows(set2.workout)).toEqual([[60, 8, true], [12, 8, true], [null, 8, false]]);
+});
+
+it("keeps waiting for the reps after the rest is over", () => {
+  const asked = ok(push(), [], said([group({ weight_kg: 60 })]));
+  expect(voiceContext(asked.workout, asked.history, { resting: false })).toMatchObject({
+    last_command: { exercise_id: "flat_barbell_bench", sets_added: 1 },
+    inko_just_asked: "reps",
+  });
 });
 
 it("says goals and summaries aren't ready instead of ignoring them", () => {
