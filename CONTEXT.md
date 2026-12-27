@@ -142,6 +142,10 @@ it online on your own accounts: Supabase, the Cloudflare Pages web link
 server. The plan behind accounts and the voice server is
 [LOGIN_AND_DEPLOY.md](docs/plan/LOGIN_AND_DEPLOY.md).
 
+**Live now:** the web app is at https://inko-gym.pages.dev (Cloudflare Pages project
+`inko-gym`) and the voice server at https://inko-api.inko-gym.workers.dev (Worker
+`inko-api`). `npm run deploy:web` and `npm run deploy:api` update them from your computer.
+
 See the README. In short: `npm install`, then `npm run dev:mobile` for the app
 (press `w` for web) and `npm run dev:api` for the voice server.
 

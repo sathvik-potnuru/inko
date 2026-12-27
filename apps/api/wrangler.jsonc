@@ -10,7 +10,7 @@
   "vars": {
     // Your Supabase project, such as "https://abcd.supabase.co". While it's empty, everyone is refused.
     "SUPABASE_URL": "https://ooeyzdvgmhywxrgbvotr.supabase.co",
-    // The web app's address, such as "https://inko-web.pages.dev", without a slash at the end.
+    // The web app's address, such as "https://inko-gym.pages.dev", without a slash at the end.
     "APP_ORIGIN": "https://inko-gym.pages.dev",
     // Voice commands a day, and the same number of spoken replies. "0" turns voice off.
     "USER_DAILY_LIMIT": "60",

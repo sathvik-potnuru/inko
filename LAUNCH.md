@@ -12,6 +12,10 @@ needs anyone else's passwords or keys.
 | [4. Android APK](#4-android-apk-with-expo-eas) | An app file to install on Android | Expo (free) | Optional |
 | [5. Voice server](#5-voice-server-on-cloudflare-workers) | Voice online. **Do this before steps 3 and 4**, because the app has its address built in | Cloudflare + Supabase + Sarvam key | Optional |
 
+**Our team's copy is already online:** the web app is at https://inko-gym.pages.dev and the
+voice server at https://inko-api.inko-gym.workers.dev. Updating them needs a login to the
+Cloudflare account that owns them.
+
 Without steps 2–5 the app still works fully: everything is saved in SQLite on
 the device.
 
@@ -137,11 +141,13 @@ protects the data. The **secret / service_role** key must never go in the app.
    ```
 
    This builds the web app into `apps/mobile/dist` and uploads it to a
-   Cloudflare Pages project called `inko-web`. The first time, wrangler asks to
-   create the project; pick any production branch name (for example `main`).
-   It prints your link, like `https://inko-web.pages.dev`. If that name is
-   taken in your account, change `--project-name` in
-   `apps/mobile/package.json`'s `deploy:web` script.
+   Cloudflare Pages project called `inko-gym`. The first time, wrangler asks to
+   create the project; enter `main` as the production branch.
+
+   It prints a link for this one upload, like `https://a1b2c3d4.inko-gym.pages.dev`. Share
+   the main link without the first part instead. Voice works only on the main link. Page
+   names are shared by everyone on Cloudflare, so in your own account the main link may
+   have a few extra letters: copy it from the Cloudflare dashboard.
 
 Notes:
 
@@ -150,7 +156,8 @@ Notes:
   online app saves data only in each visitor's browser.
 - `apps/mobile/public/_headers` is uploaded with the build. Cloudflare needs it
   so SQLite can run in the browser; don't delete it.
-- Run `npm run deploy:web` again after each change to update the link.
+- Run `npm run deploy:web` again after each change to update the link. It uploads the code
+  on your computer **straight to the live link**, whichever Git branch you're on.
 
 ## 4. Android APK with Expo EAS
 

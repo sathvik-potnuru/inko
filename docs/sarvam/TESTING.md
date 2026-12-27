@@ -47,6 +47,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | The keypad accepted 999999 kg | It stops at 600 kg and says why |
 | An edit made while data was syncing could be lost | It is sent again with the latest version |
 | An iPhone couldn't reach the servers on the Mac | The Mac's firewall was blocking `node` and `workerd`. We allowed both while testing |
+| `inko-web.pages.dev` belongs to another website | Our Cloudflare project is called `inko-gym`. The deploy command now uses that name and always updates the live link |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 
 ### Login and protecting our Sarvam credits
@@ -80,6 +81,8 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
 - **Two devices don't update each other.** A workout logged on the phone didn't show in a
   browser that was already signed in. Inko downloads only when you sign in.
+- **Only one browser tab works at a time.** A second tab shows "Couldn't open Inko's data",
+  because the browser gives our database file to one tab. Closing the other tab fixes it.
 - **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email
   service only writes to our team. Someone could sign up with an email that isn't theirs.
   The fix is our own email service, which "forgot password" needs too.

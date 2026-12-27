@@ -42,7 +42,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "export:web": "expo export -p web",
     "test": "vitest run",
-    "deploy:web": "expo export -p web && wrangler pages deploy dist --project-name inko-web",
+    "deploy:web": "expo export -p web && wrangler pages deploy dist --project-name inko-gym --branch main",
     "build:apk": "eas build --platform android --profile preview"
   },
   "private": true
