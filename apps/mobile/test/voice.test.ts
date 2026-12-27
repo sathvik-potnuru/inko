@@ -183,6 +183,12 @@ it("treats what comes after the rest as the next set, not a change to the last o
   expect(rows(set2.workout)).toEqual([[60, 8, true], [12, 8, true], [null, 8, false]]);
 });
 
+it("doesn't offer the last set for changes once another exercise is open", () => {
+  const set1 = ok(push(), [], said([group({ reps: 8, weight_kg: 60 })]));
+  expect(voiceContext(set1.workout, set1.history, { openRowId: "bench" }).last_command).not.toBeNull();
+  expect(voiceContext(set1.workout, set1.history, { openRowId: "other" }).last_command).toBeNull();
+});
+
 it("keeps waiting for the reps after the rest is over", () => {
   const asked = ok(push(), [], said([group({ weight_kg: 60 })]));
   expect(voiceContext(asked.workout, asked.history, { resting: false })).toMatchObject({

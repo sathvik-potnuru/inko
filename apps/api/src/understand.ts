@@ -22,8 +22,8 @@ export interface UnderstandOptions extends Omit<ChooseOptions, "context"> {
  *
  * "10 more reps" then has no exercise, so our code puts the last one back.
  *
- * A new set that names no exercise is for the one open on the screen, whatever
- * 105B picked.
+ * 105B is told which exercise is open on the screen, and uses it for a set that
+ * names none.
  *
  * With `doubleCheck`, Prism then looks at the result. If it doubts it, Inko asks.
  *
@@ -52,7 +52,7 @@ export async function understand(
       );
     }
   }
-  raw = forOpenExercise(raw, sentence, context.open_exercise ?? null);
+  raw = withoutEmptyRepeats(raw);
   const result = checkActions(raw, sentence, last);
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
@@ -73,11 +73,16 @@ function meansLastExercise(raw: RawAction[], sentence: string, last: string | nu
 }
 
 /**
- * "8 reps, 12 kilo" names no exercise, so it's for the exercise open on the
- * screen. 105B sometimes asks which one, or picks the last one logged by voice,
- * so our code decides. Changes to the last entry are left alone.
+ * Drops a log_sets call with no numbers at all when another call in the same
+ * sentence logs numbers for that exercise. 105B sometimes adds one after "10 reps,
+ * 20 kilo", and the app would then add an empty set and ask for its reps.
  */
-function forOpenExercise(raw: RawAction[], sentence: string, open: string | null): RawAction[] {
-  if (open === null || exercisesNamed(sentence).length > 0) return raw;
-  return raw.map((action) => (action.type === "log_sets" ? { ...action, exercise_id: open } : action));
+function withoutEmptyRepeats(raw: RawAction[]): RawAction[] {
+  const empty = (action: RawAction) =>
+    action.type === "log_sets" && action.groups.every((g) => g.sets === 1 && g.reps === null && g.weight === null);
+  return raw.filter(
+    (action) =>
+      !empty(action) ||
+      !raw.some((other) => other !== action && !empty(other) && other.type === "log_sets" && action.type === "log_sets" && other.exercise_id === action.exercise_id),
+  );
 }

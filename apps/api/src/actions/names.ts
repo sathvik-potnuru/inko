@@ -19,17 +19,19 @@ const BY_LETTERS = new Map(
 
 // Allows a gap between any two letters of a name, but the name must start and
 // end where a word does. Longest first, so "bench press" isn't cut to "bench".
+// People say names in the plural ("lateral raises", "bench presses"), so an "s" or
+// "es" may follow. It's outside the first group, which holds the name itself.
 const NAMES = new RegExp(
-  `(?<![\\p{L}\\p{M}])(?:${[...BY_LETTERS.keys()]
+  `(?<![\\p{L}\\p{M}])(${[...BY_LETTERS.keys()]
     .sort((a, b) => b.length - a.length)
     .map((letters) => [...letters].join("[\\s\\p{Pd}]*"))
-    .join("|")})(?![\\p{L}\\p{M}])`,
+    .join("|")})(?:e?s)?(?![\\p{L}\\p{M}])`,
   "giu",
 );
 
 /** The ids of the exercises named in the sentence, in order. */
 export function exercisesNamed(sentence: string): string[] {
-  return [...sentence.matchAll(NAMES)].flatMap(([said]) => BY_LETTERS.get(lettersOnly(said))?.id ?? []);
+  return [...sentence.matchAll(NAMES)].flatMap(([, name]) => BY_LETTERS.get(lettersOnly(name!))?.id ?? []);
 }
 
 /**
@@ -41,9 +43,9 @@ export function exercisesNamed(sentence: string): string[] {
  * listed one. The person still sees their own words.
  */
 export function withListedNames(sentence: string): string {
-  return sentence.replace(NAMES, (said) => {
+  return sentence.replace(NAMES, (whole, said: string) => {
     const listed = BY_LETTERS.get(lettersOnly(said))?.listed ?? said;
-    return withoutHyphens(listed) === withoutHyphens(said) ? said : listed;
+    return withoutHyphens(listed) === withoutHyphens(said) ? whole : listed + whole.slice(said.length);
   });
 }
 

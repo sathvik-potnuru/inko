@@ -28,6 +28,7 @@ import { areaList, injuriesHit } from "../lib/injuries";
 import { previousSets, suggestExercises, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { Unit, Workout, WorkoutExercise } from "../lib/types";
 import { voiceAvailable } from "../lib/voiceApi";
+import { ADD, firstUnfinished, pageAfterChange, setCounts, type SetCounts } from "../lib/workoutPages";
 import { useStore } from "../store";
 import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
@@ -50,32 +51,24 @@ function exampleToSay(exercise: WorkoutExercise, workouts: Workout[], unit: Unit
   return `${name} ${weight} ${unit === "kg" ? "kilo" : "pounds"}, ${reps}`;
 }
 
-/** The page after the last exercise. */
-const ADD = "add";
-
 /**
  * Which page is shown: an exercise's id, or ADD. It starts on the first
- * unfinished exercise. It moves on when an exercise is finished, and jumps to
- * one that was just added or logged by voice.
+ * unfinished exercise, and follows `pageAfterChange` when the workout changes.
  */
 function usePage(workout: Workout | null) {
   const [page, setPage] = useState<string | null>(null);
-  const before = useRef<Map<string, number> | null>(null);
+  const before = useRef<SetCounts | null>(null);
   const list = workout?.exercises ?? [];
-  const unfinished = (from = 0) => [...list.slice(from), ...list.slice(0, from)].find((e) => e.sets.some((x) => !x.done))?.id ?? ADD;
 
   useEffect(() => {
-    const counts = new Map(list.map((e) => [e.id, e.sets.filter((x) => x.done).length]));
     const old = before.current;
-    before.current = counts;
+    before.current = setCounts(list);
     if (!old) return;
-    const logged = list.findIndex((e) => counts.get(e.id)! > (old.get(e.id) ?? 0));
-    const added = list.find((e) => !old.has(e.id));
-    if (logged >= 0) setPage(counts.get(list[logged]!.id) === list[logged]!.sets.length ? unfinished(logged + 1) : list[logged]!.id);
-    else if (added) setPage(added.id);
+    const next = pageAfterChange(old, list);
+    if (next !== null) setPage(next);
   }, [workout]);
 
-  const shown = page === ADD || list.some((e) => e.id === page) ? page! : unfinished();
+  const shown = page === ADD || list.some((e) => e.id === page) ? page! : firstUnfinished(list);
   return { page: shown, setPage };
 }
 

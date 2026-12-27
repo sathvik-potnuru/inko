@@ -69,9 +69,10 @@ const countsAsSet = (s: WorkoutSet) => s.done && s.type !== "warmup";
 /**
  * What the server needs to know to understand the next sentence.
  *
- * Once the rest is over, the last set is done with: whatever comes next is the
- * next set, so the server isn't told about the last one and can't change it.
- * The exception is when Inko asked for the reps and is still waiting.
+ * Once the rest is over, or the person moves to another exercise, the last set
+ * is done with: whatever comes next is a new set, so the server isn't told about
+ * the last one and can't change it. The exception is when Inko asked for the
+ * reps and is still waiting.
  *
  * @param openRowId the exercise open on the screen, so a set that names none is for it
  * @param resting true while the rest timer runs, when "nahi, 10 reps" can still change the last set
@@ -89,7 +90,9 @@ export function voiceContext(
     if (n > 0) sets.set(e.exerciseId, (sets.get(e.exerciseId) ?? 0) + n);
   }
   const latest = history.filter((h) => h.workoutId === workout.id).at(-1);
-  const entry = latest && (resting || latest.needsReps) ? latest : undefined;
+  // A change is for the exercise on the screen. Moving to another one means the last set is done with.
+  const sameExercise = openRowId === null || latest?.last.exerciseRowId === openRowId;
+  const entry = latest && ((resting && sameExercise) || latest.needsReps) ? latest : undefined;
   const open = workout.exercises.find((e) => e.id === openRowId);
   return {
     today: [...sets].slice(0, 50).map(([exercise_id, n]) => ({ exercise_id, sets: n })),
