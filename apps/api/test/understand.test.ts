@@ -47,3 +47,25 @@ it("finds names said in the plural", () => {
   expect(exercisesNamed("lateral raises 10 reps")).toEqual(["lateral_raise"]);
   expect(exercisesNamed("3 sets of bench presses")).toEqual(["flat_barbell_bench"]);
 });
+
+it("joins a set that 105B split at a comma", async () => {
+  const split = ["log_sets", { exercise_id: "lateral_raise", mode: "add", groups: [{ sets: 1, reps: null, weight: 13, unit: "kg" }, { sets: 1, reps: 15, weight: null, unit: null }] }] as [string, object];
+  expect(await run("13 kilos, 15 reps.", { ...EMPTY_CONTEXT, open_exercise: "lateral_raise" }, fakeSarvam(split))).toEqual({
+    actions: [{ type: "log_sets", exercise_id: "lateral_raise", mode: "add", groups: [{ sets: 1, reps: 15, weight_kg: 13 }] }],
+    question: null,
+  });
+});
+
+it("doesn't send 105B the sets already logged today", async () => {
+  const sarvam = fakeSarvam(logSets("lateral_raise"));
+  await run("8 reps, 12 kilos", { ...EMPTY_CONTEXT, today: [{ exercise_id: "flat_barbell_bench", sets: 3 }], open_exercise: "lateral_raise" }, sarvam);
+  expect(sentContext(sarvam)).not.toContain("today");
+});
+
+it("carries a weight said once to the sets after it", async () => {
+  const pyramid = ["log_sets", { exercise_id: "flat_barbell_bench", mode: "add", groups: [
+    { sets: 1, reps: 10, weight: 60, unit: "kg" }, { sets: 1, reps: 8, weight: null, unit: null }, { sets: 1, reps: 6, weight: null, unit: null },
+  ] }] as [string, object];
+  const result = await run("60 kilo, 10, 8, 6", BENCH_OPEN, fakeSarvam(pyramid));
+  expect(result).toMatchObject({ actions: [{ groups: [{ reps: 10, weight_kg: 60 }, { reps: 8, weight_kg: 60 }, { reps: 6, weight_kg: 60 }] }], question: null });
+});

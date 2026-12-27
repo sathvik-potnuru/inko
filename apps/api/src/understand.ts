@@ -52,7 +52,7 @@ export async function understand(
       );
     }
   }
-  raw = withoutEmptyRepeats(raw);
+  raw = withoutEmptyRepeats(raw.map(joinSplitSets));
   const result = checkActions(raw, sentence, last);
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
@@ -85,4 +85,33 @@ function withoutEmptyRepeats(raw: RawAction[]): RawAction[] {
       !empty(action) ||
       !raw.some((other) => other !== action && !empty(other) && other.type === "log_sets" && action.type === "log_sets" && other.exercise_id === action.exercise_id),
   );
+}
+
+type LogSets = Extract<RawAction, { type: "log_sets" }>;
+
+/**
+ * Tidies the sets 105B read from one sentence.
+ *
+ * It joins a set split in two at a comma. "13 kilos, 15 reps" once came back as
+ * 13 kg with no reps, then 15 reps with no weight. A weight on its own followed
+ * by reps on their own is always one set, so they become one group.
+ *
+ * It also carries a weight forward. "60 kilo, 10, 8, 6" came back with 60 kg on
+ * the first set only, and the other two would have been saved with no weight.
+ */
+function joinSplitSets(action: RawAction): RawAction {
+  if (action.type !== "log_sets") return action;
+  const groups: LogSets["groups"] = [];
+  for (const group of action.groups) {
+    const before = groups.at(-1);
+    const weightThenReps = before?.reps === null && before.weight !== null && group.weight === null && group.reps !== null;
+    const repsThenWeight = before?.weight === null && before.reps !== null && group.reps === null && group.weight !== null;
+    if (before && before.sets === 1 && group.sets === 1 && (weightThenReps || repsThenWeight)) {
+      groups[groups.length - 1] = { sets: 1, reps: before.reps ?? group.reps, weight: before.weight ?? group.weight, unit: before.unit ?? group.unit };
+    } else if (before && before.weight !== null && group.weight === null && group.reps !== null) {
+      // "60 kilo, 10, 8, 6": the weight is said once and holds for the sets after it.
+      groups.push({ ...group, weight: before.weight, unit: before.unit });
+    } else groups.push(group);
+  }
+  return { ...action, groups };
 }

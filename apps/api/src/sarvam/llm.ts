@@ -40,6 +40,10 @@ Rules:
 Exercises:
 ${exerciseList}`;
 
+function withoutToday({ today: _, ...rest }: CommandContext): Omit<CommandContext, "today"> {
+  return rest;
+}
+
 export const EMPTY_CONTEXT: CommandContext = {
   today: [],
   goals: [],
@@ -118,7 +122,9 @@ export async function chooseActions(
       role: "user",
       // Our own code reads number words such as "saath" (60) more reliably than
       // the model does, so we give it the result.
-      content: `${JSON.stringify({ ...context, numbers_said: [...numbersSaid(sentence)] })}\n<speech>${sentence}</speech>`,
+      // `today` isn't sent: no rule needs it, and with other exercises in it, 105B
+      // sometimes logged sets for them from a sentence that named none.
+      content: `${JSON.stringify({ ...withoutToday(context), numbers_said: [...numbersSaid(sentence)] })}\n<speech>${sentence}</speech>`,
     },
   ];
 
