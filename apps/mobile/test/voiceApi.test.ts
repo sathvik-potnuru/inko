@@ -28,7 +28,7 @@ beforeEach(() => {
 it("sends the token with clips and spoken replies", async () => {
   server.mockImplementation(async () => Response.json({ id: "id", actions: [] }));
   expect(await sendClip("clip", CONTEXT)).toMatchObject({ ok: true });
-  expect(await fetchSpeech("Set 1.", "en", new AbortController().signal)).not.toBeNull();
+  expect(await fetchSpeech({ text: "Set 1.", lang: "en", voice: "male" }, new AbortController().signal)).not.toBeNull();
   expect(server.mock.calls.map(([url]) => url)).toEqual(["https://api.example/v1/commands", "https://api.example/v1/speech"]);
   expect(tokens()).toEqual(["Bearer old", "Bearer old"]);
 });

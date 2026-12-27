@@ -357,6 +357,15 @@ describe("logging out", () => {
     expect(names()).toEqual([]);
   });
 
+  it("keeps this phone's own settings, here and when signing in", async () => {
+    const own = { theme: "dark", speakReplies: false, voice: "female" } as const;
+    useStore.setState(own);
+    expect(await logOut()).toBe("done");
+    expect(state()).toMatchObject(own);
+    await signIn("ravi@example.com", "correct horse", true);
+    expect(state()).toMatchObject({ ...own, profile: { name: "Ravi" } });
+  });
+
   it("never deletes the copy in Supabase", async () => {
     await logOut();
     expect(await download(supabase!)).toMatchObject({ workouts: [] }); // Signed out, so nothing is visible.

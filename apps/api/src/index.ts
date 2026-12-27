@@ -3,6 +3,7 @@ import {
   MAX_SPEECH_LENGTH,
   REPLY_LANGUAGES,
   SPEECH_LANGUAGES,
+  VOICES,
   type CommandContext,
   type CommandError,
   type CommandErrorCode,
@@ -209,6 +210,7 @@ app.post("/v1/commands", async (c) => {
 const speechSchema: z.ZodType<SpeechRequest> = z.object({
   text: z.string().trim().min(1).max(MAX_SPEECH_LENGTH),
   lang: z.enum(REPLY_LANGUAGES),
+  voice: z.enum(VOICES),
 });
 
 /**
@@ -220,8 +222,9 @@ app.post("/v1/speech", async (c) => {
   const request = speechSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return fail("bad_request");
   if (!(await withinLimits(c, "speech"))) return fail("daily_limit");
+  const { text, lang, voice } = request.data;
   try {
-    const audio = await speak(request.data.text, request.data.lang, { apiKey: sarvamKey(c.env) });
+    const audio = await speak(text, lang, voice, { apiKey: sarvamKey(c.env) });
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (error) {
     if (!(error instanceof SarvamError)) throw error;
