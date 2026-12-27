@@ -86,7 +86,7 @@ describe("logging", () => {
 
   it("treats a day total as the final count", () => {
     const two = push([set("a", { done: true }), set("b", { done: true }), set("c")]);
-    const total = (sets: number) => applyVoice(two, [], [said([group({ sets, reps: 8 })], { mode: "day_total" })], SETTINGS);
+    const total = (sets: number) => applyVoice(two, [], [said([group({ sets, reps: 8, weight_kg: 60 })], { mode: "day_total" })], SETTINGS);
     const four = total(4);
     expect(four.ok && rows(four.workout).filter(([, , done]) => done)).toHaveLength(4);
     expect(total(2)).toMatchObject({ ok: false });
@@ -288,5 +288,45 @@ describe("what Inko says aloud", () => {
       expect(numbers(speech)).toEqual(numbers(message));
       expect(speech).not.toMatch(/×|\bkg\b|\blb\b/);
     }
+  });
+});
+
+describe("asking for what's missing", () => {
+  it("stops waiting once the set was ticked by hand", () => {
+    const asked = ok(push(), [], said([group({ weight_kg: 12 })]));
+    expect(voiceContext(asked.workout, asked.history).inko_just_asked).toBe("reps");
+    const typed = structuredClone(asked.workout);
+    Object.assign(typed.exercises[0]!.sets[0]!, { reps: 8, done: true });
+    expect(voiceContext(typed, asked.history, { resting: false }).inko_just_asked).toBeNull();
+    expect(voiceContext(typed, asked.history, { resting: false }).last_command).toBeNull();
+  });
+
+  it("asks for a missing weight, then ticks the set with the answer", () => {
+    const asked = ok(push(), [], said([group({ reps: 8 })]));
+    expect(asked).toMatchObject({ asking: true, message: expect.stringContaining("How many kilos?") });
+    expect(rows(asked.workout)[0]).toEqual([null, 8, false]);
+    expect(voiceContext(asked.workout, asked.history, { resting: false }).inko_just_asked).toBe("weight");
+    const answered = ok(asked.workout, asked.history, fix({ weight_kg: 60 }));
+    expect(answered.asking).toBe(false);
+    expect(rows(answered.workout)[0]).toEqual([60, 8, true]);
+  });
+
+  it("asks in pounds for someone who uses pounds", () => {
+    const result = applyVoice(push(), [], [said([group({ reps: 8 })])], { unit: "lb", defaultRestSeconds: 90 });
+    expect(result.message).toContain("How many pounds?");
+  });
+
+  it("asks for the reps first when both are missing", () => {
+    const asked = ok(push(), [], said([group()]));
+    expect(asked.message).toContain("How many reps?");
+    const reps = ok(asked.workout, asked.history, fix({ reps: 8 }));
+    expect(reps).toMatchObject({ asking: true, message: expect.stringContaining("How many kilos?") });
+  });
+
+  it("doesn't ask for a weight the row already has, or for pull-ups", () => {
+    const planned = ok(push([set("a", { weightKg: 60 })]), [], said([group({ reps: 8 })]));
+    expect(planned.asking).toBe(false);
+    const pullUps = ok(push(), [], said([group({ reps: 8 })], { exercise_id: "pull_up" }));
+    expect(pullUps.asking).toBe(false);
   });
 });

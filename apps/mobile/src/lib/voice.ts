@@ -5,8 +5,9 @@
  * tested. The server has already checked that each number was really said.
  *
  * Two rules matter most here:
- * 1. A set is ticked only if the person said the reps. A routine shows planned
- *    reps in the row, but a plan isn't what they did.
+ * 1. A set is ticked only if the person said the reps, and it has a weight if
+ *    it needs one. A routine shows planned reps in the row, but a plan isn't
+ *    what they did. Inko asks for what's missing.
  * 2. One sentence is one change. If part of it can't be done, nothing is saved.
  */
 import type { Action, CommandContext, FixLast, LogSets } from "@inko/shared";
@@ -35,8 +36,8 @@ export interface VoiceEntry {
   addedRows: string[];
   /** The sets that "nahi, 10 reps" would change. */
   last: { exerciseId: string; exerciseRowId: string; setIds: string[] };
-  /** True while Inko waits for the reps. */
-  needsReps: boolean;
+  /** What Inko asked for and is waiting for, or null. */
+  waitingFor: Missing;
 }
 
 /**
@@ -53,6 +54,35 @@ export type VoiceResult =
   | ({ ok: false } & Reply);
 
 export type VoiceSettings = Pick<Profile, "unit" | "defaultRestSeconds">;
+
+/** What a set still needs before it's done. Reps are asked for first. */
+type Missing = "reps" | "weight" | null;
+
+/**
+ * True if a set needs a weight to be done. Pull-ups and dips are often done with
+ * none, and exercises that count only reps or time have no weight box.
+ */
+function lacksWeight(exerciseId: string, weightKg: number | null): boolean {
+  return weightKg === null && exerciseKind(exerciseId) === "weight_reps" && !exerciseById(exerciseId).bodyweight;
+}
+
+/** What a set still needs: its reps first, then its weight. */
+function missing(exerciseId: string, s: WorkoutSet): Missing {
+  if (s.reps === null) return "reps";
+  return lacksWeight(exerciseId, s.weightKg) ? "weight" : null;
+}
+
+/**
+ * What Inko is still waiting for after the last sentence. It looks at the sets as
+ * they are now: one the person filled in and ticked by hand needs nothing more,
+ * so the next sentence is a new set, not the answer.
+ */
+function stillWaiting(workout: Workout, entry: VoiceEntry | undefined): Missing {
+  if (!entry?.waitingFor) return null;
+  const row = workout.exercises.find((e) => e.id === entry.last.exerciseRowId);
+  const open = row?.sets.filter((s) => entry.last.setIds.includes(s.id) && !s.done) ?? [];
+  return open.length === 0 ? null : entry.waitingFor;
+}
 
 /** Stops the whole sentence. `applyVoice` turns it into a message. */
 class CannotDo extends Error {}
@@ -72,15 +102,16 @@ const countsAsSet = (s: WorkoutSet) => s.done && s.type !== "warmup";
  * Once the rest is over, or the person moves to another exercise, the last set
  * is done with: whatever comes next is a new set, so the server isn't told about
  * the last one and can't change it. The exception is when Inko asked for the
- * reps and is still waiting.
+ * reps or the weight and the set still isn't done.
  *
  * @param openRowId the exercise open on the screen, so a set that names none is for it
  * @param resting true while the rest timer runs, when "nahi, 10 reps" can still change the last set
+ * @param unit the person's unit, for a weight said with no unit
  */
 export function voiceContext(
   workout: Workout,
   history: VoiceEntry[],
-  { openRowId = null, resting = true }: { openRowId?: string | null; resting?: boolean } = {},
+  { openRowId = null, resting = true, unit = "kg" }: { openRowId?: string | null; resting?: boolean; unit?: Unit } = {},
 ): CommandContext {
   const sets = new Map<string, number>();
   for (const e of workout.exercises) {
@@ -92,14 +123,16 @@ export function voiceContext(
   const latest = history.filter((h) => h.workoutId === workout.id).at(-1);
   // A change is for the exercise on the screen. Moving to another one means the last set is done with.
   const sameExercise = openRowId === null || latest?.last.exerciseRowId === openRowId;
-  const entry = latest && ((resting && sameExercise) || latest.needsReps) ? latest : undefined;
+  const waiting = stillWaiting(workout, latest);
+  const entry = latest && ((resting && sameExercise) || waiting) ? latest : undefined;
   const open = workout.exercises.find((e) => e.id === openRowId);
   return {
     today: [...sets].slice(0, 50).map(([exercise_id, n]) => ({ exercise_id, sets: n })),
     goals: [],
     last_command: entry ? { exercise_id: entry.last.exerciseId, sets_added: entry.last.setIds.length } : null,
-    inko_just_asked: entry?.needsReps ? "reps" : null,
+    inko_just_asked: waiting,
     open_exercise: open && !isCustom(open.exerciseId) ? open.exerciseId : null,
+    unit,
   };
 }
 
@@ -134,7 +167,7 @@ export function applyVoice(
     }
     if (actions.length > 1) throw new CannotDo(text.oneChange);
     if (first.type === "fix_last") return fix(workout, mine, first, settings.unit, text);
-    return undo(workout, mine, text);
+    return undo(workout, mine, settings.unit, text);
   } catch (e) {
     if (e instanceof CannotDo) return { ok: false, ...same(e.message) };
     throw e;
@@ -155,7 +188,7 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
   const used = new Set<string>();
   const canFill = (s: WorkoutSet) => isFree(s) && !used.has(s.id);
   let last: VoiceEntry["last"] | null = null;
-  let needsReps = false;
+  let waitingFor: Missing = null;
   let restSeconds = 0;
 
   for (const action of logs) {
@@ -189,16 +222,14 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
       const index = free < 0 ? sets.length : free;
       const before = sets[free] ?? null;
       const base = before ?? { id: newId(), type: "normal" as const, weightKg: null, reps: null, seconds: null, done: false };
-      const after: WorkoutSet = {
-        ...base,
-        // A weight already in the row, or its goal, is on screen and is what they planned to
-        // lift, so it stays unless they said another one.
-        weightKg: kind === "reps" ? null : (said.weight_kg ?? base.weightKg ?? base.goal?.weightKg ?? null),
-        reps: said.reps ?? base.reps,
-        done: said.reps !== null,
-      };
-      if (said.reps === null) needsReps = true;
-      else restSeconds = row.restSeconds;
+      // A weight already in the row, or its goal, is on screen and is what they planned to
+      // lift, so it stays unless they said another one.
+      const weightKg = kind === "reps" ? null : (said.weight_kg ?? base.weightKg ?? base.goal?.weightKg ?? null);
+      // Only reps that were said count: a routine's planned reps aren't what was done.
+      const needs = missing(action.exercise_id, { ...base, weightKg, reps: said.reps });
+      const after: WorkoutSet = { ...base, weightKg, reps: said.reps ?? base.reps, done: needs === null };
+      if (needs === "reps" || (needs === "weight" && waitingFor === null)) waitingFor = needs;
+      if (needs === null) restSeconds = row.restSeconds;
       sets[index] = after;
       row = { ...row, sets };
       changes.push({ exerciseRowId: row.id, setId: after.id, before, after, index });
@@ -213,9 +244,10 @@ function log(start: Workout, history: VoiceEntry[], logs: LogSets[], { unit, def
     }
   }
 
-  const entry: VoiceEntry = { workoutId: workout.id, changes, addedRows, last: last!, needsReps };
-  if (needsReps) replies.push(same(replies.length > 1 ? text.howManyRepsLast : text.howManyReps));
-  return { ok: true, workout, history: [...history, entry], ...join(replies), asking: needsReps, canUndo: true, restSeconds };
+  const entry: VoiceEntry = { workoutId: workout.id, changes, addedRows, last: last!, waitingFor };
+  if (waitingFor === "reps") replies.push(same(replies.length > 1 ? text.howManyRepsLast : text.howManyReps));
+  if (waitingFor === "weight") replies.push(same(text.howManyWeight(unit)));
+  return { ok: true, workout, history: [...history, entry], ...join(replies), asking: waitingFor !== null, canUndo: true, restSeconds };
 }
 
 /** A row voice may fill: not ticked, and not a warm-up the person planned. */
@@ -270,11 +302,14 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit,
   let sets = [...row.sets];
   const targets = action.which === "last_set" ? existing.slice(-1) : existing;
   for (const before of targets) {
+    const weightKg = kind === "reps" ? null : (action.weight_kg ?? before.weightKg);
+    // A set Inko is still asking about is done once it has its reps and, if it needs one, a weight.
+    const reps = before.done ? before.reps : (action.reps ?? (entry.waitingFor === "reps" ? null : before.reps));
     const after: WorkoutSet = {
       ...before,
-      weightKg: kind === "reps" ? null : (action.weight_kg ?? before.weightKg),
+      weightKg,
       reps: action.reps ?? before.reps,
-      done: before.done || action.reps !== null,
+      done: before.done || missing(row.exerciseId, { ...before, weightKg, reps }) === null,
     };
     changes.push({ exerciseRowId: row.id, setId: before.id, before, after, index: sets.indexOf(before) });
     sets = sets.map((s) => (s.id === before.id ? after : s));
@@ -301,14 +336,19 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit,
 
   const fixed = { ...row, sets };
   const newlyDone = changes.some((c) => c.after?.done && !c.before?.done);
-  const needsReps = sets.some((s) => setIds.includes(s.id) && !s.done);
-  const next: VoiceEntry = { workoutId: start.id, changes, addedRows: [], last: { ...entry.last, setIds }, needsReps };
+  const open = sets.filter((s) => setIds.includes(s.id) && !s.done);
+  const waitingFor = open.reduce<Missing>((was, s) => (was === "reps" ? was : (missing(row.exerciseId, s) ?? was)), null);
+  const next: VoiceEntry = { workoutId: start.id, changes, addedRows: [], last: { ...entry.last, setIds }, waitingFor };
   return {
     ok: true,
     workout: replaceRow(start, fixed),
     history: [...history, next],
-    ...join([same(text.okay), describe(fixed, setIds, unit, text), ...(needsReps ? [same(text.howManyReps)] : [])]),
-    asking: needsReps,
+    ...join([
+      same(text.okay),
+      describe(fixed, setIds, unit, text),
+      ...(waitingFor === "reps" ? [same(text.howManyReps)] : waitingFor === "weight" ? [same(text.howManyWeight(unit))] : []),
+    ]),
+    asking: waitingFor !== null,
     canUndo: true,
     restSeconds: newlyDone ? row.restSeconds : 0,
   };
@@ -318,7 +358,7 @@ function fix(start: Workout, history: VoiceEntry[], action: FixLast, unit: Unit,
  * Reverses the last voice change, newest step first. Anything the person edited
  * by hand in other sets stays as it is.
  */
-function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResult {
+function undo(start: Workout, history: VoiceEntry[], unit: Unit, text: VoiceText): VoiceResult {
   const entry = history.at(-1);
   if (!entry) throw new CannotDo(text.nothingToUndo);
   let exercises = start.exercises;
@@ -339,14 +379,16 @@ function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResu
   const name = exerciseById(entry.last.exerciseId).name;
   // Undoing a correction leaves the set there, so "removed" would be untrue.
   const stillThere = exercises.some((e) => e.sets.some((s) => s.done && entry.last.setIds.includes(s.id)));
-  // The sentence before may have left a set waiting for its reps. Say so, because
-  // the next number the person says goes there.
-  const waiting = rest.at(-1)?.needsReps ? rest.at(-1)!.last.exerciseId : null;
+  // The sentence before may have left a set waiting for its reps or weight. Say so,
+  // because the next number the person says goes there.
+  const before = rest.at(-1);
+  const waiting = stillWaiting({ ...start, exercises }, before);
+  const ask = waiting === "reps" ? text.howManyReps : waiting === "weight" ? text.howManyWeight(unit) : "";
   return {
     ok: true,
     workout: { ...start, exercises },
     history: rest,
-    ...same(`${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(waiting).name}: ${text.howManyReps}` : ""}`),
+    ...same(`${stillThere ? text.putBack : text.removed}: ${name}.${ask ? ` ${exerciseById(before!.last.exerciseId).name}: ${ask}` : ""}`),
     asking: waiting !== null,
     canUndo: rest.length > 0,
     restSeconds: 0,
@@ -354,8 +396,8 @@ function undo(start: Workout, history: VoiceEntry[], text: VoiceText): VoiceResu
 }
 
 /** The Undo button does the same as saying "hata do". */
-export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLang = "en"): VoiceResult {
-  return applyVoice(workout, history, [{ type: "undo_last" }], { unit: "kg", defaultRestSeconds: 0 }, lang);
+export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLang = "en", unit: Unit = "kg"): VoiceResult {
+  return applyVoice(workout, history, [{ type: "undo_last" }], { unit, defaultRestSeconds: 0 }, lang);
 }
 
 /** Asks Inko to stop listening, in hands-free mode. */

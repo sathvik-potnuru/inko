@@ -139,7 +139,7 @@ export function VoiceBar({
     const inWorkout = before.exercises.map((e) => e.exerciseId);
     const { rest } = useStore.getState();
     const resting = rest !== null && rest.endsAt > Date.now();
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, { openRowId: open.current, resting }), doubleCheck, inWorkout);
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, { openRowId: open.current, resting, unit: useStore.getState().profile.unit }), doubleCheck, inWorkout);
     if (!mounted.current) return;
     setThinking(false);
 
@@ -257,7 +257,7 @@ export function VoiceBar({
   const undo = () => {
     hush();
     const { active } = useStore.getState();
-    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang));
+    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, useStore.getState().profile.unit));
   };
 
   const close = () => {
