@@ -111,6 +111,7 @@ Adding a doc? See [how we organise them](docs/README.md).
 | Section | What's inside |
 |---|---|
 | [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) and the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) |
+| [How we put Inko online](docs/guides/HOW_WE_DEPLOYED.md) | What we set up on Supabase and Cloudflare, and how to update it |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |
 | [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md), [Sarvam 105B](docs/sarvam/SARVAM_105B.md) and [Prism](docs/sarvam/PRISM.md) |
 | [Benchmarks](benchmarks/speech/README.md) | How well Saaras and Dictate hear gym sentences in bad recordings |
