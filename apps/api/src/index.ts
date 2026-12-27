@@ -83,6 +83,8 @@ const contextSchema: z.ZodType<CommandContext> = z.object({
     .max(20),
   last_command: z.object({ exercise_id: exerciseId, sets_added: z.int().min(1).max(200) }).nullable(),
   inko_just_asked: z.enum(["reps", "weight"]).nullable(),
+  open_exercise: exerciseId.nullable().optional(),
+  unit: z.enum(["kg", "lb"]).optional(),
 });
 
 /** Reads the optional `context` field. Returns null if it is malformed. */

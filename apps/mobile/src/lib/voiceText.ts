@@ -50,6 +50,7 @@ const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
 const en = {
   thinking: "Got it, one moment…",
   howManyReps: "How many reps?",
+  howManyWeight: (unit: Unit) => `How many ${unit === "lb" ? "pounds" : "kilos"}?`,
   howManyRepsLast: "How many reps? Say them for the last one, or fill them in by hand.",
   setsDone: (n: number) => `${sets(n)} done.`,
   /** A weight for Bulbul to read. It says "kg" as "kilogram", which nobody says at the gym. */
@@ -109,6 +110,7 @@ export type VoiceText = typeof en;
 const hi: VoiceText = {
   thinking: "एक मिनट…",
   howManyReps: "कितने reps थे?",
+  howManyWeight: (unit) => `कितने ${unit === "lb" ? "पाउंड" : "किलो"} थे?`,
   howManyRepsLast: "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से भर दो।",
   setsDone: (n) => `${sets(n)} हो गए।`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "पाउंड" : "किलो"}`,
@@ -163,6 +165,7 @@ const hi: VoiceText = {
 const te: VoiceText = {
   thinking: "అర్థం చేసుకుంటున్నా…",
   howManyReps: "ఎన్ని reps చేశావు?",
+  howManyWeight: (unit) => `ఎన్ని ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"} ఎత్తావు?`,
   howManyRepsLast: "ఎన్ని reps చేశావు? చివరి set వి చెప్పు, లేదా చేత్తో నింపు.",
   setsDone: (n) => `${sets(n)} అయ్యాయి.`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"}`,

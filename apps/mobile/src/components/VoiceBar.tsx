@@ -58,8 +58,22 @@ const GOOD_NOTE_MS = 8000;
  * @param example a set to say, shown on the button so people know what to try
  * @param resting the rest timer, shown beside the mic while it runs
  * @param listenNow starts as soon as the screen opens: one recording (Home's mic button) or hands-free
+ * @param openRowId the exercise on the screen, so "8 reps, 12 kilo" is for it
  */
-export function VoiceBar({ example, listenNow = null, resting }: { example?: string; listenNow?: "once" | "hands_free" | null; resting?: ReactNode }) {
+export function VoiceBar({
+  example,
+  listenNow = null,
+  resting,
+  openRowId = null,
+}: {
+  example?: string;
+  listenNow?: "once" | "hands_free" | null;
+  resting?: ReactNode;
+  openRowId?: string | null;
+}) {
+  /** Read when a clip is sent, which may be after the person swiped to another exercise. */
+  const open = useRef(openRowId);
+  open.current = openRowId;
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
   const [talking, setTalking] = useState(false);
@@ -123,7 +137,9 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
     setNote(null);
     setThinking(true);
     const inWorkout = before.exercises.map((e) => e.exerciseId);
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries), doubleCheck, inWorkout);
+    const { rest } = useStore.getState();
+    const resting = rest !== null && rest.endsAt > Date.now();
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, { openRowId: open.current, resting, unit: useStore.getState().profile.unit }), doubleCheck, inWorkout);
     if (!mounted.current) return;
     setThinking(false);
 
@@ -241,7 +257,7 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
   const undo = () => {
     hush();
     const { active } = useStore.getState();
-    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang));
+    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, useStore.getState().profile.unit));
   };
 
   const close = () => {

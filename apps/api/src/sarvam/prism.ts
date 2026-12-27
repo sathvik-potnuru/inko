@@ -1,5 +1,7 @@
 import { EXERCISES, type Action, type CommandContext } from "@inko/shared";
 import { z } from "zod";
+import { KG_PER_LB } from "../actions/check";
+import { exercisesNamed } from "../actions/names";
 import { postToSarvam, type SarvamOptions } from "./client";
 
 /**
@@ -49,18 +51,25 @@ function waitsForReps(actions: Action[]): boolean {
   return actions.every((action) => action.type === "log_sets" && action.groups.every((group) => group.reps === null));
 }
 
-/** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
-function inWords(action: Action, last: string): string {
+/**
+ * What the app would save, in plain words. Our tests used exactly these, so test again after changing them.
+ *
+ * @param onScreen true if the sentence names no exercise, so a set is for the one on the screen.
+ *   Prism can't check a name nobody said, and doubted right entries when it saw one.
+ */
+function inWords(action: Action, last: string, onScreen = false, unit: "kg" | "lb" = "kg"): string {
+  // In the unit the person uses, so "135, 8 reps" in pounds matches "135 lb", not "61.23 kg".
+  const weight = (kg: number) => (unit === "lb" ? `${Math.round((kg / KG_PER_LB) * 10) / 10} lb` : `${kg} kg`);
   switch (action.type) {
     case "log_sets": {
       const groups = action.groups.map(({ sets, reps, weight_kg }) =>
         [
           `${sets} set${sets > 1 ? "s" : ""}`,
-          weight_kg === null ? "weight not said" : `${weight_kg} kg`,
+          weight_kg === null ? "weight not said" : weight(weight_kg),
           reps === null ? "reps not said" : `${reps} reps${sets > 1 ? " each" : ""}`,
         ].join(", "),
       );
-      const { name } = exercise(action.exercise_id);
+      const name = onScreen ? "the exercise on the screen" : exercise(action.exercise_id).name;
       return `${action.mode === "add" ? `Add new, already done: ${name}:` : `Set today's total for ${name} to:`} ${groups.join("; then ")}`;
     }
     case "fix_last": {
@@ -68,7 +77,7 @@ function inWords(action: Action, last: string): string {
         action.exercise_id && `exercise to ${exercise(action.exercise_id).name}`,
         action.sets !== null && `number of sets to ${action.sets}`,
         action.reps !== null && `reps to ${action.reps}`,
-        action.weight_kg !== null && `weight to ${action.weight_kg} kg`,
+        action.weight_kg !== null && `weight to ${weight(action.weight_kg)}`,
       ];
       return `Change the earlier ${last} entry: ${changes.filter(Boolean).join(", ")}`;
     }
@@ -100,14 +109,15 @@ export async function soundsRight(
 ): Promise<boolean> {
   if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
-  const entry = actions.map((action) => inWords(action, last)).join(". AND ");
+  const onScreen = Boolean(context.open_exercise) && exercisesNamed(sentence).length === 0;
+  const entry = actions.map((action) => inWords(action, last, onScreen, context.unit)).join(". AND ");
   try {
     const response = await postToSarvam(
       "/v2/systemone",
       {
         model: "sarvam-prism",
         state: {
-          speaker_said: sentence,
+          speaker_said: inEnglishWords(sentence),
           earlier_entry: context.last_command ? `${context.last_command.sets_added} set(s) of ${last}` : "none",
           app_just_asked_for: context.inko_just_asked ?? "nothing",
         },
@@ -123,4 +133,13 @@ export async function soundsRight(
   } catch {
     return true;
   }
+}
+
+/**
+ * Puts "one more" in English for Prism. "ek aur set 12 kilo 10 reps" is a plain
+ * new set, but Prism scored it 0.15 to 0.40, against 0.52 for "one more set": it
+ * may have read "ek" as one more number. 105B still gets the person's words.
+ */
+function inEnglishWords(sentence: string): string {
+  return sentence.replace(/(?<![\p{L}\p{M}])(?:ek aur|aur ek|एक और|और एक)(?![\p{L}\p{M}])/giu, "one more");
 }

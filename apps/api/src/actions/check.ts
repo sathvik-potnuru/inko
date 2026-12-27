@@ -12,7 +12,7 @@ import type { RawAction } from "./tools";
 
 type RawGroup = Extract<RawAction, { type: "log_sets" }>["groups"][number];
 
-const KG_PER_LB = 0.45359237;
+export const KG_PER_LB = 0.45359237;
 const LIMITS = { sets: 20, reps: 200, weightKg: 600, goalSets: 50, goalDays: 7 };
 
 /** Thrown inside this file to stop early. `checkActions` turns it into a result. */
@@ -230,6 +230,11 @@ export function looksLikeNewSet(
 
   if (lastExerciseId === null || named.some((id) => couldMean(id, lastExerciseId))) return false;
   return exercisesNamed(text.slice(0, Math.min(...corrections))).length > 0;
+}
+
+/** True if the sentence asks for another set: "10 more reps", "ek aur set". */
+export function saysAnother(sentence: string): boolean {
+  return ANOTHER.test(sentence.normalize("NFC"));
 }
 
 /** Splits at commas and full stops, but not inside a number such as 7.5. */
