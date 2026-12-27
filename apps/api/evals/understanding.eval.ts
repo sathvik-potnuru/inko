@@ -13,12 +13,15 @@ import { CORRECTIONS, EXAMPLES, NEXT_SETS, UNSEEN_CORRECTIONS, type Example } fr
  * Sarvam's docs allow 60 requests a minute, but we were refused well below that. So
  * when Sarvam is busy it waits and tries again, and a run can take a few minutes.
  * To check one group quickly, add `-- -t "next sets"`.
+ *
+ * With EVAL_DOUBLE_CHECK=1, Prism looks at every answer too, like in the app.
  */
 
 // The server's types don't include Node's `process`, and only this file needs it.
 declare const process: { env: Record<string, string | undefined> };
 const apiKey = process.env.SARVAM_API_KEY ?? "";
 const model = (process.env.EVAL_MODEL ?? "sarvam-105b") as ChooseOptions["model"];
+const doubleCheck = process.env.EVAL_DOUBLE_CHECK === "1";
 const AT_ONCE = 8;
 /** Time between sentences, to stay under Sarvam's limit. */
 const GAP_MS = 1200;
@@ -42,7 +45,7 @@ interface Outcome {
 async function tryExample(example: Example): Promise<Outcome> {
   await takeTurn();
   let startedAt = Date.now();
-  const ask = () => understand(example.say, { ...EMPTY_CONTEXT, ...example.state }, { apiKey, model });
+  const ask = () => understand(example.say, { ...EMPTY_CONTEXT, ...example.state }, { apiKey, model, doubleCheck });
   const got = await ask()
     .catch(async (error) => {
       // A busy server says nothing about how well 105B understands.
@@ -112,7 +115,7 @@ it.each([
   const times = outcomes.map((o) => o.ms).sort((a, b) => a - b);
   const bad = outcomes.filter(savesWrongData);
   console.log(
-    `${model}, ${name}: ${outcomes.length - wrong.length}/${outcomes.length} right, ${bad.length} would save wrong data, ` +
+    `${model}${doubleCheck ? " + Prism" : ""}, ${name}: ${outcomes.length - wrong.length}/${outcomes.length} right, ${bad.length} would save wrong data, ` +
       `middle time ${times[Math.floor(times.length / 2)]} ms, slowest ${times.at(-1)} ms`,
   );
   expect(bad.map((o) => o.example.say)).toEqual([]);

@@ -13,6 +13,7 @@ const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+A
 let element: HTMLAudioElement | null = null;
 let unlocked = false;
 let url: string | null = null;
+let ended: (() => void) | null = null;
 
 function getElement(): HTMLAudioElement {
   element ??= new Audio();
@@ -32,13 +33,16 @@ export function unlockSpeaker(): void {
   );
 }
 
-/** Plays a clip once, replacing any other. */
+/** Plays a clip once, replacing any other, and resolves when it ends or is stopped. */
 export async function playClip(mp3: ArrayBuffer): Promise<void> {
   stopClip();
   const audio = getElement();
   url = URL.createObjectURL(new Blob([mp3], { type: "audio/mpeg" }));
   audio.src = url;
+  const end = new Promise<void>((resolve) => (ended = resolve));
+  audio.onended = () => stopClip();
   await audio.play();
+  await end;
 }
 
 export function stopClip(): void {
@@ -46,4 +50,6 @@ export function stopClip(): void {
   getElement().pause();
   URL.revokeObjectURL(url);
   url = null;
+  ended?.();
+  ended = null;
 }

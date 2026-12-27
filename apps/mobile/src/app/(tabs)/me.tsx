@@ -1,20 +1,47 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
-import { Button, Card, Chip, IconButton, Screen, SectionTitle } from "../../components/ui";
+import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
+import { ExercisePin, FloorScene } from "../../components/PinPictures";
+import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { formatRest } from "../../lib/format";
-import { confirm } from "../../lib/platform";
-import { flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
-import { useStore } from "../../store";
+import { deleteMyData, logOut } from "../../lib/account";
+import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
+import { useLayout } from "../../lib/layout";
+import { MOVES } from "../../lib/moves";
+import { confirm, notify } from "../../lib/platform";
+import { hush, say, unlockSpeaker } from "../../lib/speak";
+import { finished, weekStreak } from "../../lib/stats";
+import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
+import { voiceAvailable } from "../../lib/voiceApi";
+import { useStore, type Store } from "../../store";
+import type { Workout } from "../../lib/types";
 import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
 
-const THEMES: { id: ThemeChoice; label: string }[] = [
-  { id: "auto", label: "Auto" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
+const THEMES: { id: ThemeChoice; label: string; icon: "contrast" | "sunny" | "moon" }[] = [
+  { id: "auto", label: "Auto", icon: "contrast" },
+  { id: "light", label: "Light", icon: "sunny" },
+  { id: "dark", label: "Dark", icon: "moon" },
 ];
+
+/** The exercise in the picture: the one done in the most workouts, or one to start with. */
+function pictured(workouts: Workout[]): { id: string; caption: string } {
+  const counts = new Map<string, number>();
+  for (const w of workouts) for (const id of new Set(w.exercises.map((e) => e.exerciseId))) if (MOVES[id]) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+  return top ? { id: top[0], caption: `In ${top[1]} of your workouts` } : { id: "deadlift", caption: "See how it's done" };
+}
+
+/** Changes the voice settings, then lets the person hear the result. */
+function setVoice(change: Partial<Pick<Store, "speakReplies" | "voice">>) {
+  useStore.setState(change);
+  if (!useStore.getState().speakReplies) return hush();
+  unlockSpeaker();
+  void say("Hi, I'm Inko. Bench, 60 kilos, 8 reps.", "en");
+}
 
 function syncText(status: SyncStatus, waiting: number): string {
   switch (status.state) {
@@ -26,101 +53,301 @@ function syncText(status: SyncStatus, waiting: number): string {
       return waiting ? `${waiting} change${waiting > 1 ? "s" : ""} waiting to be saved.` : "Everything is saved to Supabase.";
     case "waiting":
       return `Some changes aren't saved to Supabase yet. Will try again. ${status.error}`;
+    case "signed_out":
+      return "Sign in again to keep saving your workouts. Everything is still on this phone.";
   }
 }
 
 export default function Me() {
+  const app = useLayout() === "app";
+  const workouts = useStore((st) => st.workouts);
   const profile = useStore((s) => s.profile);
+  const injuries = useStore((s) => s.injuries);
   const theme = useStore((s) => s.theme);
+  const speakReplies = useStore((s) => s.speakReplies);
+  const voice = useStore((s) => s.voice);
+  const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
+  // Signing in or logging out changes whose name this is while the screen stays open.
+  useEffect(() => setName(profile.name), [profile.name]);
   const [status, setStatus] = useState(getSyncStatus());
   useEffect(() => onSyncStatus(setStatus), []);
+  useFocusEffect(useCallback(() => void checkLogin(), []));
+  const router = useRouter();
+  const posts = useStore((st) => st.posts.length);
+  const plan = useStore((st) => st.plan ?? st.planDraft);
+  const accountEmail = useStore((s) => s.accountEmail);
+  /** What the app is busy with, so nobody starts logging out twice. */
+  const [busy, setBusy] = useState<"logout" | "delete" | null>(null);
+
+  const doLogOut = async (evenIfUnsaved = false) => {
+    setBusy("logout");
+    const result = await logOut(evenIfUnsaved).catch(() => "failed" as const);
+    setBusy(null);
+    if (result === "failed") notify("Couldn't log out", "Something went wrong on this phone. Try again.");
+    if (result === "unsaved") {
+      confirm(
+        "Some changes aren't saved",
+        "They couldn't be uploaded, so logging out now deletes them for good. Check your internet and try again.",
+        "Log out anyway",
+        () => void doLogOut(true),
+        { cancelLabel: "Stay signed in" },
+      );
+    }
+  };
+
+  const askLogOut = () => {
+    if (useStore.getState().active) {
+      return notify("Finish your workout first", "You have a workout in progress. Finish or discard it, then log out.");
+    }
+    confirm("Log out?", "Your workouts stay in your account and are removed from this phone. Sign in to get them back." + (posts > 0 || plan ? " Your posts, their photos and your uploaded plan are only on this device, so they will be deleted." : ""), "Log out", () => void doLogOut(), {
+      tone: "primary",
+    });
+  };
+
+  const doDelete = async () => {
+    setBusy("delete");
+    const result = await deleteMyData();
+    setBusy(null);
+    if (result.ok) setName("");
+    else notify("Couldn't delete everything", result.message);
+  };
+
+  const done = finished(workouts);
+  const count = done.length;
+  const picture = pictured(done);
+  const streak = weekStreak(workouts, profile.weeklyGoal);
+  const restAt = REST_CHOICES.indexOf(profile.defaultRestSeconds);
+  /** The nearest choice up or down, also when the saved time isn't one of them. */
+  const restStep = (by: 1 | -1) =>
+    by > 0 ? REST_CHOICES.find((r) => r > profile.defaultRestSeconds) : [...REST_CHOICES].reverse().find((r) => r < profile.defaultRestSeconds);
+  const moveRest = (by: 1 | -1) => {
+    const next = restStep(by);
+    if (next) updateProfile({ defaultRestSeconds: next });
+  };
+
+  const pins: (Pin | false)[] = [
+    {
+      id: "profile",
+      wideOnPhone: true,
+      view: (
+        <View style={s.hero}>
+          <FloorScene height={170} />
+          <View style={s.heroBody}>
+            <View style={s.face}>
+              <Text style={s.faceText}>{profile.name.charAt(0).toUpperCase() || "?"}</Text>
+            </View>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              onBlur={() => (name.trim() ? name.trim() !== profile.name && updateProfile({ name: name.trim() }) : setName(profile.name))}
+              onSubmitEditing={() => name.trim() && updateProfile({ name: name.trim() })}
+              accessibilityLabel="Name"
+              placeholder="What should Inko call you?"
+              placeholderTextColor={colors.textFaint}
+              maxLength={40}
+              style={s.input}
+            />
+            <Text style={font.small}>
+              {count === 0 ? "Your first workout is waiting." : `${count} workout${count === 1 ? "" : "s"}${streak > 0 ? ` · ${streak} week${streak === 1 ? "" : "s"} in a row` : ""}`}
+            </Text>
+          </View>
+        </View>
+      ),
+    },
+    {
+      id: "goal",
+      view: (
+        <PinCard icon="trophy-outline" title="Weekly goal" tone="soft">
+          <Stepper
+            value={String(profile.weeklyGoal)}
+            unit="days a week"
+            less={{ label: "Fewer days", onPress: () => updateProfile({ weeklyGoal: Math.max(1, profile.weeklyGoal - 1) }) }}
+            more={{ label: "More days", onPress: () => updateProfile({ weeklyGoal: Math.min(7, profile.weeklyGoal + 1) }) }}
+          />
+        </PinCard>
+      ),
+    },
+    {
+      id: "theme",
+      view: (
+        <PinCard icon="color-palette-outline" title="Appearance">
+          <View style={s.themes}>
+            {THEMES.map((t) => {
+              const on = theme === t.id;
+              return (
+                <Pressable key={t.id} accessibilityRole="radio" accessibilityLabel={t.label} aria-checked={on} onPress={() => useStore.setState({ theme: t.id })} style={s.theme}>
+                  <View style={[s.themeIcon, on && { backgroundColor: colors.accent }]}>
+                    <Icon name={t.icon} size={20} color={on ? colors.onAccent : colors.text} />
+                  </View>
+                  <Text style={[font.small, on && { color: colors.text, fontWeight: "700" }]}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </PinCard>
+      ),
+    },
+    { id: "picture", view: <ExercisePin exerciseId={picture.id} caption={picture.caption} height={240} /> },
+    voiceAvailable && {
+      id: "voice",
+      view: (
+        <PinCard icon="volume-medium-outline" title="Inko's voice">
+          <Toggle label="Speak replies" on={speakReplies} onChange={(on) => setVoice({ speakReplies: on })} />
+          {speakReplies ? (
+            <View style={s.chips}>
+              <Chip raised label="Male" active={voice === "male"} onPress={() => setVoice({ voice: "male" })} />
+              <Chip raised label="Female" active={voice === "female"} onPress={() => setVoice({ voice: "female" })} />
+            </View>
+          ) : (
+            <Text style={font.small}>Inko shows its replies but doesn't say them.</Text>
+          )}
+        </PinCard>
+      ),
+    },
+    {
+      id: "rest",
+      view: (
+        <PinCard icon="timer-outline" title="Rest between sets">
+          <Stepper
+            value={formatRest(profile.defaultRestSeconds)}
+            unit="for new exercises"
+            less={{ label: "Less rest", onPress: () => moveRest(-1), disabled: restAt === 0 }}
+            more={{ label: "More rest", onPress: () => moveRest(1), disabled: restAt === REST_CHOICES.length - 1 }}
+          />
+        </PinCard>
+      ),
+    },
+    {
+      id: "units",
+      view: (
+        <PinCard icon="barbell-outline" title="Units">
+          <View style={s.chips}>
+            <Chip raised label="kg" active={profile.unit === "kg"} onPress={() => updateProfile({ unit: "kg" })} />
+            <Chip raised label="lb" active={profile.unit === "lb"} onPress={() => updateProfile({ unit: "lb" })} />
+          </View>
+        </PinCard>
+      ),
+    },
+    voiceAvailable && {
+      id: "check",
+      view: (
+        <PinCard icon="shield-checkmark-outline" title="Double-check">
+          <Toggle label="Check my sets" on={doubleCheck} onChange={(on) => useStore.setState({ doubleCheck: on })} />
+          <Text style={font.small}>{doubleCheck ? "If Inko isn't sure it understood you, it asks you to say it again." : "Inko asks less often, so check the numbers after you speak."}</Text>
+        </PinCard>
+      ),
+    },
+    {
+      id: "injuries",
+      wideOnPhone: true,
+      view: (
+        <PinCard icon="bandage-outline" title="Injuries">
+          <View style={s.chips}>
+            {BODY_AREAS.map((a) => (
+              <Chip key={a} raised label={AREA_LABEL[a]} active={injuries.includes(a)} onPress={() => useStore.getState().toggleInjury(a)} />
+            ))}
+          </View>
+          <Text style={font.small}>Inko warns you before you add an exercise that loads these. General guidance, not medical advice. The list stays on this {app ? "phone" : "device"}.</Text>
+        </PinCard>
+      ),
+    },
+    status.state !== "off" && {
+      id: "account",
+      wideOnPhone: true,
+      view: (
+        <PinCard icon="person-circle-outline" title="Account">
+              {accountEmail ? (
+                <>
+                  <Text style={font.body}>{accountEmail}</Text>
+                  {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
+                  <Button
+                    label={busy === "logout" ? "Saving, then logging out…" : "Log out"}
+                    icon="log-out-outline"
+                    onPress={askLogOut}
+                    disabled={busy !== null}
+                  />
+                </>
+              ) : (
+                <>
+                  <Text style={font.body}>You're using Inko as a guest.</Text>
+                  <Text style={font.small}>If you remove the app or clear the browser, you can't get your workouts back. Create an account to keep them.</Text>
+                  <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
+                  <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
+                </>
+              )}
+        </PinCard>
+      ),
+    },
+    {
+      id: "data",
+      wideOnPhone: true,
+      view: (
+        <PinCard icon="cloud-outline" title="Your data">
+          <Text style={font.body}>{syncText(status, waiting)}</Text>
+          {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
+          <Button
+            label={busy === "delete" ? "Deleting…" : "Delete my data"}
+            icon="trash-outline"
+            variant="outline"
+            disabled={busy !== null}
+            onPress={() =>
+              confirm(
+                profile.name ? `${profile.name}, are you sure you want to delete your data?` : "Are you sure you want to delete your data?",
+                status.state === "off"
+                  ? "All workouts, routines and settings on this phone will be deleted. This can't be undone."
+                  : `All your workouts, routines and settings will be deleted from this phone and from Supabase, and you leave your spaces. This can't be undone.${accountEmail ? " Your email stays registered." : ""}`,
+                "Yes, delete",
+                () => void doDelete(),
+                { cancelLabel: "Keep my data" },
+              )
+            }
+          />
+        </PinCard>
+      ),
+    },
+  ];
 
   return (
     <Screen title="Me">
-      <SectionTitle>Profile</SectionTitle>
-      <Card style={{ gap: space.sm }}>
-        <Text style={font.small}>Name</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          onBlur={() => (name.trim() ? name.trim() !== profile.name && updateProfile({ name: name.trim() }) : setName(profile.name))}
-          onSubmitEditing={() => name.trim() && updateProfile({ name: name.trim() })}
-          placeholder="What should Inko call you?"
-          placeholderTextColor={colors.textFaint}
-          maxLength={40}
-          style={s.input}
-        />
-      </Card>
-
-      <SectionTitle>Weekly goal</SectionTitle>
-      <Card style={s.stepper}>
-        <IconButton
-          name="remove-circle-outline"
-          label="Fewer days"
-          size={30}
-          color={colors.accent}
-          onPress={() => updateProfile({ weeklyGoal: Math.max(1, profile.weeklyGoal - 1) })}
-        />
-        <View style={{ alignItems: "center", flex: 1 }}>
-          <Text style={s.big}>{profile.weeklyGoal}</Text>
-          <Text style={font.small}>workout days a week</Text>
-        </View>
-        <IconButton
-          name="add-circle-outline"
-          label="More days"
-          size={30}
-          color={colors.accent}
-          onPress={() => updateProfile({ weeklyGoal: Math.min(7, profile.weeklyGoal + 1) })}
-        />
-      </Card>
-
-      <SectionTitle>Appearance</SectionTitle>
-      <View style={s.chips}>
-        {THEMES.map((t) => (
-          <Chip key={t.id} label={t.label} active={theme === t.id} onPress={() => useStore.setState({ theme: t.id })} />
-        ))}
-      </View>
-      <Text style={[font.small, { marginTop: space.sm }]}>Auto follows your phone's setting.</Text>
-
-      <SectionTitle>Units</SectionTitle>
-      <View style={s.chips}>
-        <Chip label="Kilograms (kg)" active={profile.unit === "kg"} onPress={() => updateProfile({ unit: "kg" })} />
-        <Chip label="Pounds (lb)" active={profile.unit === "lb"} onPress={() => updateProfile({ unit: "lb" })} />
-      </View>
-
-      <SectionTitle>Default rest between sets</SectionTitle>
-      <View style={s.chips}>
-        {REST_CHOICES.map((r) => (
-          <Chip key={r} label={formatRest(r)} active={profile.defaultRestSeconds === r} onPress={() => updateProfile({ defaultRestSeconds: r })} />
-        ))}
-      </View>
-      <Text style={[font.small, { marginTop: space.sm }]}>Used for new exercises. Change it per exercise during a workout.</Text>
-
-      <SectionTitle>Your data</SectionTitle>
-      <Card style={{ gap: space.md }}>
-        <Text style={font.body}>{syncText(status, waiting)}</Text>
-        {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
-        <Text style={font.small}>
-          You're using a guest account. Removing the app or clearing the browser deletes your data. Sign-in comes later.
-        </Text>
-      </Card>
-
-      <Button
-        label="Delete all data on this phone"
-        variant="danger"
-        style={{ marginTop: space.xl }}
-        onPress={() =>
-          confirm("Delete everything?", "All workouts, routines and settings on this phone will be deleted.", "Delete", () => {
-            useStore.getState().resetAll();
-            setName("");
-          })
-        }
-      />
+      <PinBoard pins={pins.filter((p) => p !== false)} />
       <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>
     </Screen>
+  );
+}
+
+interface Step {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+function Stepper({ value, unit, less, more }: { value: string; unit: string; less: Step; more: Step }) {
+  const button = (step: Step, name: "remove" | "add") => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={step.label}
+      accessibilityState={{ disabled: !!step.disabled }}
+      disabled={step.disabled}
+      onPress={step.onPress}
+      style={({ pressed }) => [s.step, step.disabled && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name={name} size={20} color={colors.accent} />
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: space.sm }}>
+      <View>
+        <Text style={s.big}>{value}</Text>
+        <Text style={font.small}>{unit}</Text>
+      </View>
+      <View style={{ flexDirection: "row", gap: space.sm }}>
+        {button(less, "remove")}
+        {button(more, "add")}
+      </View>
+    </View>
   );
 }
 
@@ -133,7 +360,14 @@ const s = themedStyles(() => ({
     paddingVertical: 10,
     fontSize: 16,
   },
-  stepper: { flexDirection: "row", alignItems: "center" },
-  big: { fontSize: 32, fontWeight: "800", color: colors.text },
+  hero: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.card },
+  heroBody: { padding: 20, paddingTop: 0, gap: space.md },
+  face: { width: 72, height: 72, marginTop: -36, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent, borderWidth: 4, borderColor: colors.card },
+  faceText: { color: colors.onAccent, fontSize: 28, lineHeight: 38, fontWeight: "800" },
+  themes: { flexDirection: "row", justifyContent: "space-between", maxWidth: 220 },
+  theme: { flex: 1, alignItems: "center", gap: 4 },
+  themeIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
+  step: { flex: 1, maxWidth: 88, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  big: { fontSize: 44, lineHeight: 56, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 }));

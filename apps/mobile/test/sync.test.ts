@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { maxFor } from "../src/lib/limits";
-import { flush, getSyncStatus } from "../src/lib/sync";
+import { SignedOut } from "../src/lib/supabase";
+import { flush, getSyncStatus, uploadAll, withSyncPaused } from "../src/lib/sync";
 import type { Routine } from "../src/lib/types";
 import { useStore } from "../src/store";
 
@@ -10,7 +11,8 @@ vi.mock("../src/lib/id", () => ({ newId: () => `id${++nextId}` }));
 vi.mock("react-native", () => ({ AppState: { addEventListener: () => ({ remove() {} }) } }));
 type Answer = { error: { message: string; code?: string } | null };
 const rpc = vi.hoisted(() => vi.fn<(name: string, args: { p: { id: string; name: string } }) => Promise<Answer>>());
-vi.mock("../src/lib/supabase", () => ({ supabase: { rpc }, ensureGuest: async () => "me" }));
+const ensureLogin = vi.hoisted(() => vi.fn());
+vi.mock("../src/lib/supabase", () => ({ supabase: { rpc }, ensureLogin, SignedOut: class SignedOut extends Error {} }));
 
 const routine = (id: string, name: string): Routine => ({ id, name, notes: "", createdAt: "2026-12-26T10:00:00.000Z", exercises: [] });
 const sent = () => rpc.mock.calls.map(([, { p }]) => p.name);
@@ -19,7 +21,10 @@ const waiting = () => useStore.getState().syncQueue.map((op) => (op.kind === "pr
 beforeEach(() => {
   vi.useFakeTimers();
   rpc.mockReset().mockResolvedValue({ error: null });
+  ensureLogin.mockReset().mockResolvedValue({ userId: "me", token: "t" });
   useStore.getState().resetAll();
+  // Someone who finished the welcome screen.
+  useStore.setState((s) => ({ profile: { ...s.profile, name: "Asha" } }));
 });
 
 describe("syncing", () => {
@@ -50,6 +55,42 @@ describe("syncing", () => {
     await flush();
     expect(sent()).toEqual(["A"]);
     expect(waiting()).toEqual(["a", "b"]);
+  });
+
+  it("doesn't make a guest before the welcome screen is done", async () => {
+    useStore.getState().resetAll();
+    useStore.getState().addRoutines([routine("sample", "Push 1")]);
+    await flush();
+    expect(ensureLogin).not.toHaveBeenCalled();
+    expect(waiting()).toEqual(["sample"]);
+  });
+
+  it("keeps changes and says so when the account has to sign in again", async () => {
+    useStore.getState().addRoutines([routine("a", "A")]);
+    ensureLogin.mockRejectedValue(new SignedOut());
+    await flush();
+    expect(getSyncStatus()).toEqual({ state: "signed_out" });
+    expect(waiting()).toEqual(["a"]);
+  });
+
+  it("sends nothing while the person is being changed", async () => {
+    useStore.getState().addRoutines([routine("a", "A")]);
+    await withSyncPaused(async () => {
+      await flush();
+      expect(sent()).toEqual([]);
+      useStore.setState({ syncQueue: [] });
+    });
+    await vi.waitFor(() => expect(getSyncStatus()).toEqual({ state: "synced" }));
+    expect(sent()).toEqual([]);
+  });
+
+  it("says whether everything was uploaded", async () => {
+    useStore.getState().addRoutines([routine("a", "A")]);
+    rpc.mockResolvedValueOnce({ error: { message: "Failed to fetch" } });
+    rpc.mockResolvedValueOnce({ error: { message: "Failed to fetch" } });
+    rpc.mockResolvedValueOnce({ error: { message: "Failed to fetch" } });
+    expect(await uploadAll()).toBe(false);
+    expect(await uploadAll()).toBe(true);
   });
 });
 

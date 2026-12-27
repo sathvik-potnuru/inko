@@ -1,18 +1,21 @@
-import { MAX_SPEECH_LENGTH } from "@inko/shared";
+import { MAX_SPEECH_LENGTH, type SpeechRequest } from "@inko/shared";
 import { beforeEach, expect, it, vi } from "vitest";
 import { hush, say } from "../src/lib/speak";
+import { useStore } from "../src/store";
 
 const { playClip, stopClip, fetchSpeech } = vi.hoisted(() => ({
   playClip: vi.fn(async (_mp3: ArrayBuffer) => {}),
   stopClip: vi.fn(),
-  fetchSpeech: vi.fn<(text: string, lang: string, cancel: AbortSignal) => Promise<ArrayBuffer | null>>(),
+  fetchSpeech: vi.fn<(request: SpeechRequest, cancel: AbortSignal) => Promise<ArrayBuffer | null>>(),
 }));
 vi.mock("../src/lib/speaker", () => ({ playClip, stopClip, unlockSpeaker: () => {} }));
 vi.mock("../src/lib/voiceApi", () => ({ fetchSpeech }));
+vi.mock("../src/lib/id", () => ({ newId: () => "id" })); // expo-crypto needs a phone
 
 beforeEach(() => {
   hush();
   vi.clearAllMocks();
+  useStore.getState().resetAll();
 });
 
 /** A clip that arrives only when the test says so. */
@@ -35,7 +38,7 @@ it("stays quiet if the mic was tapped while the reply was on its way", async () 
   hush();
   arrive(new ArrayBuffer(8));
   await saying;
-  expect(fetchSpeech.mock.calls[0]![2].aborted).toBe(true);
+  expect(fetchSpeech.mock.calls[0]![1].aborted).toBe(true);
   expect(playClip).not.toHaveBeenCalled();
 });
 
@@ -63,4 +66,22 @@ it("never fails the voice command when the voice doesn't work", async () => {
 it("doesn't ask the server for text it would refuse", async () => {
   await say("a".repeat(MAX_SPEECH_LENGTH + 1), "en");
   expect(fetchSpeech).not.toHaveBeenCalled();
+});
+
+it("uses the voice the person chose", async () => {
+  fetchSpeech.mockResolvedValue(null);
+  await say("Set 1.", "en");
+  useStore.setState({ voice: "female" });
+  await say("Set 2.", "hi");
+  expect(fetchSpeech.mock.calls.map(([request]) => request)).toEqual([
+    { text: "Set 1.", lang: "en", voice: "male" },
+    { text: "Set 2.", lang: "hi", voice: "female" },
+  ]);
+});
+
+it("says nothing, and spends nothing, when spoken replies are off", async () => {
+  useStore.setState({ speakReplies: false });
+  await say("Set 1.", "en");
+  expect(fetchSpeech).not.toHaveBeenCalled();
+  expect(playClip).not.toHaveBeenCalled();
 });

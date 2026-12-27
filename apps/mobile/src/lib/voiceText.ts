@@ -3,24 +3,47 @@
  * Gym words (workout, set, reps) and exercise names stay in English in every
  * language. Languages without texts here get English.
  */
-import type { CommandErrorCode, Question, ReplyLang } from "@inko/shared";
+import { REPLY_LANGUAGES, type CommandErrorCode, type Question, type ReplyLang } from "@inko/shared";
+import type { BodyArea } from "./injuries";
 import type { Unit } from "./types";
 
 export type { ReplyLang };
 
 /**
- * Picks the reply language. The script is checked first, because Sarvam can
- * name another language when someone mixes in a lot of English.
+ * Words that show a sentence really is English. Gym words, numbers and words
+ * people also use in Hindi or Telugu ("last", "sorry", "undo") are left out on
+ * purpose. So are "the", "do", "me" and "is", which are also Hindi words in
+ * English letters.
+ */
+const ENGLISH =
+  /\b(?:i|i'm|i've|my|it|it's|was|were|that|this|did|does|have|had|for|at|with|and|then|please|want|remove|delete|make|should|not|how|what)\b/i;
+
+/**
+ * Picks the reply language.
+ *
+ * Many gym sentences belong to no language: a Hindi speaker also says "Bench
+ * sixty kilo eight reps", and Saaras calls that English. So when nothing shows
+ * the language, Inko stays with the one used before, instead of switching in the
+ * middle of a workout.
+ *
+ * The script is checked first, because Sarvam can name another language when
+ * someone mixes in a lot of English.
  *
  * @param detected Sarvam's code such as "te-IN", or null
  * @param transcript what the person said
+ * @param before the language of the last reply, or null if there was none
  */
-export function replyLanguage(detected: string | null, transcript: string): ReplyLang {
+export function replyLanguage(detected: string | null, transcript: string, before: ReplyLang | null = null): ReplyLang {
   if (/[\u0C00-\u0C7F]/.test(transcript) || detected === "te-IN") return "te";
+  const devanagari = /[\u0900-\u097F]/.test(transcript);
   // Marathi uses the same letters as Hindi.
-  if (detected === "hi-IN" || (detected !== "mr-IN" && /[\u0900-\u097F]/.test(transcript))) return "hi";
-  return "en";
+  if (detected === "hi-IN" || (detected !== "mr-IN" && devanagari)) return "hi";
+  const onlyLatin = !/[^\p{Script=Latin}\p{Script=Common}]/u.test(transcript);
+  return onlyLatin && !ENGLISH.test(transcript) ? (before ?? "en") : "en";
 }
+
+/** Whether Inko has replies and a voice in this language. */
+export const canReplyIn = (lang: string | null): lang is ReplyLang => (REPLY_LANGUAGES as readonly (string | null)[]).includes(lang);
 
 const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
 
@@ -32,6 +55,20 @@ const en = {
   /** A weight for Bulbul to read. It says "kg" as "kilogram", which nobody says at the gym. */
   spokenWeight: (n: string, unit: Unit) => `${n} ${unit === "lb" ? "pound" : "kilo"}${n === "1" ? "" : "s"}`,
   okay: "Okay.",
+  injuryNoted: (areas: string) => `Noted: ${areas} injury. I'll warn you about exercises that load it. Remove it in Me when it's better.`,
+  injuryCaution: (name: string, areas: string) => `Careful: ${name} can load your ${areas}.`,
+  handsFreeOff: "Hands-free is off.",
+  tooNoisy: "I keep mishearing, so hands-free is off. Tap the mic to speak.",
+  areas: {
+    shoulder: "shoulder",
+    elbow: "elbow",
+    wrist: "wrist",
+    neck: "neck",
+    lower_back: "lower back",
+    hip: "hip",
+    knee: "knee",
+    ankle: "ankle",
+  } satisfies Record<BodyArea, string>,
   putBack: "Changed back",
   removed: "Removed",
   goalsLater: "Goals by voice come later. Set your weekly goal in Me.",
@@ -47,6 +84,8 @@ const en = {
   otherExercise: "To change the exercise, tap Undo and say the set again.",
   problems: {
     bad_request: "That recording couldn't be read. Try again.",
+    login_required: "Inko couldn't check your login. Your clip is kept. Try again, or look in Me.",
+    daily_limit: "Today's voice limit is reached. Enter the set by hand.",
     no_speech: "I didn't hear anything. Say it again.",
     too_long: "Too long. Say one set at a time.",
     not_understood: "I didn't get that. Say it another way.",
@@ -65,13 +104,29 @@ const en = {
 
 export type VoiceText = typeof en;
 
+// Inko can have a male or female voice, so no Hindi sentence may show which one it
+// is: "मेरा काम … है", not "करता हूँ" or "करती हूँ". test/i18n.test.ts checks this.
 const hi: VoiceText = {
-  thinking: "समझ रहा हूँ…",
+  thinking: "एक मिनट…",
   howManyReps: "कितने reps थे?",
   howManyRepsLast: "कितने reps थे? आख़िरी वाले के बताओ, या हाथ से भर दो।",
   setsDone: (n) => `${sets(n)} हो गए।`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "पाउंड" : "किलो"}`,
   okay: "ठीक है।",
+  injuryNoted: (areas) => `याद रहेगा: ${areas} में चोट है। जिस exercise से उस पर ज़ोर पड़े, उसकी चेतावनी मिलेगी। ठीक होने पर Me में हटा देना।`,
+  injuryCaution: (name, areas) => `ध्यान से: ${name} से ${areas} पर ज़ोर पड़ सकता है।`,
+  handsFreeOff: "Hands-free बंद कर दिया।",
+  tooNoisy: "ठीक से सुनाई नहीं दे रहा, इसलिए hands-free बंद किया। बोलने के लिए mic दबाओ।",
+  areas: {
+    shoulder: "कंधे",
+    elbow: "कोहनी",
+    wrist: "कलाई",
+    neck: "गर्दन",
+    lower_back: "कमर",
+    hip: "कूल्हे",
+    knee: "घुटने",
+    ankle: "टखने",
+  },
   putBack: "पहले जैसा कर दिया",
   removed: "हटा दिया",
   goalsLater: "Goal अभी बोलकर नहीं बदल सकते। Me में जाकर बदलो।",
@@ -87,15 +142,17 @@ const hi: VoiceText = {
   otherExercise: "Exercise बदलने के लिए Undo दबाओ और set फिर से बोलो।",
   problems: {
     bad_request: "Recording नहीं खुली। फिर से बोलो।",
+    login_required: "तुम्हारा login नहीं हुआ। Recording रखी है। फिर से कोशिश करो, या Me में देखो।",
+    daily_limit: "आज की voice limit पूरी हो गई। Set हाथ से भरो।",
     no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
     too_long: "बहुत लंबा था। एक बार में एक set बोलो।",
     not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
-    sarvam_busy: "Inko अभी धीमा है। तुम्हारी recording रखी है।",
+    sarvam_busy: "अभी ज़्यादा समय लग रहा है। तुम्हारी recording रखी है।",
     voice_unavailable: "Voice अभी नहीं चल रहा। Set हाथ से भरो।",
-    offline: "Inko से जुड़ नहीं पाया। तुम्हारी recording रखी है।",
+    offline: "Inko से connection नहीं हुआ। तुम्हारी recording रखी है।",
   },
   questions: {
-    off_topic: "मैं workout ट्रैक करता हूँ। Set बताओ।",
+    off_topic: "मेरा काम workout ट्रैक करना है। Set बताओ।",
     unclear: "समझ नहीं आया। दूसरे तरीके से बोलो।",
     which_exercise: "कौन सी exercise? पूरा set फिर से बोलो।",
     how_many: "कितने? पूरा set फिर से बोलो।",
@@ -110,6 +167,20 @@ const te: VoiceText = {
   setsDone: (n) => `${sets(n)} అయ్యాయి.`,
   spokenWeight: (n, unit) => `${n} ${unit === "lb" ? "పౌండ్లు" : "కిలోలు"}`,
   okay: "సరే.",
+  injuryNoted: (areas) => `గుర్తుంచుకుంటా: ${areas} injury. దాని మీద భారం పడే exercise ఉంటే చెప్తా. తగ్గాక Me లో తీసెయ్యి.`,
+  injuryCaution: (name, areas) => `జాగ్రత్త: ${name} వల్ల ${areas} మీద భారం పడొచ్చు.`,
+  handsFreeOff: "Hands-free ఆపేశాను.",
+  tooNoisy: "సరిగ్గా వినిపించట్లేదు, అందుకే hands-free ఆపేశాను. మాట్లాడటానికి mic నొక్కు.",
+  areas: {
+    shoulder: "భుజం",
+    elbow: "మోచేయి",
+    wrist: "మణికట్టు",
+    neck: "మెడ",
+    lower_back: "నడుము",
+    hip: "తుంటి",
+    knee: "మోకాలు",
+    ankle: "చీలమండ",
+  },
   putBack: "ముందులా మార్చాను",
   removed: "తీసేశాను",
   goalsLater: "Goal ని ఇంకా మాటతో మార్చలేవు. Me లో మార్చు.",
@@ -125,6 +196,8 @@ const te: VoiceText = {
   otherExercise: "Exercise మార్చాలంటే Undo నొక్కి, set మళ్ళీ చెప్పు.",
   problems: {
     bad_request: "Recording తెరుచుకోలేదు. మళ్ళీ చెప్పు.",
+    login_required: "నీ login అవ్వలేదు. Recording ఉంచాను. మళ్ళీ ప్రయత్నించు, లేదా Me లో చూడు.",
+    daily_limit: "ఈరోజు voice limit అయిపోయింది. Set చేత్తో నింపు.",
     no_speech: "వినిపించలేదు. మళ్ళీ చెప్పు.",
     too_long: "చాలా పొడవుగా ఉంది. ఒకసారి ఒక set చెప్పు.",
     not_understood: "అర్థం కాలేదు. ఇంకోలా చెప్పు.",

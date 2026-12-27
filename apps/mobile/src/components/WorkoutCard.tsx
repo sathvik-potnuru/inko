@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Text } from "./Text";
 import { exerciseById } from "../lib/exercises";
 import { formatDuration, formatRelativeDay, formatVolume } from "../lib/format";
+import { workoutGoals } from "../lib/goals";
 import { doneSets, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { Workout } from "../lib/types";
 import { useStore } from "../store";
@@ -14,6 +15,7 @@ export function WorkoutCard({ workout }: { workout: Workout }) {
   const router = useRouter();
   const unit = useStore((s) => s.profile.unit);
   const workouts = useStore((s) => s.workouts);
+  const goals = workoutGoals(workout);
   const prs = workoutPRs(workout, workouts).length;
 
   return (
@@ -28,6 +30,7 @@ export function WorkoutCard({ workout }: { workout: Workout }) {
         <Meta icon="time-outline" text={formatDuration(workoutDurationSeconds(workout))} />
         <Meta icon="barbell-outline" text={formatVolume(workoutVolume(workout), unit)} />
         <Meta icon="layers-outline" text={`${workoutSetCount(workout)} sets`} />
+        {goals ? <Meta icon="flag-outline" text={`${goals.met}/${goals.planned} goals`} /> : null}
         {prs > 0 ? <Meta icon="trophy-outline" text={`${prs} PR${prs > 1 ? "s" : ""}`} accent /> : null}
       </View>
       {workout.exercises.slice(0, 4).map((e) => (
@@ -40,7 +43,7 @@ export function WorkoutCard({ workout }: { workout: Workout }) {
   );
 }
 
-function Meta({ icon, text, accent }: { icon: "time-outline" | "barbell-outline" | "layers-outline" | "trophy-outline"; text: string; accent?: boolean }) {
+function Meta({ icon, text, accent }: { icon: "time-outline" | "barbell-outline" | "layers-outline" | "trophy-outline" | "flag-outline"; text: string; accent?: boolean }) {
   return (
     <View style={s.meta}>
       <Icon name={icon} size={14} color={accent ? colors.accent : colors.textMuted} />

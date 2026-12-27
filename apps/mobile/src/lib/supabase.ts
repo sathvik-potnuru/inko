@@ -1,35 +1,89 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
 import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
+import { useStore } from "../store";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 // The publishable (anon) key. It's safe in the app because row-level security
 // limits every request to the signed-in person's own rows.
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
+const connect = (auth: SupabaseClientOptions<"public">["auth"]) => (url && key ? createClient(url, key, { auth }) : null);
+
 /**
  * The Supabase client, or null when no keys are set. Without keys the app runs
  * fully on the phone and nothing is copied.
  */
-export const supabase: SupabaseClient | null =
-  url && key
-    ? createClient(url, key, {
-        auth: {
-          // The guest login is kept in SQLite's key-value store; the web build uses the browser's own storage.
-          storage: Platform.OS === "web" ? undefined : Storage,
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: false,
-        },
-      })
-    : null;
+export const supabase: SupabaseClient | null = connect({
+  // The login is kept in SQLite's key-value store; the web build uses the browser's own storage.
+  storage: Platform.OS === "web" ? undefined : Storage,
+  persistSession: true,
+  autoRefreshToken: true,
+  detectSessionInUrl: false,
+});
 
-/** Signs in as a guest the first time, then reuses that guest on every start. */
-export async function ensureGuest(): Promise<string | null> {
+/**
+ * A second client that forgets its login. Signing in to an account uses it to
+ * check the password and download everything first. If that fails halfway, the
+ * phone still has its old login and data.
+ */
+export function temporaryClient(): SupabaseClient | null {
+  return connect({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "inko-signing-in" });
+}
+
+/** This phone's account needs its password again, for example after its login was ended on the server. */
+export class SignedOut extends Error {
+  constructor() {
+    super("Sign in again");
+    this.name = "SignedOut";
+  }
+}
+
+export interface Login {
+  userId: string;
+  /** Proves who the person is to the voice server. Lasts about an hour. */
+  token: string;
+}
+
+let signingIn: Promise<Login> | null = null;
+
+/**
+ * Finds this phone's login, or signs in as a guest if there has never been one.
+ *
+ * Syncing and voice can both ask at the same moment on a new phone. They share
+ * one sign-in, or each would make its own guest.
+ *
+ * @returns null when no Supabase keys are set
+ * @throws {SignedOut} if this phone's account has to sign in again
+ * @throws if Supabase can't be reached
+ */
+export async function ensureLogin(): Promise<Login | null> {
   if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  if (data.session) return data.session.user.id;
-  const { data: signIn, error } = await supabase.auth.signInAnonymously();
+  signingIn ??= findOrMakeLogin(supabase).finally(() => (signingIn = null));
+  return signingIn;
+}
+
+async function findOrMakeLogin(client: SupabaseClient): Promise<Login> {
+  const { data, error } = await client.auth.getSession();
+  if (data.session) return { userId: data.session.user.id, token: data.session.access_token };
+  // No internet is not the same as no login. A new guest here would cut the person off from their data.
+  if (error && isAuthRetryableFetchError(error)) throw error;
+  if (useStore.getState().accountEmail) throw new SignedOut();
   if (error) throw error;
-  return signIn.user?.id ?? null;
+  const guest = await client.auth.signInAnonymously();
+  if (guest.error) throw guest.error;
+  if (!guest.data.session) throw new Error("Couldn't sign in as a guest");
+  return { userId: guest.data.session.user.id, token: guest.data.session.access_token };
+}
+
+/**
+ * Gets a new token after the voice server refused the old one.
+ *
+ * @returns null if there is nothing to renew
+ */
+export async function renewToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error && isAuthRetryableFetchError(error)) throw error;
+  return data.session?.access_token ?? null;
 }

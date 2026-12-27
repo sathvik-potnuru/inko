@@ -1,8 +1,9 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, usePathname } from "expo-router";
 import { StyleSheet, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../components/ui";
+import { useLayout } from "../../lib/layout";
 import { useStore } from "../../store";
 import { colors } from "../../theme";
 
@@ -24,6 +25,8 @@ function tab(title: string, icon: IconName) {
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const named = useStore((st) => st.profile.name.length > 0);
+  const path = usePathname();
+  const app = useLayout() === "app";
   if (!named) return <Redirect href="/welcome" />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -33,6 +36,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle: {
+            display: app ? "flex" : "none", // The website has a menu instead.
             backgroundColor: colors.bg,
             borderTopColor: colors.border,
             borderTopWidth: StyleSheet.hairlineWidth,
@@ -47,8 +51,11 @@ export default function TabsLayout() {
         <Tabs.Screen name="train" options={tab("Train", "barbell")} />
         <Tabs.Screen name="progress" options={tab("Progress", "stats-chart")} />
         <Tabs.Screen name="me" options={tab("Me", "person")} />
+        {/* Only in the website's menu. In the app, Community is a view of Home. */}
+        <Tabs.Screen name="community" options={{ href: null }} />
       </Tabs>
-      <ActiveWorkoutBar bottom={TAB_HEIGHT + insets.bottom + 8} />
+      {/* Home has its own Resume button. */}
+      {path === "/" || !app ? null : <ActiveWorkoutBar bottom={TAB_HEIGHT + insets.bottom + 8} />}
     </View>
   );
 }

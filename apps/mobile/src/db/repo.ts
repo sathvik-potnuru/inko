@@ -5,7 +5,8 @@
  * These functions take a small `Db` interface instead of expo-sqlite directly,
  * so tests can run them against Node's built-in SQLite.
  */
-import type { PlannedSet, Profile, Routine, SetType, SyncOp, Workout } from "../lib/types";
+import { hasGoal } from "../lib/goals";
+import type { PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout } from "../lib/types";
 
 type Value = string | number | null;
 
@@ -16,7 +17,7 @@ export interface Db {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
-const VERSION = 1;
+const VERSION = 3;
 
 /** Creates or upgrades the tables. Each schema change gets its own step and version. */
 export async function migrate(db: Db): Promise<void> {
@@ -96,6 +97,27 @@ export async function migrate(db: Db): Promise<void> {
         );
       `);
     }
+    // Goals: what was planned for each set, and how many sets had a goal.
+    if (version < 2) {
+      await db.execAsync(`
+        ALTER TABLE workouts ADD COLUMN goal_sets INTEGER;
+        ALTER TABLE workout_sets ADD COLUMN goal_weight_kg REAL;
+        ALTER TABLE workout_sets ADD COLUMN goal_reps INTEGER;
+        ALTER TABLE workout_sets ADD COLUMN goal_seconds INTEGER;
+      `);
+    }
+    // Posts in the feed. photos is JSON: file names on a phone, whole pictures in a browser.
+    if (version < 3) {
+      await db.execAsync(`
+        CREATE TABLE posts (
+          id         TEXT PRIMARY KEY,
+          workout_id TEXT NOT NULL,
+          caption    TEXT NOT NULL DEFAULT '',
+          photos     TEXT NOT NULL DEFAULT '[]',
+          created_at TEXT NOT NULL
+        );
+      `);
+    }
     await db.execAsync(`PRAGMA user_version = ${VERSION}`);
   });
 }
@@ -105,6 +127,7 @@ export interface Loaded {
   routines: Routine[];
   workouts: Workout[];
   active: Workout | null;
+  posts: Post[];
   syncQueue: SyncOp[];
   state: Record<string, string>;
 }
@@ -116,6 +139,7 @@ interface WorkoutRow {
   notes: string;
   started_at: string;
   ended_at: string | null;
+  goal_sets: number | null;
 }
 interface ExerciseRow {
   id: string;
@@ -132,6 +156,15 @@ interface SetRow {
   reps: number | null;
   seconds: number | null;
   done: number;
+  goal_weight_kg: number | null;
+  goal_reps: number | null;
+  goal_seconds: number | null;
+}
+
+/** A set's goal from its three columns, for the phone's database and Supabase. Nothing if there is none. */
+export function goalFrom(row: { goal_weight_kg: number | null; goal_reps: number | null; goal_seconds: number | null }): { goal?: SetGoal } {
+  const goal = { weightKg: row.goal_weight_kg, reps: row.goal_reps, seconds: row.goal_seconds };
+  return hasGoal(goal) ? { goal } : {};
 }
 
 function groupBy<T, K>(rows: T[], key: (r: T) => K): Map<K, T[]> {
@@ -178,7 +211,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
   }));
 
   const workoutRows = await db.getAllAsync<WorkoutRow>(
-    "SELECT id, routine_id, name, notes, started_at, ended_at FROM workouts ORDER BY started_at DESC",
+    "SELECT id, routine_id, name, notes, started_at, ended_at, goal_sets FROM workouts ORDER BY started_at DESC",
     [],
   );
   const workoutExercises = groupBy(
@@ -190,7 +223,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
   );
   const sets = groupBy(
     await db.getAllAsync<SetRow>(
-      "SELECT id, workout_exercise_id, set_type, weight_kg, reps, seconds, done FROM workout_sets ORDER BY position",
+      "SELECT id, workout_exercise_id, set_type, weight_kg, reps, seconds, done, goal_weight_kg, goal_reps, goal_seconds FROM workout_sets ORDER BY position",
       [],
     ),
     (r) => r.workout_exercise_id,
@@ -202,6 +235,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
     notes: w.notes,
     startedAt: w.started_at,
     endedAt: w.ended_at,
+    ...(w.goal_sets === null ? {} : { goalSets: w.goal_sets }),
     exercises: (workoutExercises.get(w.id) ?? []).map((e) => ({
       id: e.id,
       exerciseId: e.exercise_id,
@@ -214,10 +248,15 @@ export async function loadAll(db: Db): Promise<Loaded> {
         reps: s.reps,
         seconds: s.seconds,
         done: s.done === 1,
+        ...goalFrom(s),
       })),
     })),
   }));
 
+  const posts = await db.getAllAsync<{ id: string; workout_id: string; caption: string; photos: string; created_at: string }>(
+    "SELECT id, workout_id, caption, photos, created_at FROM posts ORDER BY created_at DESC",
+    [],
+  );
   const queue = await db.getAllAsync<{ kind: SyncOp["kind"]; ref: string }>("SELECT kind, ref FROM sync_queue ORDER BY position", []);
   const state = await db.getAllAsync<{ key: string; value: string }>("SELECT key, value FROM app_state", []);
 
@@ -233,6 +272,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
     routines,
     workouts: all.filter((w) => w.endedAt !== null),
     active: all.find((w) => w.endedAt === null) ?? null,
+    posts: posts.map((p) => ({ id: p.id, workoutId: p.workout_id, caption: p.caption, photos: JSON.parse(p.photos) as string[], createdAt: p.created_at })),
     syncQueue: queue.map((q) => (q.kind === "profile" ? { kind: "profile" } : { kind: q.kind, id: q.ref })),
     state: Object.fromEntries(state.map((s) => [s.key, s.value])),
   };
@@ -250,10 +290,10 @@ async function removeWorkoutRows(db: Db, id: string) {
 export async function saveWorkout(db: Db, w: Workout): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO workouts (id, routine_id, name, notes, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO workouts (id, routine_id, name, notes, started_at, ended_at, goal_sets) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET routine_id = excluded.routine_id, name = excluded.name, notes = excluded.notes,
-         started_at = excluded.started_at, ended_at = excluded.ended_at`,
-      [w.id, w.routineId, w.name, w.notes, w.startedAt, w.endedAt],
+         started_at = excluded.started_at, ended_at = excluded.ended_at, goal_sets = excluded.goal_sets`,
+      [w.id, w.routineId, w.name, w.notes, w.startedAt, w.endedAt, w.goalSets ?? null],
     );
     await removeWorkoutRows(db, w.id);
     for (const [i, e] of w.exercises.entries()) {
@@ -263,8 +303,8 @@ export async function saveWorkout(db: Db, w: Workout): Promise<void> {
       );
       for (const [j, s] of e.sets.entries()) {
         await db.runAsync(
-          "INSERT INTO workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps, seconds, done) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-          [s.id, e.id, j, s.type, s.weightKg, s.reps, s.seconds, s.done ? 1 : 0],
+          "INSERT INTO workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps, seconds, done, goal_weight_kg, goal_reps, goal_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [s.id, e.id, j, s.type, s.weightKg, s.reps, s.seconds, s.done ? 1 : 0, s.goal?.weightKg ?? null, s.goal?.reps ?? null, s.goal?.seconds ?? null],
         );
       }
     }
@@ -302,6 +342,20 @@ export async function deleteRoutine(db: Db, id: string): Promise<void> {
   });
 }
 
+export async function savePost(db: Db, p: Post): Promise<void> {
+  await db.runAsync("INSERT OR REPLACE INTO posts (id, workout_id, caption, photos, created_at) VALUES (?, ?, ?, ?, ?)", [
+    p.id,
+    p.workoutId,
+    p.caption,
+    JSON.stringify(p.photos),
+    p.createdAt,
+  ]);
+}
+
+export async function deletePost(db: Db, id: string): Promise<void> {
+  await db.runAsync("DELETE FROM posts WHERE id = ?", [id]);
+}
+
 export async function saveProfile(db: Db, p: Profile): Promise<void> {
   await db.runAsync(
     `INSERT INTO profile (id, display_name, weekly_goal, unit, default_rest_seconds) VALUES (1, ?, ?, ?, ?)
@@ -309,6 +363,62 @@ export async function saveProfile(db: Db, p: Profile): Promise<void> {
        unit = excluded.unit, default_rest_seconds = excluded.default_rest_seconds`,
     [p.name, p.weeklyGoal, p.unit, p.defaultRestSeconds],
   );
+}
+
+/** What `replaceAll` saves. The store's data has the same shape. */
+export interface Everything {
+  profile: Profile;
+  routines: Routine[];
+  workouts: Workout[];
+  active: Workout | null;
+  syncQueue: SyncOp[];
+  rest: object | null;
+  routineDraft: Routine | null;
+  theme: string;
+  language: string | null;
+  handsFree: boolean;
+  accountEmail: string | null;
+  injuries: readonly string[];
+  customExercises: readonly object[];
+  posts: Post[];
+  plan: object | null;
+  planDraft: object | null;
+}
+
+/**
+ * Swaps the whole training log for another one, in a single transaction. Either
+ * all of it is saved or nothing changes. First-run flags in app_state stay.
+ */
+export async function replaceAll(db: Db, data: Everything): Promise<void> {
+  // The save functions below open their own transaction, and SQLite allows only
+  // one at a time. Inside ours, theirs just runs.
+  const inside: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, params) => db.runAsync(sql, params),
+    getAllAsync: (sql, params) => db.getAllAsync(sql, params),
+    withTransactionAsync: (task) => task(),
+  };
+  await db.withTransactionAsync(async () => {
+    for (const table of ["workout_sets", "workout_exercises", "workouts", "routine_exercises", "routines", "posts"]) {
+      await db.runAsync(`DELETE FROM ${table}`, []);
+    }
+    for (const w of data.workouts) await saveWorkout(inside, w);
+    if (data.active) await saveWorkout(inside, data.active);
+    for (const [i, r] of data.routines.entries()) await saveRoutine(inside, r, i);
+    for (const p of data.posts) await savePost(inside, p);
+    await saveProfile(inside, data.profile);
+    await saveQueue(inside, data.syncQueue);
+    await saveState(inside, "rest", data.rest ? JSON.stringify(data.rest) : null);
+    await saveState(inside, "routine_draft", data.routineDraft ? JSON.stringify(data.routineDraft) : null);
+    await saveState(inside, "plan", data.plan ? JSON.stringify(data.plan) : null);
+    await saveState(inside, "plan_draft", data.planDraft ? JSON.stringify(data.planDraft) : null);
+    await saveState(inside, "theme", data.theme);
+    await saveState(inside, "language", data.language);
+    await saveState(inside, "hands_free", data.handsFree ? "1" : null);
+    await saveState(inside, "account_email", data.accountEmail);
+    await saveState(inside, "injuries", JSON.stringify(data.injuries));
+    await saveState(inside, "custom_exercises", JSON.stringify(data.customExercises));
+  });
 }
 
 /** The queue is short, so it's rewritten whole. */

@@ -6,16 +6,18 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import { File, Paths } from "expo-file-system";
 import { newId } from "./id";
 
-let current: { file: File; player: AudioPlayer | null } | null = null;
+let current: { file: File; player: AudioPlayer | null; ended: () => void } | null = null;
 
 /** Only browsers need this. */
 export function unlockSpeaker(): void {}
 
-/** Plays a clip once, replacing any other. The player needs a file, so it's saved until the clip ends. */
+/** Plays a clip once, replacing any other, and resolves when it ends or is stopped. The player needs a file, so it's saved until the clip ends. */
 export async function playClip(mp3: ArrayBuffer): Promise<void> {
   stopClip();
   const file = new File(Paths.cache, `reply-${newId()}.mp3`);
-  const clip: NonNullable<typeof current> = { file, player: null };
+  let ended = () => {};
+  const end = new Promise<void>((resolve) => (ended = resolve));
+  const clip: NonNullable<typeof current> = { file, player: null, ended };
   current = clip;
   file.write(new Uint8Array(mp3));
   // Recording mode makes an iPhone play quietly, through the earpiece. Music
@@ -27,12 +29,14 @@ export async function playClip(mp3: ArrayBuffer): Promise<void> {
     if (status.didJustFinish && current === clip) stopClip();
   });
   clip.player.play();
+  await end;
 }
 
 export function stopClip(): void {
   if (!current) return;
-  const { file, player } = current;
+  const { file, player, ended } = current;
   current = null;
+  ended();
   player?.pause();
   player?.remove();
   if (file.exists) file.delete();

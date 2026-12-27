@@ -7,12 +7,20 @@
  */
 import { openDatabaseAsync } from "expo-sqlite";
 import { AppState } from "react-native";
+import { parseCustomExercises } from "../lib/exercises";
+import { parseInjuries } from "../lib/injuries";
+import { sweepPhotos } from "../lib/photos";
+import { parsePlan } from "../lib/plan";
+import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
-import type { Routine, Workout } from "../lib/types";
-import { useStore, type Store } from "../store";
+import type { Post, Routine, Workout } from "../lib/types";
+import { useStore, type Store, type StoreData } from "../store";
 import * as repo from "./repo";
 
 let chain: Promise<void> = Promise.resolve();
+
+/** Set while `replaceAll` swaps the store, so the change is saved in one step and not piece by piece. */
+let replacing = false;
 
 /** Runs database writes one after another, so two never overlap. */
 function write(db: repo.Db, task: (db: repo.Db) => Promise<void>) {
@@ -35,6 +43,15 @@ function diff<T extends { id: string }>(
   for (const old of prev) if (!after.has(old.id)) write(db, (d) => remove(d, old.id));
 }
 
+/** Deletes photos no post uses. Their posts are already gone from the database, so a failure only wastes space. */
+function removeOldPhotos() {
+  try {
+    sweepPhotos(useStore.getState().posts.flatMap((p) => p.photos));
+  } catch (e) {
+    console.warn("Couldn't delete old photos", e);
+  }
+}
+
 /** How long typing in a workout waits before it's saved. Short, so little is lost if the app closes. */
 const ACTIVE_SAVE_DELAY_MS = 300;
 
@@ -51,9 +68,20 @@ function persistChanges(db: repo.Db): () => void {
   };
 
   const unsubscribe = useStore.subscribe((s: Store, prev: Store) => {
+    if (replacing) {
+      if (activeTimer) clearTimeout(activeTimer);
+      activeTimer = null;
+      pendingActive = null;
+      return;
+    }
     if (s.profile !== prev.profile) write(db, (d) => repo.saveProfile(d, s.profile));
     if (s.routines !== prev.routines) diff<Routine>(db, s.routines, prev.routines, repo.saveRoutine, repo.deleteRoutine);
     if (s.workouts !== prev.workouts) diff<Workout>(db, s.workouts, prev.workouts, (d, w) => repo.saveWorkout(d, w), repo.deleteWorkout);
+
+    if (s.posts !== prev.posts) {
+      diff<Post>(db, s.posts, prev.posts, (d, p) => repo.savePost(d, p), repo.deletePost);
+      if (s.posts.length < prev.posts.length) write(db, async () => removeOldPhotos());
+    }
 
     if (s.active !== prev.active) {
       if (s.active) {
@@ -72,7 +100,17 @@ function persistChanges(db: repo.Db): () => void {
     }
 
     if (s.syncQueue !== prev.syncQueue) write(db, (d) => repo.saveQueue(d, s.syncQueue));
+    if (s.accountEmail !== prev.accountEmail) write(db, (d) => repo.saveState(d, "account_email", s.accountEmail));
+    if (s.injuries !== prev.injuries) write(db, (d) => repo.saveState(d, "injuries", JSON.stringify(s.injuries)));
+    if (s.customExercises !== prev.customExercises) write(db, (d) => repo.saveState(d, "custom_exercises", JSON.stringify(s.customExercises)));
+    if (s.plan !== prev.plan) write(db, (d) => repo.saveState(d, "plan", s.plan ? JSON.stringify(s.plan) : null));
+    if (s.planDraft !== prev.planDraft) write(db, (d) => repo.saveState(d, "plan_draft", s.planDraft ? JSON.stringify(s.planDraft) : null));
     if (s.theme !== prev.theme) write(db, (d) => repo.saveState(d, "theme", s.theme));
+    if (s.language !== prev.language) write(db, (d) => repo.saveState(d, "language", s.language));
+    if (s.handsFree !== prev.handsFree) write(db, (d) => repo.saveState(d, "hands_free", s.handsFree ? "1" : null));
+    if (s.speakReplies !== prev.speakReplies) write(db, (d) => repo.saveState(d, "speak_replies", s.speakReplies ? "on" : "off"));
+    if (s.voice !== prev.voice) write(db, (d) => repo.saveState(d, "voice", s.voice));
+    if (s.doubleCheck !== prev.doubleCheck) write(db, (d) => repo.saveState(d, "double_check", s.doubleCheck ? "on" : "off"));
     if (s.rest !== prev.rest) write(db, (d) => repo.saveState(d, "rest", s.rest ? JSON.stringify(s.rest) : null));
     if (s.routineDraft !== prev.routineDraft) {
       write(db, (d) => repo.saveState(d, "routine_draft", s.routineDraft ? JSON.stringify(s.routineDraft) : null));
@@ -90,6 +128,32 @@ function persistChanges(db: repo.Db): () => void {
   };
 }
 
+let opened: repo.Db | null = null;
+
+/**
+ * Swaps everything in the store for another person's data, when someone signs in
+ * or logs out. The database changes in one step: if the app closes halfway, the
+ * old data is still whole.
+ *
+ * @returns once it's saved on the phone
+ * @throws if it couldn't be saved. The store then keeps the old data.
+ */
+export async function replaceAll(data: StoreData): Promise<void> {
+  const db = opened;
+  if (db) {
+    const saved = chain.then(() => repo.replaceAll(db, data));
+    chain = saved.catch(() => {});
+    await saved;
+  }
+  replacing = true;
+  try {
+    useStore.setState(data);
+  } finally {
+    replacing = false;
+  }
+  removeOldPhotos();
+}
+
 let booted: Promise<void> | null = null;
 
 /** Opens the database, loads it into the store and starts saving changes. Safe to call twice. */
@@ -104,12 +168,25 @@ export function boot(): Promise<void> {
       routines: data.routines,
       workouts: data.workouts,
       active: data.active,
+      posts: data.posts,
+      plan: parsePlan(data.state.plan),
+      planDraft: parsePlan(data.state.plan_draft),
       syncQueue: data.syncQueue,
+      accountEmail: data.state.account_email ?? null,
+      injuries: parseInjuries(data.state.injuries),
+      customExercises: parseCustomExercises(data.state.custom_exercises),
       theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
+      language: isLang(data.state.language) ? data.state.language : null,
+      handsFree: data.state.hands_free === "1",
+      speakReplies: data.state.speak_replies !== "off",
+      voice: data.state.voice === "female" ? "female" : "male",
+      doubleCheck: data.state.double_check !== "off",
       rest: data.state.rest ? JSON.parse(data.state.rest) : null,
       routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
     });
     persistChanges(db);
+    opened = db;
+    removeOldPhotos();
 
     // First start: add the sample routines once. Deleting them later keeps them deleted.
     if (!data.state.samples_added) {

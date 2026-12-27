@@ -48,6 +48,12 @@ describe("logging", () => {
     expect(two.message).toContain("Set 2.");
   });
 
+  it("uses the goal's weight when none was said, and keeps the goal", () => {
+    const goal = { weightKg: 40, reps: 10, seconds: null };
+    const result = ok(push([set("a", { goal })]), [], said([group({ reps: 7 })]));
+    expect(result.workout.exercises[0]!.sets[0]).toMatchObject({ weightKg: 40, reps: 7, done: true, goal });
+  });
+
   it("never ticks a set with planned reps the person didn't say", () => {
     const result = ok(push(), [], said([group({ weight_kg: 60 })]));
     expect(rows(result.workout)[0]).toEqual([60, 8, false]);
@@ -178,6 +184,35 @@ describe("reply language", () => {
     expect(replyLanguage("en-IN", "Bench 60 kilo, 8 reps")).toBe("en");
     expect(replyLanguage("ta-IN", "Bench 60 kilo")).toBe("en");
     expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("en");
+  });
+
+  // What Saaras really wrote and detected for spoken clips on 26 Dec.
+  it.each([
+    ["en-IN", "8 reps."],
+    ["en-IN", "Bench, 60 Kilo, 8REPS"],
+    ["en-IN", "A Reps"],
+    ["en-IN", "Last DiTisei"], // Telugu: "last ది తీసెయ్యి"
+    [null, "undo"],
+    ["ta-IN", "Bench 60 kg"],
+  ])("keeps the language of the conversation when a sentence doesn't show one: %s %s", (detected, words) => {
+    expect(replyLanguage(detected, words, "hi")).toBe("hi");
+    expect(replyLanguage(detected, words, "te")).toBe("te");
+    expect(replyLanguage(detected, words, "en")).toBe("en");
+    expect(replyLanguage(detected, words)).toBe("en");
+  });
+
+  it.each([
+    ["en-IN", "I did 3 sets of squats.", "en"],
+    ["en-IN", "Bench press 60 kilos for 8 reps.", "en"],
+    ["en-IN", "No, it was 10 reps.", "en"],
+    ["en-IN", "Remove the last one.", "en"],
+    ["hi-IN", "8.", "hi"],
+    ["hi-IN", "Bench 60 kg 8 reps.", "hi"],
+    ["te-IN", "8 reps.", "te"],
+    ["te-IN", "Last-ది తీసేయి.", "te"],
+    ["ta-IN", "Bench 60 kilo, 8 reps பண்ணேன்", "en"],
+  ])("switches as soon as a sentence shows its language: %s %s", (detected, words, expected) => {
+    for (const before of ["en", "hi", "te", null] as const) expect(replyLanguage(detected, words, before)).toBe(expected);
   });
 
   it("asks for the reps in that language", () => {

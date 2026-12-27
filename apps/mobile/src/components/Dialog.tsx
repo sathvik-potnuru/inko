@@ -10,7 +10,13 @@ import { colors, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 
 export type DialogButton = { label: string; tone?: "danger" | "primary" | "plain"; onPress?: () => void };
-type Dialog = { title: string; message?: string; buttons: DialogButton[] };
+type Dialog = {
+  title: string;
+  message?: string;
+  buttons: DialogButton[];
+  /** Called when the pop-up is closed without choosing a button. */
+  onClose?: () => void;
+};
 
 const useDialog = create<{ dialog: Dialog | null }>(() => ({ dialog: null }));
 
@@ -22,6 +28,13 @@ function close() {
   useDialog.setState({ dialog: null });
 }
 
+/** Tapping outside, the Android back button or Escape. */
+function dismiss() {
+  const { dialog } = useDialog.getState();
+  close();
+  dialog?.onClose?.();
+}
+
 export function DialogHost() {
   const dialog = useDialog((s) => s.dialog);
 
@@ -29,11 +42,11 @@ export function DialogHost() {
     if (!dialog) return;
     // Android back button, or Escape on the web, closes the pop-up.
     if (Platform.OS === "web") {
-      const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+      const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => (close(), true));
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => (dismiss(), true));
     return () => sub.remove();
   }, [dialog]);
 
@@ -42,7 +55,7 @@ export function DialogHost() {
 
   return (
     <View style={s.scrim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close" />
       <View style={s.card} accessibilityRole="alert">
         <Text style={s.title}>{dialog.title}</Text>
         {dialog.message ? <Text style={s.message}>{dialog.message}</Text> : null}
@@ -89,7 +102,7 @@ const s = themedStyles(() => ({
     width: "100%",
     maxWidth: 360,
     backgroundColor: colors.card,
-    borderRadius: 22,
+    borderRadius: radius.lg,
     padding: space.xl,
     gap: space.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -98,6 +111,6 @@ const s = themedStyles(() => ({
   title: { fontSize: 19, fontWeight: "700", color: colors.text },
   message: { fontSize: 15, color: colors.textMuted, lineHeight: 21 },
   buttons: { flexDirection: "row", gap: space.sm, marginTop: space.md },
-  button: { paddingVertical: 13, borderRadius: radius.md, alignItems: "center" },
+  button: { paddingVertical: 14, borderRadius: radius.pill, alignItems: "center" },
   buttonText: { fontSize: 15, fontWeight: "700" },
 }));

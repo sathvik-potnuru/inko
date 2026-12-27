@@ -1,11 +1,27 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "inko-api",
-  "main": "src/index.ts",
+  "main": "src/worker.ts",
   // Fixes Cloudflare's behaviour to this date, so their updates can't surprise us.
   "compatibility_date": "2026-12-01",
-  // Serves the voice test page at "/". Routes in src/index.ts handle the rest.
-  "assets": { "directory": "./public" },
+  // Public values only, because this file is in the repo. The Sarvam key is a
+  // secret: `npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc`.
+  // There is no "assets" line on purpose, so the test page in public/ never goes online.
+  "vars": {
+    // Your Supabase project, such as "https://abcd.supabase.co". While it's empty, everyone is refused.
+    "SUPABASE_URL": "https://ooeyzdvgmhywxrgbvotr.supabase.co",
+    // The web app's address, such as "https://inko-gym.pages.dev", without a slash at the end.
+    "APP_ORIGIN": "https://inko-gym.pages.dev",
+    // Voice commands a day, and the same number of spoken replies. "0" turns voice off.
+    "USER_DAILY_LIMIT": "60",
+    "TOTAL_DAILY_LIMIT": "1500",
+    // Workout plans read from a photo or PDF each day. A page costs about ₹1, and a plan has up to 10.
+    "USER_PLAN_LIMIT": "5",
+    "TOTAL_PLAN_LIMIT": "50"
+  },
+  // Counts each day's voice use. See src/dailyUse.ts.
+  "durable_objects": { "bindings": [{ "name": "DAILY_USE", "class_name": "DailyUse" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyUse"] }],
   // Fixed so the README, launch.json and later the app agree on one address.
   "dev": { "port": 8790 }
 }

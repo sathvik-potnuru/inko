@@ -1,13 +1,24 @@
-/** Home's Community view: workouts from people you follow and your groups. */
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+/**
+ * Home's Community view: your spaces and their workouts. The made-up sample feed
+ * shows only until the person has a space, so it never sits beside real people.
+ */
+import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { exerciseById } from "../lib/exercises";
-import { communityFeed, GROUPS, initials, timeAgo, type FeedPost } from "../lib/community";
+import { communityFeed, initials, timeAgo, type FeedPost } from "../lib/community";
 import { formatDuration, formatVolume } from "../lib/format";
+import { KIND, loadSpaces, spacesAvailable, useSpaces, type Space } from "../lib/spaces";
 import { useStore } from "../store";
 import { colors, muscleColors, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
-import { Icon } from "./ui";
+import { confirm } from "../lib/platform";
+import { workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../lib/stats";
+import type { Post as OwnPost } from "../lib/types";
+import { EquipmentBadge } from "./ExerciseDemo";
+import { PostPhotos } from "./PostPhotos";
+import { FeedEnd, MemberWorkout, Problem, useSpaceFeed } from "./SpaceParts";
+import { Button, Icon, IconButton } from "./ui";
 
 type Filter = "all" | "following" | "groups";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -17,31 +28,104 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export function CommunityFeed() {
+  const { list, problem } = useSpaces();
+  useFocusEffect(useCallback(() => void loadSpaces(), []));
+  const mine = list ?? [];
+  // Until the list has loaded, we don't know if samples should show.
+  const waiting = spacesAvailable && !list;
+
+  return (
+    <View>
+      {waiting && !problem ? <ActivityIndicator color={colors.accent} style={{ marginVertical: space.xl }} /> : null}
+      {waiting ? null : <Spaces list={mine} />}
+      {waiting ? problem ? <Problem text={problem} onRetry={() => void loadSpaces()} /> : null : mine.length > 0 ? <SpacesFeed spaces={mine} /> : <SampleFeed />}
+    </View>
+  );
+}
+
+function Spaces({ list }: { list: Space[] }) {
+  const router = useRouter();
+  const missing = (["friends", "family"] as const).filter((k) => !list.some((x) => x.kind === k));
+  return (
+    <View style={{ marginBottom: space.xl }}>
+      <View style={s.spacesHead}>
+        <Text style={[s.label, { flex: 1, marginBottom: 0 }]}>Your spaces</Text>
+        {spacesAvailable ? <Button small variant="ghost" label="Join with a code" onPress={() => router.push("/space/new?join=1")} /> : null}
+      </View>
+      <View style={s.spaces}>
+        {list.map((x) => (
+          <SpaceTile key={x.id} icon={KIND[x.kind].icon} title={x.name} hint={x.members.length === 1 ? "Only you. Invite someone" : `${x.members.length} members`} onPress={() => router.push(`/space/${x.id}`)} />
+        ))}
+        {missing.map((k) => (
+          <SpaceTile key={k} add icon={KIND[k].icon} title={KIND[k].label} hint={KIND[k].hint} disabled={!spacesAvailable} onPress={() => router.push(`/space/new?kind=${k}`)} />
+        ))}
+        {missing.length === 0 ? <SpaceTile add icon="people" title="New space" hint="Friends or family" onPress={() => router.push("/space/new")} /> : null}
+      </View>
+      {spacesAvailable ? null : (
+        <Text style={s.when}>Spaces need Inko's online account (Supabase), which isn't set up yet. Workouts can't reach another phone without it.</Text>
+      )}
+    </View>
+  );
+}
+
+function SpaceTile({ icon, title, hint, add, disabled, onPress }: { icon: "people" | "home"; title: string; hint: string; add?: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={add ? `Make a space: ${title}` : `Open ${title}`}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [s.space, add && s.spaceAdd, disabled && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}
+    >
+      <View style={s.spaceIcons}>
+        <Icon name={icon} size={20} color={colors.accent} />
+        {add ? <Icon name="add" size={20} color={colors.textMuted} /> : null}
+      </View>
+      <Text style={s.groupName} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={s.groupMeta} numberOfLines={1}>
+        {hint}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Real workouts from every space, with the person's own posts at their place in time. */
+function SpacesFeed({ spaces }: { spaces: Space[] }) {
+  const own = useStore((st) => st.posts);
+  const feed = useSpaceFeed(null, true);
+  const posted = new Set(own.map((p) => p.workoutId));
+  const oldest = feed.more ? feed.items?.at(-1)?.ended_at : undefined;
+  const items = [
+    // A post shows the same workout with its photos, so it takes the workout's place.
+    ...(feed.items ?? []).filter((w) => !posted.has(w.workout_id)).map((w) => ({ at: Date.parse(w.ended_at), view: <MemberWorkout key={w.workout_id} workout={w} spaces={spaces} /> })),
+    ...own.filter((p) => !oldest || Date.parse(p.createdAt) >= Date.parse(oldest)).map((p) => ({ at: Date.parse(p.createdAt), view: <MyPost key={p.id} post={p} /> })),
+  ].sort((a, b) => b.at - a.at);
+  return (
+    <View>
+      {items.map((x) => x.view)}
+      {items.length === 0 && feed.items && !feed.problem ? <Text style={s.empty}>Nothing yet. Workouts you and your members finish from now on show up here.</Text> : null}
+      <FeedEnd feed={feed} />
+    </View>
+  );
+}
+
+function SampleFeed() {
   const [filter, setFilter] = useState<Filter>("all");
   const posts = useMemo(() => communityFeed(), []);
+  const own = useStore((st) => st.posts);
   const shown = posts.filter((p) => filter === "all" || (filter === "groups" ? p.group : !p.group));
 
   return (
     <View>
       <View style={s.notice}>
         <Icon name="information-circle-outline" size={16} color={colors.textMuted} />
-        <Text style={s.noticeText}>Sample feed for now. Real friends and groups come with sign-in.</Text>
+        <Text style={s.noticeText}>
+          {own.length > 0 ? "Your posts are real, but only on this device. Everyone else below is made up, and goes away when you have a space." : "The people below are made up. They go away when you have a space."}
+        </Text>
       </View>
-
-      <Text style={s.label}>Your groups</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.groups} style={s.groupsScroll}>
-        {GROUPS.map((g) => (
-          <View key={g.id} style={s.group}>
-            <View style={[s.groupIcon, { backgroundColor: muscleColors[g.tint] + "26" }]}>
-              <Icon name="people" size={16} color={muscleColors[g.tint]} />
-            </View>
-            <Text style={s.groupName} numberOfLines={1}>
-              {g.name}
-            </Text>
-            <Text style={s.groupMeta}>{g.members} members</Text>
-          </View>
-        ))}
-      </ScrollView>
 
       <View style={s.filters}>
         {FILTERS.map((f) => (
@@ -57,6 +141,7 @@ export function CommunityFeed() {
         ))}
       </View>
 
+      {filter === "all" ? own.map((p) => <MyPost key={p.id} post={p} />) : null}
       {shown.map((p) => (
         <Post key={p.id} post={p} />
       ))}
@@ -96,12 +181,9 @@ function Post({ post }: { post: FeedPost }) {
       <View style={s.exercises}>
         {post.exercises.map((e) => {
           const info = exerciseById(e.exerciseId);
-          const color = muscleColors[info.muscleGroup] ?? colors.accent;
           return (
             <View key={e.exerciseId} style={s.exercise}>
-              <View style={[s.exBadge, { backgroundColor: color + "26" }]}>
-                <Text style={[s.exBadgeText, { color }]}>{info.name.charAt(0)}</Text>
-              </View>
+              <EquipmentBadge exerciseId={e.exerciseId} size={40} />
               <Text style={s.exName} numberOfLines={1}>
                 {e.sets} × {info.name}
               </Text>
@@ -121,6 +203,48 @@ function Post({ post }: { post: FeedPost }) {
           <Text style={s.actionText}>{post.comments}</Text>
         </View>
       </View>
+    </View>
+  );
+}
+
+/** One of the person's own workouts. The numbers come from the workout itself, so they always match it. */
+function MyPost({ post }: { post: OwnPost }) {
+  const router = useRouter();
+  const unit = useStore((s) => s.profile.unit);
+  const name = useStore((s) => s.profile.name);
+  const workouts = useStore((s) => s.workouts);
+  const workout = workouts.find((w) => w.id === post.workoutId);
+  if (!workout) return null;
+  const prs = workoutPRs(workout, workouts).length;
+  const open = () => router.push(`/history/${workout.id}`);
+
+  return (
+    <View style={s.post}>
+      <View style={s.who}>
+        <View style={[s.avatar, { backgroundColor: colors.accentSoft }]}>
+          <Text style={[s.avatarText, { color: colors.accent }]}>{initials(name || "You")}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.name}>{name || "You"}</Text>
+          <Text style={s.when}>{timeAgo(post.createdAt)} · Only on this device</Text>
+        </View>
+        <IconButton
+          name="trash-outline"
+          label="Remove post"
+          onPress={() => confirm("Remove this post?", "Its photos are deleted from Inko. The workout stays.", "Remove", () => useStore.getState().removePost(post.id))}
+        />
+      </View>
+      <PostPhotos photos={post.photos} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${workout.name}`} onPress={open} style={({ pressed }) => [{ gap: space.sm }, pressed && { opacity: 0.75 }]}>
+        <Text style={s.title}>{workout.name}</Text>
+        {post.caption ? <Text style={s.note}>{post.caption}</Text> : null}
+        <View style={s.stats}>
+          <Stat label="Time" value={formatDuration(workoutDurationSeconds(workout))} />
+          <Stat label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
+          <Stat label="Sets" value={String(workoutSetCount(workout))} />
+          {prs > 0 ? <Stat label="PRs" value={String(prs)} accent /> : null}
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -146,13 +270,15 @@ const s = themedStyles(() => ({
   },
   noticeText: { flex: 1, color: colors.textMuted, fontSize: 13 },
   label: { color: colors.text, fontSize: 17, fontWeight: "700", marginBottom: space.md },
-  groupsScroll: { marginHorizontal: -space.lg },
-  groups: { gap: space.md, paddingHorizontal: space.lg },
-  group: { width: 138, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 4 },
-  groupIcon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  spacesHead: { flexDirection: "row", alignItems: "center", minHeight: 36, marginBottom: space.sm },
+  spaces: { flexDirection: "row", flexWrap: "wrap", gap: space.md, marginBottom: space.sm },
+  space: { flexGrow: 1, flexBasis: 150, maxWidth: 280, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: 4, borderWidth: 1, borderColor: colors.card },
+  spaceAdd: { backgroundColor: "transparent", borderColor: colors.border, borderStyle: "dashed" },
+  spaceIcons: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
+  empty: { color: colors.textMuted, fontSize: 14, marginBottom: space.md },
   groupName: { color: colors.text, fontSize: 14, fontWeight: "700" },
   groupMeta: { color: colors.textMuted, fontSize: 12 },
-  filters: { flexDirection: "row", gap: space.sm, marginTop: space.xl, marginBottom: space.md },
+  filters: { flexDirection: "row", gap: space.sm, marginBottom: space.md },
   filter: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },
   filterOn: { backgroundColor: colors.text },
   filterText: { color: colors.text, fontSize: 14, fontWeight: "600" },
@@ -169,8 +295,6 @@ const s = themedStyles(() => ({
   statValue: { color: colors.text, fontSize: 15, fontWeight: "700", marginTop: 2, fontVariant: ["tabular-nums"] },
   exercises: { gap: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   exercise: { flexDirection: "row", alignItems: "center", gap: space.md },
-  exBadge: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  exBadgeText: { fontSize: 13, fontWeight: "800" },
   exName: { flex: 1, color: colors.text, fontSize: 14 },
   exBest: { color: colors.textMuted, fontSize: 13, fontVariant: ["tabular-nums"] },
   actions: { flexDirection: "row", gap: space.xl, paddingTop: space.sm },

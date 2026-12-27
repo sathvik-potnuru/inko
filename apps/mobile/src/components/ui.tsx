@@ -4,12 +4,20 @@ import type { ComponentProps, ReactNode } from "react";
 import { Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { useLayout } from "../lib/layout";
+import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
   return <Ionicons name={name} size={size} color={color} />;
+}
+
+/** For pages with their own header: lines them up with the others on the website. Nothing in the app. */
+export function usePageStyle(): StyleProp<ViewStyle> {
+  const layout = useLayout();
+  if (layout === "app") return null;
+  return [styles.webPage, { paddingHorizontal: layout === "wide" ? space.lg : layout === "medium" ? space.sm : 0 }];
 }
 
 /** A scrolling page with safe-area padding and room for the tab bar and workout bar. */
@@ -30,9 +38,12 @@ export function Screen({
   bottomSpace?: number;
 }) {
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
+  const web = layout !== "app";
+  const sides = layout === "wide" ? space.xxl : layout === "medium" ? space.xl : space.lg;
   const header = customHeader ?? (title ? (
     <View style={styles.header}>
-      <Text style={font.title}>{title}</Text>
+      <Text style={[font.title, web && styles.pageTitle]} accessibilityRole="header">{title}</Text>
       {right}
     </View>
   ) : null);
@@ -47,7 +58,7 @@ export function Screen({
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
+      contentContainerStyle={web ? [styles.webPage, { padding: sides }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
       keyboardShouldPersistTaps="handled"
     >
       {header}
@@ -161,13 +172,38 @@ export function Stat({ label, value, accent, style }: { label: string; value: st
   );
 }
 
-export function Chip({ label, active, onPress, color }: { label: string; active?: boolean; onPress: () => void; color?: string }) {
+export function Chip({ label, active, onPress, color, raised }: { label: string; /** Sits on a card. */ raised?: boolean; active?: boolean; onPress: () => void; color?: string }) {
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent }]}
+      accessibilityRole="button"
+      aria-pressed={!!active}
+      style={[styles.chip, raised && { backgroundColor: colors.cardRaised }, active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent }]}
     >
       <Text style={[styles.chipText, active && { color: colors.onAccent }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** An on and off switch with its words beside it. The whole row can be tapped. */
+export function Toggle({ label, hint, on, onChange, disabled }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      aria-checked={on}
+      accessibilityState={{ checked: on, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!on)}
+      style={({ pressed }) => [styles.toggle, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[font.body, { fontWeight: "700" }]}>{label}</Text>
+        {hint ? <Text style={font.small}>{hint}</Text> : null}
+      </View>
+      <View style={[styles.track, on && { backgroundColor: colors.accent }]}>
+        <View style={[styles.knob, on && { backgroundColor: colors.onAccent, alignSelf: "flex-end" }]} />
+      </View>
     </Pressable>
   );
 }
@@ -189,27 +225,33 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
 
 export const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
+  /** The website's pages: the whole window, up to a limit. */
+  webPage: { width: "100%", maxWidth: MAX_PAGE, alignSelf: "center" },
+  pageTitle: { fontSize: 28, lineHeight: 38 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.lg, minHeight: 40 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg },
-  pressed: { opacity: 0.7 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },
+  pressed: { opacity: 0.75 },
   button: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: space.sm,
-    minHeight: 50,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
+    minHeight: 54,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.pill,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: 10 },
+  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill },
   buttonText: { fontSize: 16, fontWeight: "700" },
   iconButton: { padding: 6, borderRadius: radius.sm },
-  section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.xl, marginBottom: space.md, minHeight: 28 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: space.md, gap: 6 },
+  section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: space.md, minHeight: 28 },
+  stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 4 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
-  statValue: { fontSize: 22, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.card },
+  statValue: { fontSize: 28, letterSpacing: -0.8, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
+  toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
+  track: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: colors.border },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.text },
   empty: { alignItems: "center", gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.lg },
 }));

@@ -1,0 +1,101 @@
+# How we put Inko online
+
+What we set up on Supabase and Cloudflare on 27 Dec 2026, and why. To set up your own
+copy, follow [LAUNCH.md](../../LAUNCH.md) instead.
+
+## What is online
+
+| Part | Where | Address |
+|---|---|---|
+| Web app | Cloudflare Pages, project `inko-gym` | https://inko-gym.pages.dev |
+| Voice server | Cloudflare Workers, `inko-api` | https://inko-api.inko-gym.workers.dev |
+| Accounts and workout copies | Supabase, project `inko` (Singapore) | Used by the app |
+
+People only need the web app's link.
+
+```mermaid
+flowchart LR
+  P[Phone or browser] -->|opens the link| W[Web app<br/>Cloudflare Pages]
+  P -->|login, workouts| S[(Supabase)]
+  P -->|voice + login token| V[Voice server<br/>Cloudflare Workers]
+  V -->|public keys, to check the token| S
+  V -->|secret key| A[Sarvam]
+```
+
+The web app is only files: it runs in the person's browser. The voice server's code runs on
+Cloudflare, so the Sarvam key never reaches the app.
+
+## 1. Supabase
+
+1. Created the project with the **Data API** on and **API access to new tables** on. Our SQL
+   doesn't grant that access itself, so without it workouts couldn't sync.
+2. Under **Authentication → Sign In / Providers**, turned on **email** and **anonymous
+   sign-ins** (guests), and turned off **Confirm email**, because we have no email service yet.
+3. Checked that the current **JWT key** is ECC (P-256), also called ES256. The voice server
+   refuses the older shared-secret type.
+4. Ran [the SQL file](../../supabase/migrations/20261226000000_core_app.sql) once in the
+   **SQL Editor**. It made 6 tables, the rules that keep each person to their own rows, and
+   two save functions.
+5. Put the project URL and **publishable** key in `apps/mobile/.env`.
+
+## 2. Voice server on Cloudflare
+
+1. Chose the account's public name, `inko-gym`, under **Workers & Pages → Subdomain**.
+2. Logged in with `npx wrangler login`.
+3. Set `SUPABASE_URL` in [wrangler.jsonc](../../apps/api/wrangler.jsonc), so the server knows
+   whose logins to trust.
+4. Uploaded it with `npm run deploy:api`.
+5. Added the Sarvam key as a secret. Cloudflare doesn't show it again:
+
+   ```bash
+   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
+   ```
+
+6. Put the server's address in `apps/mobile/.env` as `EXPO_PUBLIC_API_URL`.
+
+## 3. Web app on Cloudflare
+
+1. Created the Pages project, once, with `main` as its production branch.
+2. Built and uploaded the app. `npm run deploy:web` now does both. The values in
+   `apps/mobile/.env` are built in at this step.
+3. Set `APP_ORIGIN` in `wrangler.jsonc` to the web app's link and deployed the voice server
+   again. Browsers block voice from any other website.
+
+## Updating it
+
+| You changed | Run |
+|---|---|
+| The voice server | `npm run deploy:api` |
+| The app | `npm run deploy:web` |
+| `packages/shared` | Both, voice server first |
+
+**Before putting the `voice-limits-ui-test` work online**, run its three new SQL files in the
+Supabase **SQL Editor**, in this order: `20261227000000_set_goals.sql`,
+`20261227010000_custom_exercises.sql`, `20261227020000_spaces.sql`. Without them the new app can't
+save profiles, so nothing after that syncs. They add to the tables and don't delete anyone's data.
+
+Both upload the code **on your computer** to the live site, whichever branch you're on.
+Pushing to GitHub doesn't update anything yet.
+
+## Problems we found and fixed
+
+| Problem | Fix |
+|---|---|
+| The first voice server upload failed: the name `inko` was taken | Chose `inko-gym` in the dashboard |
+| The new server didn't answer at first | Waited about two minutes for Cloudflare to make its security certificate |
+| `wrangler pages project create` made a Worker instead of a Pages project | Deleted it and added `--force`, needed only when creating the project |
+
+## What we tested
+
+- All 269 automatic tests passed before the web app went online.
+- The voice server refuses requests with no login or a fake one (401).
+- The web app's 48 live files match the build, the welcome screen opens, and the Sarvam key
+  isn't in the files.
+- Voice worked from the app on our computer, through the online voice server.
+
+## Known limits
+
+- **Not tested yet:** guest login, saving and voice on the live link, and Safari on iPhone.
+- **No automatic deployment.** The plan is GitHub Actions: run the tests, then deploy, each
+  time `main` changes.
+- Changes to the database tables are run by hand in Supabase.

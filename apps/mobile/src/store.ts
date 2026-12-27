@@ -4,11 +4,16 @@
  * back. Each change to a workout, routine or profile also goes into
  * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background.
  */
+import type { Voice } from "@inko/shared";
 import { create } from "zustand";
-import { exerciseKind } from "./lib/exercises";
+import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
+import { hasGoal } from "./lib/goals";
+import type { BodyArea } from "./lib/injuries";
 import { newId } from "./lib/id";
+import type { Lang } from "./lib/signInText";
+import { readyExercises, type Plan } from "./lib/plan";
 import { previousSets } from "./lib/stats";
-import type { PlannedSet, Profile, Routine, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
+import type { PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
 import type { ThemeChoice } from "./theme";
 
 export interface RestTimer {
@@ -30,7 +35,35 @@ interface Data {
   syncQueue: SyncOp[];
   /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
   theme: ThemeChoice;
+  /** Chosen on the sign-in pages. Null until then. Belongs to this phone, like the theme. */
+  language: Lang | null;
+  /** Workouts open already listening. Belongs to this phone. */
+  handsFree: boolean;
+  /**
+   * The account this phone is signed in to, or null for a guest. Kept apart from
+   * the login itself, so the app still knows whose data this is if the login ends.
+   */
+  accountEmail: string | null;
+  /** Used to warn about exercises. Health data, so it stays on this phone. */
+  injuries: BodyArea[];
+  /** Exercises the person made. Sent to Supabase with the profile. */
+  customExercises: CustomExercise[];
+  /** Workouts shared to the feed, newest first. Only on this phone until friends exist. */
+  posts: Post[];
+  /** The roadmap or goals in use, read from a photo or PDF. Only on this phone. */
+  plan: Plan | null;
+  /** One that was just read and still has to be checked. */
+  planDraft: Plan | null;
+  /** Whether Inko says its voice replies aloud. Belongs to this phone, like the theme. */
+  speakReplies: boolean;
+  /** The voice Inko speaks with. */
+  voice: Voice;
+  /** Whether Inko asks again when it isn't sure what was said. Belongs to this phone. */
+  doubleCheck: boolean;
 }
+
+/** Everything the store holds, for swapping it all at once (see db/persist.ts). */
+export type StoreData = Data;
 
 interface Actions {
   // Workouts
@@ -49,6 +82,8 @@ interface Actions {
   removeSet(workoutExerciseId: string, setId: string): void;
   updateSet(workoutExerciseId: string, setId: string, patch: Partial<Omit<WorkoutSet, "id">>): void;
   /** Ticks or unticks a set. Fills empty boxes from last time and starts the rest timer. Returns false if the set has nothing to save. */
+  /** Changes or removes a set's goal. Numbers that were only copied from the old goal follow it. */
+  setGoal(workoutExerciseId: string, setId: string, goal: SetGoal | null): void;
   toggleSetDone(workoutExerciseId: string, setId: string): boolean;
   deleteWorkout(id: string): void;
 
@@ -67,8 +102,27 @@ interface Actions {
   /** Adds routines, or replaces ones with the same id. */
   addRoutines(routines: Routine[]): void;
 
+  // Feed
+  /** One post per workout: posting again replaces it. */
+  addPost(post: Pick<Post, "workoutId" | "caption" | "photos">): void;
+  removePost(id: string): void;
+
+  // Plan from a photo or PDF
+  setPlanDraft(plan: Plan | null): void;
+  updatePlanDraft(updater: (draft: Plan) => Plan): void;
+  /** Puts the checked plan in use. Lines without an exercise are left out. */
+  savePlan(): void;
+  removePlan(): void;
+  /** Starts a day of the plan, or adds it to the workout that's going. */
+  startPlanDay(dayId: string): void;
+
   // Profile and sync
   updateProfile(patch: Partial<Profile>): void;
+  toggleInjury(area: BodyArea): void;
+  /** Adds an exercise, or changes the one with this id. Returns its id. */
+  saveCustomExercise(exercise: Omit<CustomExercise, "id" | "removed">, id?: string): string;
+  /** Takes it off the list. Past workouts and routines keep it. */
+  removeCustomExercise(id: string): void;
   /** Removes an entry that was sent. Pass the entry itself, not a copy: a newer entry for the same thing stays. */
   markSynced(op: SyncOp): void;
   resetAll(): void;
@@ -76,7 +130,7 @@ interface Actions {
 
 export type Store = Data & Actions;
 
-const INITIAL: Data = {
+export const INITIAL: Data = {
   profile: { name: "", weeklyGoal: 4, unit: "kg", defaultRestSeconds: 90 },
   routines: [],
   workouts: [],
@@ -85,6 +139,17 @@ const INITIAL: Data = {
   routineDraft: null,
   syncQueue: [],
   theme: "auto",
+  language: null,
+  handsFree: false,
+  accountEmail: null,
+  injuries: [],
+  customExercises: [],
+  posts: [],
+  plan: null,
+  planDraft: null,
+  speakReplies: true,
+  voice: "male",
+  doubleCheck: true,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);
@@ -110,7 +175,8 @@ function emptySet(type: SetType = "normal"): WorkoutSet {
 }
 
 function fromPlanned(p: PlannedSet): WorkoutSet {
-  return { id: newId(), type: p.type, weightKg: p.weightKg, reps: p.reps, seconds: p.seconds, done: false };
+  const numbers = { weightKg: p.weightKg, reps: p.reps, seconds: p.seconds };
+  return { id: newId(), type: p.type, ...numbers, done: false, ...(hasGoal(numbers) ? { goal: numbers } : {}) };
 }
 
 function hasValue(s: WorkoutSet, exerciseId: string): boolean {
@@ -174,7 +240,8 @@ export const useStore = create<Store>()((set, get) => {
       if (exercises.length === 0) return null;
       // The name box can be cleared, but Supabase needs a name.
       const name = active.name.trim() || defaultName(new Date(active.startedAt));
-      const workout: Workout = { ...active, name, exercises, endedAt: new Date().toISOString() };
+      const goalSets = active.exercises.reduce((n, e) => n + e.sets.filter((s) => hasGoal(s.goal)).length, 0) || null;
+      const workout: Workout = { ...active, name, exercises, endedAt: new Date().toISOString(), ...(goalSets ? { goalSets } : {}) };
       set((s) => ({
         active: null,
         rest: null,
@@ -221,6 +288,7 @@ export const useStore = create<Store>()((set, get) => {
         const last = e.sets[e.sets.length - 1];
         const next = emptySet(last?.type === "warmup" ? "normal" : (last?.type ?? "normal"));
         if (last) Object.assign(next, { weightKg: last.weightKg, reps: last.reps, seconds: last.seconds });
+        if (hasGoal(last?.goal)) next.goal = last.goal;
         return { ...e, sets: [...e.sets, next] };
       });
     },
@@ -231,6 +299,22 @@ export const useStore = create<Store>()((set, get) => {
 
     updateSet(weId, setId, patch) {
       editExercise(weId, (e) => ({ ...e, sets: e.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) }));
+    },
+
+    setGoal(weId, setId, goal) {
+      editExercise(weId, (e) => ({
+        ...e,
+        sets: e.sets.map((s) => {
+          if (s.id !== setId) return s;
+          const old = s.goal;
+          const next: WorkoutSet = { ...s, goal: hasGoal(goal) ? goal : null };
+          if (s.done || !hasGoal(old) || !hasGoal(goal)) return next;
+          for (const part of ["weightKg", "reps", "seconds"] as const) {
+            if (old[part] !== null && s[part] === old[part]) next[part] = goal[part];
+          }
+          return next;
+        }),
+      }));
     },
 
     toggleSetDone(weId, setId) {
@@ -244,13 +328,13 @@ export const useStore = create<Store>()((set, get) => {
         return true;
       }
 
-      // Empty boxes take last time's numbers, the way the grey hints suggest.
+      // Empty boxes take the goal, or last time's numbers, the way the grey hints suggest.
       const previous = previousSets(get().workouts, exercise.exerciseId)[index];
       const filled: WorkoutSet = {
         ...current,
-        weightKg: current.weightKg ?? previous?.weightKg ?? null,
-        reps: current.reps ?? previous?.reps ?? null,
-        seconds: current.seconds ?? previous?.seconds ?? null,
+        weightKg: current.weightKg ?? current.goal?.weightKg ?? previous?.weightKg ?? null,
+        reps: current.reps ?? current.goal?.reps ?? previous?.reps ?? null,
+        seconds: current.seconds ?? current.goal?.seconds ?? previous?.seconds ?? null,
       };
       if (!hasValue(filled, exercise.exerciseId)) return false;
 
@@ -262,6 +346,7 @@ export const useStore = create<Store>()((set, get) => {
     deleteWorkout(id) {
       set((s) => ({
         workouts: s.workouts.filter((w) => w.id !== id),
+        posts: s.posts.some((p) => p.workoutId === id) ? s.posts.filter((p) => p.workoutId !== id) : s.posts,
         syncQueue: queue(s.syncQueue, { kind: "workout", id }),
       }));
     },
@@ -366,8 +451,78 @@ export const useStore = create<Store>()((set, get) => {
       }));
     },
 
+    addPost(post) {
+      set((s) => ({
+        posts: [{ ...post, caption: post.caption.trim(), id: newId(), createdAt: new Date().toISOString() }, ...s.posts.filter((p) => p.workoutId !== post.workoutId)],
+      }));
+    },
+
+    removePost(id) {
+      set((s) => ({ posts: s.posts.filter((p) => p.id !== id) }));
+    },
+
+    setPlanDraft(planDraft) {
+      set({ planDraft });
+    },
+
+    updatePlanDraft(updater) {
+      const draft = get().planDraft;
+      if (draft) set({ planDraft: updater(draft) });
+    },
+
+    savePlan() {
+      const draft = get().planDraft;
+      if (!draft) return;
+      const days = draft.days
+        .map((d) => ({ ...d, exercises: d.exercises.filter((e) => e.exerciseId !== null) }))
+        .filter((d) => d.exercises.length > 0);
+      if (days.length > 0) set({ plan: { ...draft, days }, planDraft: null });
+    },
+
+    removePlan() {
+      set({ plan: null });
+    },
+
+    startPlanDay(dayId) {
+      const day = get().plan?.days.find((d) => d.id === dayId);
+      if (!day) return;
+      const exercises = readyExercises(day).map(
+        (e): WorkoutExercise => ({ ...newWorkoutExercise(e.exerciseId), sets: e.sets.length ? e.sets.map(fromPlanned) : [emptySet()] }),
+      );
+      const going = get().active;
+      if (!going) {
+        get().startWorkout();
+        if (day.label) get().updateActive({ name: day.label });
+      }
+      editActive((list) => [...list, ...exercises]);
+      const workoutId = get().active!.id;
+      set((s) => ({ plan: s.plan && { ...s.plan, days: s.plan.days.map((d) => (d.id === dayId ? { ...d, workoutId } : d)) } }));
+    },
+
     updateProfile(patch) {
       set((s) => ({ profile: { ...s.profile, ...patch }, syncQueue: queue(s.syncQueue, { kind: "profile" }) }));
+    },
+
+    toggleInjury(area) {
+      set((s) => ({ injuries: s.injuries.includes(area) ? s.injuries.filter((a) => a !== area) : [...s.injuries, area] }));
+    },
+
+    saveCustomExercise(exercise, id = `custom_${newId()}`) {
+      const saved: CustomExercise = { ...exercise, id, name: exercise.name.trim() };
+      set((s) => ({
+        customExercises: s.customExercises.some((e) => e.id === id)
+          ? s.customExercises.map((e) => (e.id === id ? saved : e))
+          : [saved, ...s.customExercises],
+        syncQueue: queue(s.syncQueue, { kind: "profile" }),
+      }));
+      return id;
+    },
+
+    removeCustomExercise(id) {
+      set((s) => ({
+        customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, removed: true } : e)),
+        syncQueue: queue(s.syncQueue, { kind: "profile" }),
+      }));
     },
 
     markSynced(op) {
@@ -378,4 +533,9 @@ export const useStore = create<Store>()((set, get) => {
       set({ ...INITIAL });
     },
   };
+});
+
+// Added first, so names are known before any screen redraws.
+useStore.subscribe((s, prev) => {
+  if (s.customExercises !== prev.customExercises) setCustomExercises(s.customExercises);
 });

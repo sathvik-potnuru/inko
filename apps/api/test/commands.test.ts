@@ -5,12 +5,15 @@ const ID = "5f0c0f0e-6f0a-4c1e-9d55-0b7c2f1f9a10";
 
 /** Sends a form to the route the way the app will. */
 function send(fields: Record<string, string | Blob>, env = { SARVAM_API_KEY: "test-key" }) {
+  // Login and limits have their own tests in access.test.ts.
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) {
     if (typeof value === "string") body.append(name, value);
     else body.append(name, value, "clip.webm");
   }
-  return app.request("/v1/commands", { method: "POST", body }, env);
+  // The double-check has its own tests in prism.test.ts.
+  if (!("double_check" in fields)) body.append("double_check", "off");
+  return app.request("/v1/commands", { method: "POST", body }, { ...env, DEV_SKIP_LOGIN: "1" });
 }
 
 const audio = new Blob(["fake audio"], { type: "audio/webm" });

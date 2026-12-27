@@ -2,8 +2,8 @@
 
 Written 26 Dec 2026. Branch: `spoken-replies`, started from `voice-app-ui-test`.
 
-**Status:** steps 1 to 4 are built and work in a desktop browser. Steps 5 and 7 are
-still to do.
+**Status:** steps 1 to 6 are built. The voice has been tried on an Android phone. An
+iPhone and a real gym are still to do (step 7).
 
 **Goal:** you say a set, and Inko says the result back in your language, so you
 don't have to look at the phone between sets.
@@ -61,8 +61,8 @@ The pay-as-you-go limit is 150 requests a minute.
 | Playing | Download the whole clip, then play | It arrives in under a second, and works the same on phone and web |
 | Numbers | `enable_preprocessing: true` | Sarvam recommends it for numbers |
 | Speed | `pace: 1.15` | At the normal pace a reply took 4 to 6 s. This is about 15% shorter, and every word was still heard correctly |
-| Voice | Male: `shubh_hi_customer`, `shubh_enhi_companion`, `charan_te_companion` | Inko's Hindi is already masculine ("करता हूँ"). **Team to confirm by listening** |
-| On or off | "Speak replies" in Me, on by default | Some people won't want a talking phone |
+| Voice | Chosen in Me. Male: `shubh_hi_customer`, and `charan_te_companion` for Telugu. Female: `aparna_hi_customer`, and `sravani_te_companion` for Telugu | English and Hindi share a speaker, so Inko sounds like one person. Its Hindi fits either voice |
+| On or off | "Spoken replies" in Me, on by default | Some people won't want a talking phone |
 
 ### What Inko says aloud
 
@@ -105,7 +105,7 @@ the demo.
 | An old reply plays after you've moved on | Each reply has a number. Only the newest may play |
 | iPhone app plays through the earpiece, or quietly | Turn recording mode off before playing |
 | Gym music drowns the reply | Lower other apps' sound while Inko talks (`duckOthers`) |
-| Someone uses `/v1/speech` to spend our credits | 500-character limit now. It needs the same login and daily limits as `/v1/commands` **before the server goes online** |
+| Someone uses `/v1/speech` to spend our credits | A 500-character limit, and the same login check and daily limits as `/v1/commands` |
 
 ## Not in this plan
 
@@ -113,5 +113,5 @@ the demo.
   route speaks it.
 - Languages beyond English, Hindi and Telugu, which need reviewed wording first.
 - The buddy call.
-- Login and daily limits for the server. Voice can't work on the public link
-  without them, so this is the next blocker after spoken replies.
+- Login and daily limits for the server. They are built now: see
+  [LOGIN_AND_DEPLOY.md](LOGIN_AND_DEPLOY.md).

@@ -16,7 +16,9 @@ Supabase keys are added. Decisions and the "later" list are in
 **Voice server:** it can hear and understand one command. It takes a voice clip or
 typed text, turns speech into words with Saaras V4, and uses Sarvam 105B to choose
 an action such as "add 1 set of bench, 60 kg, 8 reps". Our own code then checks the
-answer: a number that wasn't in the sentence is never accepted.
+answer: a number that wasn't in the sentence is never accepted. Then Sarvam Prism gives
+a second opinion, and if it doubts the result, Inko asks you to say it again. You can
+turn that off under Me.
 
 **Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
 tap again. The app fills in and ticks the next row, starts the rest timer, and shows
@@ -56,7 +58,7 @@ is fine for trying it out. To also copy data to Supabase:
 
 1. Create a Supabase project. In Authentication > Sign In / Providers, turn on
    **Allow anonymous sign-ins**.
-2. Run `supabase/migrations/20261226000000_core_app.sql` in the SQL editor.
+2. Run `supabase/migrations/20261226000000_core_app.sql`, then `20261227000000_set_goals.sql` and `20261227010000_custom_exercises.sql`, in the SQL editor.
 3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the
    project URL and the **publishable (anon)** key. Never the secret key.
 
@@ -81,8 +83,9 @@ phone, start it with `npm run dev:api:phone` instead, which lets other devices o
 same Wi-Fi reach it. Don't do this on a public network. The full steps are in
 [LAUNCH.md](LAUNCH.md#test-on-your-phone-with-expo-go).
 
-Don't put the server online yet. It has no login or daily limits, so anyone with
-the link could spend the credits.
+`npm run dev:api` skips the login check, so it needs no Supabase project. Online, the
+server refuses anyone without a login and limits voice use each day. To try that on
+your computer, use `npm run dev:api:login`. See [LAUNCH.md](LAUNCH.md#5-voice-server-on-cloudflare-workers).
 
 ## Sarvam products
 
@@ -90,6 +93,7 @@ the link could spend the credits.
 |---|---|---|
 | Saaras V4 | Turns speech into text | [Working](apps/api/src/sarvam/saaras.ts) |
 | Sarvam 105B | Understands the request and picks the action | [Working](apps/api/src/sarvam/llm.ts) |
+| Sarvam Prism | Double-checks the action before it's saved | [Working](apps/api/src/sarvam/prism.ts) |
 | Bulbul V4 Flash | Speaks the reply | [Working](apps/api/src/sarvam/bulbul.ts) |
 | Voice Agents | The in-app buddy call when you skip a workout | Planned |
 
@@ -102,9 +106,12 @@ These are designs with sample data, not screenshots of a working app. See
 
 ## Docs
 
+Adding a doc? See [how we organise them](docs/README.md).
+
 | Section | What's inside |
 |---|---|
-| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) |
+| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) and the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) |
+| [How we put Inko online](docs/guides/HOW_WE_DEPLOYED.md) | What we set up on Supabase and Cloudflare, and how to update it |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |
-| [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md) and [Sarvam 105B](docs/sarvam/SARVAM_105B.md) |
+| [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md), [Sarvam 105B](docs/sarvam/SARVAM_105B.md) and [Prism](docs/sarvam/PRISM.md) |
 | [Benchmarks](benchmarks/speech/README.md) | How well Saaras and Dictate hear gym sentences in bad recordings |
