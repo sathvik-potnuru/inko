@@ -11,6 +11,8 @@ function send(fields: Record<string, string | Blob>, env = { SARVAM_API_KEY: "te
     if (typeof value === "string") body.append(name, value);
     else body.append(name, value, "clip.webm");
   }
+  // The double-check has its own tests in prism.test.ts.
+  if (!("double_check" in fields)) body.append("double_check", "off");
   return app.request("/v1/commands", { method: "POST", body }, { ...env, DEV_SKIP_LOGIN: "1" });
 }
 

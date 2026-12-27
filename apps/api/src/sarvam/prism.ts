@@ -1,0 +1,113 @@
+import { EXERCISES, type Action, type CommandContext } from "@inko/shared";
+import { z } from "zod";
+import { postToSarvam, type SarvamOptions } from "./client";
+
+/**
+ * Sarvam Prism: a second opinion on what 105B understood, just before it's saved.
+ * Docs: https://docs.sarvam.ai/api/token-factory/models/sarvam-prism
+ *
+ * check.ts makes sure that every number was said. It can't tell that 60 reps at
+ * 8 kg is the wrong way round, or that the exercise is wrong. Prism can. It never
+ * changes an entry: it only gives a score, and our code decides.
+ *
+ * docs/sarvam/PRISM.md has the tests behind the question and the cut-off.
+ */
+
+/**
+ * Below this, Inko asks the person to say it again. In our tests almost every
+ * right entry scored higher. A higher cut-off mostly adds needless questions.
+ */
+const ASK_BELOW = 0.15;
+
+/** Prism usually answers in about 0.1 s. Nobody should wait long for a second opinion. */
+const TIMEOUT_MS = 1000;
+
+const responseSchema = z.object({ answers: z.object({ meant: z.object({ noul: z.number() }) }) });
+
+const exercise = (id: string) => EXERCISES.find((e) => e.id === id)!;
+
+/**
+ * True if the app would save these actions. It explains by itself that goals,
+ * summaries and timed exercises come later, and a question here would hide that.
+ */
+function canBeSaved(actions: Action[]): boolean {
+  return actions.every((action) =>
+    action.type === "log_sets" ? exercise(action.exercise_id).kind !== "duration" : action.type === "fix_last" || action.type === "undo_last",
+  );
+}
+
+/** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
+function inWords(action: Action, last: string): string {
+  switch (action.type) {
+    case "log_sets": {
+      const groups = action.groups.map(({ sets, reps, weight_kg }) =>
+        [
+          `${sets} set${sets > 1 ? "s" : ""}`,
+          weight_kg === null ? "weight not said" : `${weight_kg} kg`,
+          reps === null ? "reps not said" : `${reps} reps${sets > 1 ? " each" : ""}`,
+        ].join(", "),
+      );
+      const { name } = exercise(action.exercise_id);
+      return `${action.mode === "add" ? `Add new, already done: ${name}:` : `Set today's total for ${name} to:`} ${groups.join("; then ")}`;
+    }
+    case "fix_last": {
+      const changes = [
+        action.exercise_id && `exercise to ${exercise(action.exercise_id).name}`,
+        action.sets !== null && `number of sets to ${action.sets}`,
+        action.reps !== null && `reps to ${action.reps}`,
+        action.weight_kg !== null && `weight to ${action.weight_kg} kg`,
+      ];
+      return `Change the earlier ${last} entry: ${changes.filter(Boolean).join(", ")}`;
+    }
+    case "undo_last":
+      return `Delete the earlier ${last} entry`;
+    default:
+      return ""; // canBeSaved leaves out the others.
+  }
+}
+
+/**
+ * Asks Prism if this is what the person meant.
+ *
+ * If Prism is slow or down, the answer is yes and Inko works as it does without
+ * it. A second opinion must never stop someone from logging a set.
+ *
+ * @param sentence what the person said or typed
+ * @param actions what we understood, after check.ts
+ * @param context what the app already knew
+ * @param onScore called with the score, from 0 to 1, if Prism gave one
+ * @returns false if Inko should ask instead of saving
+ */
+export async function soundsRight(
+  sentence: string,
+  actions: Action[],
+  context: CommandContext,
+  options: SarvamOptions,
+  onScore?: (score: number) => void,
+): Promise<boolean> {
+  if (!canBeSaved(actions)) return true;
+  const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
+  const entry = actions.map((action) => inWords(action, last)).join(". AND ");
+  try {
+    const response = await postToSarvam(
+      "/v2/systemone",
+      {
+        model: "sarvam-prism",
+        state: {
+          speaker_said: sentence,
+          earlier_entry: context.last_command ? `${context.last_command.sets_added} set(s) of ${last}` : "none",
+          app_just_asked_for: context.inko_just_asked ?? "nothing",
+        },
+        questions: {
+          meant: { type: "noul", instructions: `A gym app wants to save this: "${entry}". Is that exactly what the speaker meant?` },
+        },
+      },
+      { ...options, timeoutMs: TIMEOUT_MS, tries: 1 },
+    );
+    const score = responseSchema.parse(await response.json()).answers.meant.noul;
+    onScore?.(score);
+    return score >= ASK_BELOW;
+  } catch {
+    return true;
+  }
+}

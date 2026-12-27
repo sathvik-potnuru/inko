@@ -3,6 +3,14 @@ import { checkActions, looksLikeNewSet, type CheckResult } from "./actions/check
 import { exercisesNamed, withListedNames } from "./actions/names";
 import type { RawAction } from "./actions/tools";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
+import { soundsRight } from "./sarvam/prism";
+
+export interface UnderstandOptions extends Omit<ChooseOptions, "context"> {
+  /** Asks Prism for a second opinion. People can turn this off in the app. */
+  doubleCheck?: boolean;
+  /** Called with Prism's score, from 0 to 1. */
+  onScore?: (score: number) => void;
+}
 
 /**
  * Turns one sentence into checked actions: 105B suggests, then our code decides.
@@ -14,6 +22,8 @@ import { chooseActions, type ChooseOptions } from "./sarvam/llm";
  *
  * "10 more reps" then has no exercise, so our code puts the last one back.
  *
+ * With `doubleCheck`, Prism then looks at the result. If it doubts it, Inko asks.
+ *
  * @param sentence what the person said or typed
  * @param context what the app already knows
  * @returns actions that are safe to save, or one question
@@ -22,7 +32,7 @@ import { chooseActions, type ChooseOptions } from "./sarvam/llm";
 export async function understand(
   sentence: string,
   context: CommandContext,
-  options: Omit<ChooseOptions, "context">,
+  { doubleCheck = false, onScore, ...options }: UnderstandOptions,
 ): Promise<CheckResult> {
   const forModel = withListedNames(sentence);
   let raw = await chooseActions(forModel, { ...options, context });
@@ -39,7 +49,11 @@ export async function understand(
       );
     }
   }
-  return checkActions(raw, sentence, last);
+  const result = checkActions(raw, sentence, last);
+  if (!doubleCheck || result.question !== null) return result;
+  const { apiKey, fetchFn } = options;
+  const meant = await soundsRight(sentence, result.actions, context, { apiKey, fetchFn }, onScore);
+  return meant ? result : { actions: [], question: "unclear" };
 }
 
 /**

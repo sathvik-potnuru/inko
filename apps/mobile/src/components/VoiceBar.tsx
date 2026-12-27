@@ -81,11 +81,11 @@ export function VoiceBar({ example, listenNow = false }: { example?: string; lis
   };
 
   const send = async (uri: string, workoutId: string) => {
-    const before = useStore.getState().active;
+    const { active: before, doubleCheck } = useStore.getState();
     if (before?.id !== workoutId) return;
     setNote(null);
     setThinking(true);
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries));
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries), doubleCheck);
     if (!mounted.current) return;
     setThinking(false);
 

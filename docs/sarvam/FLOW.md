@@ -40,18 +40,21 @@ flowchart TD
     check -- "Unclear or off topic" --> ask["Show a question<br/>for example: Which exercise?"]
     ask -. You answer .-> speak
     check -- "Weight or reps not said" --> drop["Remove that number"]
-    check -- "All good" --> show["Show the action"]
-    drop --> show
+    check -- "All good" --> prism{"Sarvam Prism:<br/>is this what was meant?"}
+    drop --> prism
+    prism -- "Doubtful" --> ask
+    prism -- "Yes, or turned off" --> show["Show the action"]
     show --> save[("App fills in and<br/>ticks the set")]
     save --> bulbul["Bulbul V4 Flash<br/>speaks the reply"]
 
     classDef sarvam fill:#dbe7ff,stroke:#2f5fd0,color:#10224f
     classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
-    class saaras,llm,bulbul sarvam
+    class saaras,llm,prism,bulbul sarvam
     class record,server,kind,numbers,check,drop,ask,show,save ours
 ```
 
-For what happens inside "Our checks", see [CHECKS.md](CHECKS.md).
+For what happens inside "Our checks", see [CHECKS.md](CHECKS.md). For the second opinion,
+see [PRISM.md](PRISM.md).
 
 If only the reps are missing, the app remembers that it asked, so you can answer
 just "8". An answer to any other question is handled as a new sentence, so say the
@@ -66,9 +69,10 @@ whole set again.
 | 3. Find numbers | Our code | 60, 8 |
 | 4. Understand | Sarvam 105B | `log_sets`: flat barbell bench, 1 set, 8 reps, 60 kg |
 | 5. Check | Our code | 60 and 8 were both said, so keep them |
-| 6. Show | Page | "Add 1 set of Flat barbell bench, 60 kg, 8 reps" |
-| 7. Save | The app | Fills in and ticks the set on the phone |
-| 8. Speak | Bulbul V4 Flash | "Flat barbell bench, 60 किलो, 8 reps. Set 1." |
+| 6. Double-check | Sarvam Prism | Scores it 0.78, so it goes through |
+| 7. Show | Page | "Add 1 set of Flat barbell bench, 60 kg, 8 reps" |
+| 8. Save | The app | Fills in and ticks the set on the phone |
+| 9. Speak | Bulbul V4 Flash | "Flat barbell bench, 60 किलो, 8 reps. Set 1." |
 
-More detail: [Saaras](SAARAS.md), [Sarvam 105B](SARVAM_105B.md) and
-[our checks](CHECKS.md).
+More detail: [Saaras](SAARAS.md), [Sarvam 105B](SARVAM_105B.md), [our checks](CHECKS.md)
+and [Prism](PRISM.md).

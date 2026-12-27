@@ -55,7 +55,7 @@ export interface CommandResult {
   actions: Action[];
   /** Set when Inko must ask first. Nothing should be saved in that case. */
   question: Question | null;
-  /** How long each step took. We need this to reach the 3 second target. */
+  /** How long each step took. We need this to reach the 3 second target. `llm` includes the double-check. */
   timings_ms: { stt: number; llm: number };
 }
 

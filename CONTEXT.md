@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 26 Dec 2026 (accounts, voice login and limits). Branch: `accounts-and-voice-limits`.
+Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism). Branch: `voice-and-accounts`.
 
 ---
 
@@ -41,7 +41,7 @@ Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works of
 Supabase (save_workout / save_routine functions, row-level security)
    ^
    |  later: the Hono server reads it for the buddy call
-Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
+Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul)
 ```
 
 - **SQLite on the phone is the source of truth.** The app works with no
@@ -90,6 +90,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Bulbul)
 | 24 | Spoken replies | Inko says each voice reply aloud with Bulbul V4 Flash. The app writes the words (`speech` in `src/lib/voice.ts`), because "60 kg × 8" is read as "times eight". Me has a switch to turn it off and a choice of a male or female voice, saved on the phone and not synced. Because of that choice, Inko's Hindi never uses "करता हूँ" or "करती हूँ". Tapping the mic silences Inko. Silent for the Undo button and when Sarvam can't be reached. |
 | 25 | Voice login and limits | Every voice request needs the person's Supabase token. **60 commands and 60 spoken replies a day** for each person, 1,500 of each for everyone, counted in a Cloudflare Durable Object. The day changes at 4 AM in India. If a setting is missing, the server refuses everyone. |
 | 26 | Logging out | Uploads first, then clears the phone. If something can't be uploaded, it asks. Guests have no log out button, because they couldn't get back in. |
+| 27 | Double-check | After our own checks, Sarvam Prism scores how likely it is that we understood the set. Below 0.15, Inko asks instead of saving. On by default, with a switch in Me, saved on the phone and not synced. If Prism is slow or down, the set is saved as usual. See `docs/sarvam/PRISM.md`. |
 
 ## App layout
 
@@ -106,7 +107,7 @@ screen and can be shrunk to a bar above the tabs.
 | Workout summary | Time, volume, sets, PRs reached, sets per muscle |
 | Exercise detail | Best numbers, estimated max chart, every past set, next-weight suggestion |
 | Progress | Stat tiles, weekly volume chart, month calendar, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, spoken replies on or off, male or female voice, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
+| Me | Name, weekly goal, spoken replies on or off, male or female voice, double-check on or off, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
 
 ---
 

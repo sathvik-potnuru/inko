@@ -48,6 +48,7 @@ export default function Me() {
   const theme = useStore((s) => s.theme);
   const speakReplies = useStore((s) => s.speakReplies);
   const voice = useStore((s) => s.voice);
+  const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
@@ -152,6 +153,17 @@ export default function Me() {
               </View>
             </>
           ) : null}
+
+          <SectionTitle>Double-check my sets</SectionTitle>
+          <View style={s.chips}>
+            <Chip label="On" active={doubleCheck} onPress={() => useStore.setState({ doubleCheck: true })} />
+            <Chip label="Off" active={!doubleCheck} onPress={() => useStore.setState({ doubleCheck: false })} />
+          </View>
+          <Text style={[font.small, { marginTop: space.sm }]}>
+            {doubleCheck
+              ? "If Inko isn't sure it understood you, it asks you to say it again."
+              : "Inko asks less often, so check the numbers after you speak."}
+          </Text>
         </>
       ) : null}
 

@@ -69,7 +69,8 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B, everyday sentences | 38 of 40, with no wrong data saved |
 | 105B, a new set straight after another | 19 of 19 |
 | 105B, corrections we never tuned for | 6 of 8, with 1 that would save wrong data |
-| Automated tests | 174 for the server and 95 for the app, all passing |
+| 105B and Prism together, all 79 sentences | 76 right, 3 asked again, none that would save wrong data. See [PRISM.md](PRISM.md) |
+| Automated tests | 207 for the server and 116 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.

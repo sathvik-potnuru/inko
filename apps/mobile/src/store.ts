@@ -40,6 +40,8 @@ interface Data {
   speakReplies: boolean;
   /** The voice Inko speaks with. */
   voice: Voice;
+  /** Whether Inko asks again when it isn't sure what was said. Belongs to this phone. */
+  doubleCheck: boolean;
 }
 
 /** Everything the store holds, for swapping it all at once (see db/persist.ts). */
@@ -101,6 +103,7 @@ export const INITIAL: Data = {
   accountEmail: null,
   speakReplies: true,
   voice: "male",
+  doubleCheck: true,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);
