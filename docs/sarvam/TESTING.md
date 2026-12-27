@@ -76,9 +76,13 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 
 ## Not solved yet
 
-- **Login on a real Supabase project.** Creating an account, signing in and logging
-  out were tested in a browser with a stand-in for Supabase, and the database rules on
-  a real Postgres. We still need to run them on our own project and on real phones.
+- **Login on Android.** Login works on our real Supabase project in a browser and on an
+  iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
+- **Two devices don't update each other.** A workout logged on the phone didn't show in a
+  browser that was already signed in. Inko downloads only when you sign in.
+- **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email
+  service only writes to our team. Someone could sign up with an email that isn't theirs.
+  The fix is our own email service, which "forgot password" needs too.
 - **Corrections in the middle of a sentence.** "Bench 60 இல்ல 70 kilo, 5 reps" was
   sometimes saved as two sets. The same sentence can get different answers on
   different runs, even with temperature 0. Inko shows what it saved, with Undo.

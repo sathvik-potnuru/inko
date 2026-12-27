@@ -121,6 +121,7 @@ screen and can be shrunk to a bar above the tabs.
 **App**
 - Custom exercises made by the user.
 - Google sign-in, confirming emails, and "forgot password" (needs our own email service).
+- Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
 - Supersets, plate calculator, warm-up calculator, body measurements.
 
 **Community, after sign-in**
