@@ -6,7 +6,11 @@ import { ADD, pageAfterChange, setCounts } from "../src/lib/workoutPages";
 let nextId = 0;
 vi.mock("../src/lib/id", () => ({ newId: () => `new${++nextId}` }));
 
-const set = (done: boolean): WorkoutSet => ({ id: `s${++nextId}`, type: "normal", weightKg: 60, reps: 8, seconds: null, done });
+// Sets from a routine have a goal. Ones voice or Add set made don't.
+const set = (done: boolean, planned = true): WorkoutSet => ({
+  id: `s${++nextId}`, type: "normal", weightKg: 60, reps: 8, seconds: null, done,
+  ...(planned ? { goal: { weightKg: 60, reps: 8, seconds: null } } : {}),
+});
 const row = (id: string, exerciseId: string, sets: WorkoutSet[]): WorkoutExercise => ({ id, exerciseId, restSeconds: 30, notes: "", sets });
 const workout = (exercises: WorkoutExercise[]): Workout => ({
   id: "w1", name: "Push 1", routineId: null, startedAt: "2026-12-27T10:00:00.000Z", endedAt: null, notes: "", exercises,
@@ -53,4 +57,17 @@ it("shows an exercise voice just added, with or without the reps", () => {
 it("stays put when nothing was ticked or added", () => {
   const start = workout([row("bench", "flat_barbell_bench", [set(false)])]);
   expect(pageAfterChange(setCounts(start.exercises), start.exercises)).toBeNull();
+});
+
+it("stays on an exercise voice added when its reps come next", () => {
+  const start = workout([row("bench", "flat_barbell_bench", [set(true), set(true)])]);
+  const added = voice(start, "lateral_raise", null);
+  const id = added.exercises.find((e) => e.exerciseId === "lateral_raise")!.id;
+  const reps = tick(added, id);
+  expect(pageAfterChange(setCounts(added.exercises), reps.exercises)).toBe(id);
+});
+
+it("stays when the last set of an exercise with no plan is ticked", () => {
+  const start = workout([row("curl", "dumbbell_curl", [set(true, false), set(false, false)]), row("press", "overhead_press", [set(false)])]);
+  expect(pageAfterChange(setCounts(start.exercises), tick(start, "curl").exercises)).toBe("curl");
 });
