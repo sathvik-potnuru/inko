@@ -11,7 +11,13 @@ export async function testDatabase() {
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text, encrypted_password text);
+    create table auth.identities (user_id uuid not null references auth.users(id) on delete cascade, provider text not null);
+    create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade);
+    -- Supabase Auth writes to its own tables as this role, which can't reach ours.
+    create role supabase_auth_admin;
+    grant usage on schema auth to supabase_auth_admin;
+    grant all on all tables in schema auth to supabase_auth_admin;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;

@@ -107,7 +107,10 @@ the phone by themselves. If they don't, press `r` in the app's terminal.
    `supabase/migrations/20261226000000_core_app.sql`, then
    `supabase/migrations/20261227000000_set_goals.sql` (goals), then
    `supabase/migrations/20261227010000_custom_exercises.sql` (people's own exercises), then
-   `supabase/migrations/20261227020000_spaces.sql` (spaces for friends and family). It creates the tables,
+   `supabase/migrations/20261227020000_spaces.sql` (spaces for friends and family), then
+   `supabase/migrations/20261227030000_google_accounts.sql` (protects accounts that Google is
+   added to), then `supabase/migrations/20261227040000_delete_account.sql` (lets people delete
+   their account). It creates the tables,
    row-level security (each person only sees their own rows) and the save
    functions.
 4. In **Project Settings**, copy the **Project URL** and the
@@ -126,6 +129,27 @@ the phone by themselves. If they don't, press `r` in the app's terminal.
 
 The publishable key is meant to be inside the app; row-level security is what
 protects the data. The **secret / service_role** key must never go in the app.
+
+### Sign in with Google (optional)
+
+The website shows "Continue with Google" by itself once Google is on in Supabase, and
+hides it again when it's off. The installed app doesn't have it yet. For our own live site,
+follow [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) instead.
+
+1. Check that you ran `20261227030000_google_accounts.sql` in step 3 above. **Without it,
+   someone who made an account with your email could still open it after you use Google.**
+2. In the [Google Cloud Console](https://console.cloud.google.com/auth/overview), create a
+   project and set up the consent screen with the audience **External**. It's free.
+3. Under **Clients**, create a **Web application**:
+   - JavaScript origins: `http://localhost:8081` and your web link
+   - Redirect URI: the **Callback URL** on Supabase's Google page,
+     `https://xxxx.supabase.co/auth/v1/callback`
+4. In Supabase, under **Authentication → URL Configuration**, set the **Site URL** to your web
+   link. Add your web link and `http://localhost:8081` to the **Redirect URLs**, each ending in `/**`.
+5. Under **Authentication → Sign In / Providers**, turn on **Allow manual linking**. Guests need
+   it to keep their workouts.
+6. Last, open **Google** there, paste the client ID and secret, and turn it on. The secret goes
+   only into Supabase, never into the app or the repo.
 
 ## 3. Web link on Cloudflare Pages
 
@@ -266,4 +290,5 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 | Voice says it couldn't check your login | `SUPABASE_URL` in `wrangler.jsonc` must be the same project as in the app, and its signing key must be ES256 or RS256 (step 2.2). |
 | Voice works on the phone but not on the web link | `APP_ORIGIN` must match the link exactly (step 5.6). |
 | Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |
-| Want a fresh start | **Me → Delete all my data.** It clears that browser or phone, and your copy in Supabase. |
+| Want a fresh start | **Me → Delete my account.** It clears that browser or phone, and deletes your user and everything of yours in Supabase. |
+| "Your account couldn't be deleted" although you're online | Run `20261227040000_delete_account.sql` (step 2.3). |

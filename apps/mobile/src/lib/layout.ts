@@ -18,7 +18,7 @@ export function useLayout(): Layout {
 }
 
 /** Pages with their own frame, without the website's menu and top bar. */
-const SIGN_IN = ["/welcome", "/account"];
+const SIGN_IN = ["/welcome", "/account", "/google"];
 export const hasMenu = (layout: Layout, path: string) => layout !== "app" && !SIGN_IN.includes(path);
 
 /** False when the page stays at phone width: the installed app, and signing in on a phone's browser. */

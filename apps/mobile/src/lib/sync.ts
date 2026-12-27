@@ -206,19 +206,14 @@ export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Deletes this person's copy in Supabase. Their exercises and sets go with it,
- * and they leave their spaces.
+ * Deletes the signed-in person from Supabase: their email and login, their
+ * workouts, routines and profile, and their place in spaces. Guests too.
  *
- * @throws if Supabase can't be reached or refuses
+ * @throws if Supabase can't be reached or refuses. Nothing is deleted then.
  */
-export async function deleteCloudCopy(userId: string): Promise<void> {
-  const left = await supabase!.rpc("leave_all_spaces");
-  // PGRST202: this project doesn't have spaces yet, so there is nothing to leave.
-  if (left.error && left.error.code !== "PGRST202") throw new Error(left.error.message);
-  for (const [table, column] of [["workouts", "user_id"], ["routines", "user_id"], ["profiles", "id"]] as const) {
-    const { error } = await supabase!.from(table).delete().eq(column, userId);
-    if (error) throw new Error(error.message);
-  }
+export async function deleteCloudAccount(): Promise<void> {
+  const { error } = await supabase!.rpc("delete_my_account");
+  if (error) throw new Error(error.message);
 }
 
 /** Starts background syncing. Returns a function that stops it. */

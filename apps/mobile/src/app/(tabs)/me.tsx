@@ -6,7 +6,7 @@ import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { ExercisePin, FloorScene } from "../../components/PinPictures";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { formatRest } from "../../lib/format";
-import { deleteMyData, logOut } from "../../lib/account";
+import { deleteMyAccount, logOut } from "../../lib/account";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
@@ -109,7 +109,7 @@ export default function Me() {
 
   const doDelete = async () => {
     setBusy("delete");
-    const result = await deleteMyData();
+    const result = await deleteMyAccount();
     setBusy(null);
     if (result.ok) setName("");
     else notify("Couldn't delete everything", result.message);
@@ -289,19 +289,19 @@ export default function Me() {
           <Text style={font.body}>{syncText(status, waiting)}</Text>
           {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
           <Button
-            label={busy === "delete" ? "Deleting…" : "Delete my data"}
+            label={busy === "delete" ? "Deleting…" : accountEmail ? "Delete my account" : "Delete my data"}
             icon="trash-outline"
             variant="outline"
             disabled={busy !== null}
             onPress={() =>
               confirm(
-                profile.name ? `${profile.name}, are you sure you want to delete your data?` : "Are you sure you want to delete your data?",
+                `${profile.name ? `${profile.name}, are` : "Are"} you sure you want to delete your ${accountEmail ? "account" : "data"}?`,
                 status.state === "off"
                   ? "All workouts, routines and settings on this phone will be deleted. This can't be undone."
-                  : `All your workouts, routines and settings will be deleted from this phone and from Supabase, and you leave your spaces. This can't be undone.${accountEmail ? " Your email stays registered." : ""}`,
+                  : `All your workouts, routines and settings will be deleted from this phone and from Supabase, and you leave your spaces.${accountEmail ? ` Your account (${accountEmail}) is deleted too.` : ""} This can't be undone.`,
                 "Yes, delete",
                 () => void doDelete(),
-                { cancelLabel: "Keep my data" },
+                { cancelLabel: accountEmail ? "Keep my account" : "Keep my data" },
               )
             }
           />

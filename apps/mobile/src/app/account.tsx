@@ -1,13 +1,14 @@
-/** Email and password, for creating an account or signing in. Opened from the welcome screen and from Me. */
+/** Google, or email and password, for creating an account or signing in. Opened from the welcome screen and from Me. */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { showDialog } from "../components/Dialog";
+import { askAboutPhoneWorkouts } from "../components/askAboutPhoneWorkouts";
+import { GoogleButton } from "../components/GoogleButton";
 import { HandsFreeChoice, SignInFrame, useSignInText } from "../components/SignInFrame";
 import { Text, TextInput } from "../components/Text";
 import { Button, IconButton } from "../components/ui";
 import { checkForm, createAccount, signIn, signInAgain, type AccountResult } from "../lib/account";
-import { MIN_PASSWORD, PROBLEM_FIELD, type SignInProblem } from "../lib/signInText";
+import { isProblem, MIN_PASSWORD, PROBLEM_FIELD, type SignInProblem } from "../lib/signInText";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 
@@ -20,25 +21,9 @@ const TITLES: Record<Mode, { title: string; button: string }> = {
   again: { title: "Sign in again", button: "Sign in" },
 };
 
-/** Asks what to do with workouts a guest logged here before signing in. */
-function askAboutPhoneWorkouts(count: number): Promise<"add" | "drop" | "cancel"> {
-  return new Promise((resolve) =>
-    showDialog({
-      title: "Add this phone's workouts?",
-      message: `There ${count === 1 ? "is 1 workout" : `are ${count} workouts`} on this phone from before you signed in. If you don't add ${count === 1 ? "it" : "them"}, ${count === 1 ? "it" : "they"} will be removed from this phone.`,
-      onClose: () => resolve("cancel"),
-      buttons: [
-        { label: "Cancel", onPress: () => resolve("cancel") },
-        { label: "Don't add", onPress: () => resolve("drop") },
-        { label: "Add to my account", tone: "primary", onPress: () => resolve("add") },
-      ],
-    }),
-  );
-}
-
 export default function Account() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; /** Why signing in with Google didn't work. */ problem?: string }>();
   const accountEmail = useStore((s) => s.accountEmail);
   const [creating, setCreating] = useState(params.mode === "create");
   const mode: Mode = accountEmail ? "again" : creating ? "create" : "signin";
@@ -46,7 +31,9 @@ export default function Account() {
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<SignInProblem | null>(null);
+  const [problem, setProblem] = useState<SignInProblem | null>(isProblem(params.problem) ? params.problem : null);
+  // Shown beside the Google button, not under the form.
+  const [googleProblem, setGoogleProblem] = useState(isProblem(params.problem));
   const { title, button } = TITLES[mode];
   const text = useSignInText();
   const field = problem && PROBLEM_FIELD[problem];
@@ -68,6 +55,7 @@ export default function Account() {
 
   const submit = async () => {
     if (busy) return;
+    setGoogleProblem(false);
     const wrong = checkForm(email, password, mode === "create");
     setProblem(wrong);
     if (wrong) return;
@@ -87,6 +75,20 @@ export default function Account() {
         {title}
       </Text>
       <Text style={s.body}>{text[mode]}</Text>
+
+      <View style={{ marginTop: space.lg }}>
+        <GoogleButton
+          mode={mode}
+          or
+          disabled={busy}
+          onProblem={(why) => {
+            setGoogleProblem(why !== null);
+            setProblem(why);
+          }}
+        >
+          {googleProblem ? problemText : null}
+        </GoogleButton>
+      </View>
 
       <Text style={s.label}>Email</Text>
       <TextInput
@@ -136,7 +138,7 @@ export default function Account() {
       </View>
 
       {field === "password" ? problemText : mode === "create" ? <Text style={s.hint}>{text.keepSafe}</Text> : null}
-      {field ? null : problemText}
+      {field || googleProblem ? null : problemText}
 
       <Button label={busy ? "One moment…" : button} variant="primary" onPress={() => void submit()} disabled={busy} style={{ marginTop: space.xl }} />
       {busy ? <ActivityIndicator color={colors.accent} style={{ marginTop: space.lg }} /> : null}

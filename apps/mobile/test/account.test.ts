@@ -20,6 +20,8 @@ const cloud = vi.hoisted(() => ({
   /** Who left their spaces. */
   left: [] as string[],
   saved: [] as { userId: string; name: string; p: any }[],
+  /** Who is using Google's page, and what our app asked for. */
+  google: null as { email: string; asked: { linkTo: string | null; prompt?: string }[]; ended: string[]; /** How far Supabase's clock is ahead of the phone's, in ms. */ ahead: number } | null,
 }));
 
 vi.mock("../src/lib/photos", () => ({ sweepPhotos: () => {} }));
@@ -70,6 +72,12 @@ vi.mock("@supabase/supabase-js", () => {
             cloud.left.push(user()!.id);
             return { error: null };
           }
+          if (name === "delete_my_account") {
+            const { id } = user()!;
+            cloud.users = cloud.users.filter((u) => u.id !== id);
+            for (const table of Object.keys(cloud.rows)) cloud.rows[table] = cloud.rows[table]!.filter((r) => r.owner !== id);
+            return { error: null };
+          }
           cloud.saved.push({ userId: user()!.id, name, p });
           return { error: null };
         }),
@@ -99,7 +107,40 @@ vi.mock("@supabase/supabase-js", () => {
             return u ? open(u) : no(new ApiError("invalid_credentials"));
           }),
         setSession: (session: any) => online(() => open(session.user)),
-        signOut: async () => (cloud.sessions.delete(slot), { error: null }),
+        signOut: async () => {
+          if (slot === "inko-google") cloud.google!.ended.push(user()!.id);
+          cloud.sessions.delete(slot);
+          return { error: null };
+        },
+        signInWithOAuth: ({ options }: any) =>
+          online(() => {
+            cloud.google!.asked.push({ linkTo: null, prompt: options.queryParams?.prompt });
+            return { data: { url: "https://accounts.google.example/" }, error: null };
+          }),
+        linkIdentity: ({ options }: any) =>
+          online(() => {
+            cloud.google!.asked.push({ linkTo: user()!.id, prompt: options.queryParams?.prompt });
+            return { data: { url: "https://accounts.google.example/" }, error: null };
+          }),
+        exchangeCodeForSession: (code: string) =>
+          online(() => {
+            if (code !== "good") return no(new ApiError("flow_state_not_found"));
+            const { email, asked } = cloud.google!;
+            const { linkTo } = asked.at(-1)!;
+            if (linkTo) return open(Object.assign(cloud.users.find((u) => u.id === linkTo)!, { email, is_anonymous: false }));
+            let u: any = cloud.users.find((x) => x.email === email);
+            if (u?.password) {
+              // What `..._google_accounts.sql` does, and what Supabase tells the app about it.
+              // It never changes the times of a link again.
+              delete u.password;
+              const at = new Date(Date.now() + cloud.google!.ahead).toISOString();
+              u.identities = [{ provider: "email", created_at: at, last_sign_in_at: at }, { provider: "google", created_at: at, last_sign_in_at: at }];
+            }
+            if (!u) cloud.users.push((u = { id: `google-${email}`, email, is_anonymous: false }));
+            const answer = open(u);
+            Object.assign(answer.data.session, { expires_in: 3600, expires_at: Math.floor((Date.now() + cloud.google!.ahead) / 1000) + 3600 });
+            return answer;
+          }),
         refreshSession: async () => ({ data: { session: cloud.sessions.get(slot) ?? null }, error: null }),
       },
     };
@@ -142,8 +183,9 @@ vi.mock("expo-sqlite", () => ({
 }));
 
 const { boot, replaceAll } = await import("../src/db/persist");
-const { checkForm, createAccount, deleteMyData, logOut, signIn, signInAgain } = await import("../src/lib/account");
+const { checkForm, createAccount, deleteMyAccount, logOut, signIn, signInAgain } = await import("../src/lib/account");
 const { download } = await import("../src/lib/download");
+const { finishGoogle, startGoogle } = await import("../src/lib/google");
 const { ensureLogin, SignedOut, supabase } = await import("../src/lib/supabase");
 const { flush } = await import("../src/lib/sync");
 const { INITIAL, useStore } = await import("../src/store");
@@ -204,7 +246,7 @@ const guestLogs = (...workouts: Workout[]) =>
 beforeEach(async () => {
   await boot();
   phoneDb.broken = false;
-  Object.assign(cloud, { online: true, users: [], rows: { workouts: [], routines: [], profiles: [] }, guestsMade: 0, failDownload: false, saved: [], left: [] });
+  Object.assign(cloud, { online: true, users: [], rows: { workouts: [], routines: [], profiles: [] }, guestsMade: 0, failDownload: false, saved: [], left: [], google: null });
   cloud.sessions.clear();
   await replaceAll({ ...INITIAL, routines: sampleRoutines() });
 });
@@ -383,14 +425,27 @@ describe("logging out", () => {
   });
 });
 
-describe("deleting my data", () => {
-  it("deletes the copy in Supabase too, and only this person's", async () => {
+describe("deleting my account", () => {
+  it("deletes it in Supabase too, and only this person's", async () => {
     ravi();
     cloud.rows.workouts!.push(cloudWorkout("someone else", "x", "2026-12-01"));
     await signIn("ravi@example.com", "correct horse", true);
-    expect(await deleteMyData()).toEqual({ ok: true });
+    expect(await deleteMyAccount()).toEqual({ ok: true });
     expect(cloud.rows.workouts!.map((w) => w.owner)).toEqual(["someone else"]);
     expect(cloud.rows.profiles).toEqual([]);
+    expect(names()).toEqual([]);
+    expect(state().accountEmail).toBeNull();
+    expect(cloud.sessions.has("main")).toBe(false);
+    // The email is free again, and the old password is gone with it.
+    expect(await signIn("ravi@example.com", "correct horse", true)).toMatchObject({ problem: "wrongLogin" });
+    expect(await createAccount("ravi@example.com", "another password")).toEqual({ ok: true });
+  });
+
+  it("deletes a guest completely, so nobody is left behind", async () => {
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    await ensureLogin();
+    expect(await deleteMyAccount()).toEqual({ ok: true });
+    expect(cloud.users).toEqual([]);
     expect(names()).toEqual([]);
   });
 
@@ -398,7 +453,178 @@ describe("deleting my data", () => {
     ravi();
     await signIn("ravi@example.com", "correct horse", true);
     cloud.online = false;
-    expect(await deleteMyData()).toMatchObject({ ok: false });
+    expect(await deleteMyAccount()).toMatchObject({ ok: false });
     expect(names()).toHaveLength(2);
+  });
+});
+
+describe("Google", () => {
+  const kept = new Map<string, string>();
+  const went = vi.fn<(url: string) => void>();
+  const never = async (): Promise<boolean | null> => {
+    throw new Error("Nothing should be asked");
+  };
+  /** Someone picks this account on Google's page, and comes back with a code. */
+  const comeBack = (ask = never, address = "?code=good") => finishGoogle(`https://inko.example/google${address}`, ask);
+  const using = (email: string) => (cloud.google = { email, asked: [], ended: [], ahead: 0 });
+
+  beforeEach(() => {
+    kept.clear();
+    went.mockReset();
+    vi.stubGlobal("location", { origin: "https://inko.example", assign: went });
+    // Object.keys on the real one lists what it holds, so this one does too.
+    vi.stubGlobal(
+      "sessionStorage",
+      new Proxy({} as Storage, {
+        get: (_, name) => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) })[name as string],
+        ownKeys: () => [...kept.keys()],
+        getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+      }),
+    );
+  });
+
+  it("makes a new account on an empty phone, without making a guest first", async () => {
+    using("new@example.com");
+    expect(await startGoogle("signin")).toBeNull();
+    expect(went).toHaveBeenCalledWith("https://accounts.google.example/");
+    expect(cloud.google!.asked).toEqual([{ linkTo: null, prompt: "select_account" }]);
+    expect(await comeBack()).toMatchObject({ state: "done" });
+    expect(state()).toMatchObject({ accountEmail: "new@example.com", profile: { name: "" } });
+    expect(state().routines.map((r) => r.name)).toEqual(["Push 1", "Pull 1", "Legs"]);
+    expect(cloud.guestsMade).toBe(0);
+  });
+
+  it.each([
+    ["the same time", 0],
+    ["a phone that is an hour behind", 3_600_000],
+    ["a phone that is an hour ahead", -3_600_000],
+  ])("says only once that Google was added to an account: %s", async (_name, ahead) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-27T10:00:00Z") });
+    try {
+      ravi();
+      using("ravi@example.com");
+      cloud.google!.ahead = ahead;
+      const joined: boolean[] = [];
+      for (let i = 0; i < 3; i++) {
+        await startGoogle("signin");
+        vi.advanceTimersByTime(i === 0 ? 120_000 : 3_000); // Typing the password at Google takes a while.
+        const end = await comeBack();
+        joined.push(end.state === "done" && end.joined);
+        await logOut();
+        vi.advanceTimersByTime(10_000);
+      }
+      expect(joined).toEqual([true, false, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("downloads everything of someone who already has an account", async () => {
+    ravi();
+    using("ravi@example.com");
+    await startGoogle("signin");
+    expect(await comeBack()).toMatchObject({ state: "done" });
+    expect(names()).toEqual(["ravi-new", "ravi-old"]);
+    expect(state().accountEmail).toBe("ravi@example.com");
+    expect((await ensureLogin())!.userId).toBe("ravi");
+  });
+
+  it("keeps a guest's user ID and workouts when they create an account", async () => {
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const { userId } = (await ensureLogin())!;
+    using("asha@example.com");
+    await startGoogle("create");
+    expect(cloud.google!.asked).toEqual([{ linkTo: userId, prompt: "select_account" }]);
+    expect(await comeBack()).toMatchObject({ state: "done" });
+    expect((await ensureLogin())!.userId).toBe(userId);
+    expect(names()).toEqual(["mine"]);
+    expect(state().accountEmail).toBe("asha@example.com");
+    expect(cloud.left).toEqual([]);
+  });
+
+  it.each(["identity_already_exists", "email_exists"])("signs a guest in to the account their Google already has: %s", async (code) => {
+    ravi();
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const guest = (await ensureLogin())!.userId;
+    using("ravi@example.com");
+    await startGoogle("create");
+    expect(await comeBack(never, `?error=server_error&error_code=${code}`)).toEqual({ state: "leaving" });
+    expect(cloud.google!.asked.at(-1)).toEqual({ linkTo: null, prompt: undefined });
+    const ask = vi.fn(async () => true);
+    expect(await comeBack(ask)).toMatchObject({ state: "done" });
+    expect(ask).toHaveBeenCalledWith(1);
+    expect(names()).toEqual(["mine", "ravi-new", "ravi-old"]);
+    expect(state().workouts[0]!.id).not.toBe("mine");
+    expect(cloud.left).toEqual([guest]);
+  });
+
+  it("changes nothing if the person stops at the question about their workouts", async () => {
+    ravi();
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const guest = (await ensureLogin())!.userId;
+    using("ravi@example.com");
+    await startGoogle("signin");
+    expect(await comeBack(async () => null)).toEqual({ state: "stopped", mode: "signin" });
+    expect(names()).toEqual(["mine"]);
+    expect(state().accountEmail).toBeNull();
+    expect((await ensureLogin())!.userId).toBe(guest);
+    expect(cloud.google!.ended).toEqual(["ravi"]);
+  });
+
+  it.each([
+    ["the download fails", () => (cloud.failDownload = true), "?code=good"],
+    ["the code is wrong", () => {}, "?code=old"],
+    ["Google has a problem", () => {}, "#error=server_error"],
+  ])("changes nothing if %s", async (_name, breakIt, address) => {
+    ravi();
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const guest = (await ensureLogin())!.userId;
+    using("ravi@example.com");
+    await startGoogle("signin");
+    breakIt();
+    expect(await comeBack(never, address)).toMatchObject({ state: "failed", mode: "signin", result: { problem: "googleFailed" } });
+    expect(names()).toEqual(["mine"]);
+    expect((await ensureLogin())!.userId).toBe(guest);
+  });
+
+  it("goes back quietly if the person cancels on Google's page", async () => {
+    using("ravi@example.com");
+    await startGoogle("signin");
+    expect(await comeBack(never, "?error=access_denied")).toEqual({ state: "stopped", mode: "signin" });
+  });
+
+  it("does nothing when the address is opened again, or by hand", async () => {
+    ravi();
+    using("ravi@example.com");
+    await startGoogle("signin");
+    await comeBack();
+    expect(await comeBack()).toEqual({ state: "stopped", mode: null });
+    expect(names()).toEqual(["ravi-new", "ravi-old"]);
+    expect([...kept.keys()]).toEqual([]);
+  });
+
+  it("signs in again without downloading, and sends what was waiting", async () => {
+    ravi();
+    using("Ravi@example.com");
+    await signIn("ravi@example.com", "correct horse", true);
+    cloud.users[0]!.email = "Ravi@example.com"; // Capitals don't make it another account.
+    cloud.sessions.delete("main");
+    useStore.setState((s) => ({ workouts: [workout("later", "2026-12-26T10:00:00.000Z"), ...s.workouts], syncQueue: [{ kind: "workout", id: "later" }] }));
+    cloud.failDownload = true;
+    await startGoogle("again");
+    expect(await comeBack()).toMatchObject({ state: "done" });
+    await vi.waitFor(() => expect(cloud.saved.map((s) => [s.userId, s.p.id])).toEqual([["ravi", "later"]]));
+  });
+
+  it("never puts someone else's login on this person's phone", async () => {
+    ravi();
+    await signIn("ravi@example.com", "correct horse", true);
+    cloud.sessions.delete("main");
+    using("someone@example.com");
+    await startGoogle("again");
+    expect(await comeBack()).toMatchObject({ state: "failed", mode: "again", result: { problem: "otherAccount" } });
+    expect(cloud.sessions.has("main")).toBe(false);
+    expect(cloud.google!.ended).toEqual(["google-someone@example.com"]);
+    expect(state().accountEmail).toBe("ravi@example.com");
   });
 });

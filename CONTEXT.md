@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family). Branch: `voice-limits-ui-test`.
+Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, Google sign-in on the website). Branch: `google-sign-in`.
 
 ---
 
@@ -68,7 +68,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 |---|---|---|
 | 1 | Workouts | **Sessions, like Hevy**: start, log sets, finish. Not one log per day. This replaces the day-based `workouts` table in `docs/plan/INKO_BUILD_PLAN.md`. |
 | 2 | Where data lives | **SQLite on the phone** first, then copied to Supabase when online. The app writes to Supabase directly. Hono handles only Sarvam. |
-| 3 | Login | **Email and password, or continue as guest** (Supabase Auth). A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. No "forgot password" until we have an email service. |
+| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. No "forgot password" until we have an email service. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
 | 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for the main action, the current set and charts. **Green** is a small signal for done or better, never a large area. |
@@ -116,8 +116,8 @@ screen and can be shrunk to a bar above the tabs.
 
 | Screen | What it does |
 |---|---|
-| Welcome | First start and after logging out: create account, sign in or continue as guest, then name and weekly goal. Has the language button and the hands-free switch. The greeting changes every 5 seconds until a language is picked (`src/lib/greetings.ts`) |
-| Account | Email and password, for creating an account or signing in |
+| Welcome | First start and after logging out: create account, sign in or continue as guest, or continue with Google, then name and weekly goal. Has the language button and the hands-free switch. The greeting changes every 5 seconds until a language is picked (`src/lib/greetings.ts`) |
+| Account | Google, or email and password, for creating an account or signing in |
 | Home | Dropdown Home / Community. Home: Inko's opening, then "inko" as the title, Start or Resume with a mic button that opens a workout already listening, Start hands-free, this week's days in one row, routines. Community: your spaces, then their workouts and your own posts |
 | Space | Its workouts, the invite code, members, the sharing switch, leave. New space and Join with a code are one short form (`src/app/space`) |
 | Train | The gym, today's goals from the uploaded plan or the button to upload one, routines (tap to edit or delete, round button to start), start without a routine, exercise library |
@@ -143,7 +143,7 @@ screen and can be shrunk to a bar above the tabs.
 
 **App**
 - Voice for custom exercises, and a figure for them.
-- Google sign-in, confirming emails, and "forgot password" (needs our own email service).
+- Google sign-in in the installed app. Confirming emails and "forgot password" (need our own email service).
 - Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
 - Supersets, plate calculator, warm-up calculator, body measurements.
 
