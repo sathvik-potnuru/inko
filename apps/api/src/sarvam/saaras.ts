@@ -18,14 +18,29 @@ const responseSchema = z.object({
   language_code: z.string().nullish(),
 });
 
+/**
+ * Built-in exercises whose names get a hint in every request. We have more names
+ * than Saaras takes, so plain words it rarely mishears, such as "plank" and "sit-up",
+ * are left out. Exercises in the person's workout always get a hint, listed here or not.
+ */
+const ALWAYS_HINTED = new Set([
+  "flat_barbell_bench", "incline_barbell_bench", "flat_dumbbell_press", "incline_dumbbell_press", "decline_barbell_bench",
+  "decline_dumbbell_press", "chest_fly", "cable_crossover", "pec_deck", "incline_dumbbell_fly", "dand", "deadlift", "barbell_row",
+  "dumbbell_row", "lat_pulldown", "pull_up", "seated_cable_row", "t_bar_row", "straight_arm_pulldown", "back_squat", "front_squat",
+  "romanian_deadlift", "leg_extension", "leg_curl", "calf_raise", "hip_thrust", "bulgarian_split_squat", "hack_squat", "goblet_squat",
+  "sumo_deadlift", "stiff_legged_deadlift", "baithak", "overhead_press", "dumbbell_shoulder_press", "lateral_raise", "rear_delt_fly",
+  "face_pull", "shrug", "arnold_press", "upright_row", "barbell_curl", "dumbbell_curl", "hammer_curl", "preacher_curl",
+  "triceps_pushdown", "overhead_triceps_extension", "skull_crusher", "close_grip_bench", "triceps_kickback", "russian_twist",
+]);
+
 export interface Transcript {
   text: string;
   lang: string | null;
 }
 
 export interface TranscribeOptions extends SarvamOptions {
-  /** The person's own exercises, most used first. */
-  personalExercises?: readonly string[];
+  /** Names of the exercises in the person's workout, which they are most likely to say. */
+  workoutExercises?: readonly string[];
   /** Sarvam says accuracy improves when this is set. Default: detect it. */
   language?: SpeechLanguage;
 }
@@ -33,14 +48,14 @@ export interface TranscribeOptions extends SarvamOptions {
 /**
  * Builds the hint words that help Saaras hear gym terms such as "lat pulldown".
  *
- * Personal exercises go first because the list is cut at 50, and the words a
- * person actually uses matter more than the end of our built-in list.
+ * The workout's exercises go first because the list is cut at 50, and those are the
+ * words the person is about to say.
  *
- * @param personalExercises names the person added, most used first
+ * @param workoutExercises names of the exercises in the workout
  * @returns at most 50 unique names, each at most 64 characters
  */
-export function buildKeyterms(personalExercises: readonly string[] = []): string[] {
-  const names = [...personalExercises, ...EXERCISES.map((e) => e.name)]
+export function buildKeyterms(workoutExercises: readonly string[] = []): string[] {
+  const names = [...workoutExercises, ...EXERCISES.filter((e) => ALWAYS_HINTED.has(e.id)).map((e) => e.name)]
     .map((name) => name.trim())
     .filter((name) => name.length > 0 && name.length <= MAX_KEYTERM_LENGTH);
   return [...new Set(names)].slice(0, MAX_KEYTERMS);
@@ -73,7 +88,7 @@ export async function transcribe(audio: Blob, options: TranscribeOptions): Promi
   form.append("mode", "codemix");
   form.append("language_code", options.language ?? "unknown");
   // Sarvam expects the list as one JSON string, not as repeated form fields.
-  form.append("keyterms", JSON.stringify(buildKeyterms(options.personalExercises)));
+  form.append("keyterms", JSON.stringify(buildKeyterms(options.workoutExercises)));
 
   const response = await postToSarvam("/speech-to-text", form, options).catch((error) => {
     // Sarvam uses the same code for every 400, so its message is the only way

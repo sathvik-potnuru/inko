@@ -42,11 +42,11 @@ export const GUIDES: Readonly<Record<StationId, Guide>> = {
   legs: {
     demo: "leg_press",
     use: [
-      "Adjust the seat so your knees line up with the machine's joint, or bend to about 90° on the leg press.",
+      "Adjust the seat so the joint you're bending lines up with the machine's. On the leg press, start with your knees at about 90°.",
       "Keep your back and hips against the pad.",
-      "Move slowly, and don't lock your knees hard at the end.",
+      "Move slowly, and don't lock your knees or elbows hard at the end.",
     ],
-    goodFor: ["Training legs hard without balancing a bar", "Working thighs, hamstrings or calves on their own", "A simple start if you're new to leg day"],
+    goodFor: ["Training hard without balancing a bar", "Working one muscle on its own, like thighs or chest", "A simple start if you're new to the gym"],
   },
   bars: {
     demo: "pull_up",

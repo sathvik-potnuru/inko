@@ -64,13 +64,16 @@ describe("transcribe", () => {
 });
 
 describe("buildKeyterms", () => {
-  it("includes every built-in exercise", () => {
-    expect(buildKeyterms()).toHaveLength(EXERCISES.length);
+  it("fills Sarvam's 50 places with names from our list", () => {
+    const names = new Set(EXERCISES.map((e) => e.name));
+    expect(buildKeyterms()).toHaveLength(50);
+    expect(buildKeyterms().filter((term) => !names.has(term))).toEqual([]);
+    expect(buildKeyterms()).toContain("Decline dumbbell press");
   });
 
-  it("puts personal exercises first and stays within Sarvam's limits", () => {
-    const personal = Array.from({ length: 20 }, (_, i) => `My lift ${i}`);
-    const terms = buildKeyterms(["x".repeat(65), ...personal, "Deadlift"]);
+  it("puts the workout's exercises first and stays within Sarvam's limits", () => {
+    const workout = Array.from({ length: 20 }, (_, i) => `My lift ${i}`);
+    const terms = buildKeyterms(["x".repeat(65), ...workout, "Deadlift"]);
     expect(terms[0]).toBe("My lift 0");
     expect(terms).toHaveLength(50);
     expect(terms.filter((t) => t === "Deadlift")).toHaveLength(1);
@@ -84,4 +87,9 @@ it("cleans recorder audio labels", () => {
 
 it("gives every exercise a unique id", () => {
   expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
+});
+
+it("gives every name and other name to only one exercise", () => {
+  const letters = EXERCISES.flatMap((e) => [...new Set([e.name, ...e.aliases].map((n) => n.toLowerCase().replace(/[\s-]/g, "")))]);
+  expect(letters.filter((n, i) => letters.indexOf(n) !== i)).toEqual([]);
 });

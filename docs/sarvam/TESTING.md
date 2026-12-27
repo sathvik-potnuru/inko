@@ -17,6 +17,8 @@ isn't fixed yet, add it to "Not solved yet".
 | The exercise name was lost when someone spoke before the mic was ready | The button shows "Wait…" until recording has really started |
 | The last word was cut off when Stop was tapped too early | Recording continues for 0.4 seconds after Stop |
 | "Lat pulldown" sometimes came back as "Lat pull down", so our checks missed it | We ignore spaces and hyphens when matching exercise names |
+| "Decline dumbbell press" wasn't in our list, so Inko asked "Which exercise?" every time | We added it with 70 other common exercises, 121 in all |
+| Saaras takes 50 hint words, and we now have 121 names | The exercises in the workout go first, then the names that are hardest to hear. Not yet tested with real voices |
 
 ### Sarvam 105B: understanding
 
@@ -26,6 +28,8 @@ isn't fixed yet, add it to "Not solved yet".
 | "Plank 60 seconds" was saved as 60 reps of bench while Inko was waiting for bench reps | A different exercise name now always means a new set, and seconds are never saved as reps |
 | "10 count, sorry, 5 count" could keep both numbers | Our code looks at the numbers on each side of the correction word. If both were kept, Inko asks |
 | A model could return a number nobody said | Every number must be in the person's sentence, or it isn't saved |
+| "Single rep" was refused, although Saaras heard it correctly, because our word list didn't have "single" | We added it, every Hindi number up to 100, and Telugu, Tamil and Kannada numbers (`numberWords.ts`) |
+| "Twelve and a half kilo" lost its weight without a warning | We read halves and "point five". The 12 alone no longer counts as said, so it can't be saved by mistake |
 
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
@@ -85,6 +89,16 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 
 ## Not solved yet
 
+- **Prism doubts "saadhe" in English letters.** In "saadhe barah kilo" (12.5), our code and
+  105B get the number right, but Prism scores it below 0.15, so Inko asks again. "साढ़े सात"
+  works, and so does "साढ़े 7".
+- **Number words in six languages.** We read digits in every Indian script, but not the words
+  in Malayalam, Marathi, Bengali, Gujarati, Punjabi or Odia. Inko asks for the reps. A
+  missing weight is left empty, or stays as planned, without a warning.
+- **A longer exercise list makes 105B ask a little more often.** With 121 exercises instead
+  of 50, "Deadlift 100 kilo, nahi, 120 kilo 5 reps" was asked again in 3 of 3 runs, and in
+  0 of 2 before. Over the two hardest groups, 74 of 81 answers were right, against 53 of 54
+  before. None would have saved wrong data. All 15 new exercise sentences were right.
 - **Login on Android.** Login works on our real Supabase project in a browser and on an
   iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
 - **Two devices don't update each other.** A workout logged on the phone didn't show in a

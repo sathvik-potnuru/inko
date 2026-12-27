@@ -96,6 +96,16 @@ function readContext(field: string | File | null | undefined): CommandContext | 
   }
 }
 
+/**
+ * Names of the exercises in the workout, from the optional `exercises` field. They only
+ * help Saaras hear better, so anything malformed is ignored instead of refused.
+ */
+function readWorkoutExercises(field: string | File | null | undefined): string[] {
+  if (typeof field !== "string") return [];
+  const ids = new Set(field.split(","));
+  return EXERCISES.filter((e) => ids.has(e.id)).map((e) => e.name);
+}
+
 // Browsers block a page from calling another address unless that address says
 // yes. The web app runs on its own port, so it needs this. The Android app
 // isn't a web page, so the rule doesn't apply there.
@@ -159,6 +169,7 @@ app.get("/health", (c) => c.json({ ok: true }));
  * `text`. Typed text skips Saaras, then follows exactly the same steps. Audio
  * can come with `language`, one of SPEECH_LANGUAGES. `context` is JSON in the
  * CommandContext format, so that "nahi, 10 reps" knows what it refers to.
+ * `exercises` is the ids of the exercises in the workout, with commas between them.
  * `double_check` is "on" or "off": whether Prism looks at the result before the
  * app saves it. Without it, the check is on.
  *
@@ -196,7 +207,11 @@ app.post("/v1/commands", async (c) => {
   try {
     let lang: string | null = null;
     if (audio instanceof File) {
-      const heard = await transcribe(audio, { ...sarvam, language: language.data });
+      const heard = await transcribe(audio, {
+        ...sarvam,
+        language: language.data,
+        workoutExercises: readWorkoutExercises(form?.get("exercises")),
+      });
       transcript = heard.text;
       lang = heard.lang;
     } else {
