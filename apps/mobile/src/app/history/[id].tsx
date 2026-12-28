@@ -4,6 +4,7 @@ import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ring } from "../../components/charts";
+import { EquipmentBadge } from "../../components/ExerciseDemo";
 import { PostWorkout } from "../../components/PostWorkout";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
@@ -146,7 +147,10 @@ export default function WorkoutDetail() {
             {app ? <SectionTitle>Exercises</SectionTitle> : null}
             {workout.exercises.map((e) => (
               <Card key={e.id} style={app && { marginBottom: space.md }} onPress={() => router.push(`/exercise/${e.exerciseId}`)}>
-                <Text style={[font.heading, { marginBottom: space.sm }]}>{exerciseById(e.exerciseId).name}</Text>
+                <View style={s.exercise}>
+                  <EquipmentBadge exerciseId={e.exerciseId} size={42} />
+                  <Text style={[font.heading, { flex: 1 }]}>{exerciseById(e.exerciseId).name}</Text>
+                </View>
                 {e.notes ? <Text style={[font.small, { marginBottom: 6 }]}>{e.notes}</Text> : null}
                 <View style={s.sets}>
                   {e.sets.map((st) => (
@@ -210,6 +214,7 @@ const s = themedStyles(() => ({
   muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
   track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
   fill: { height: 8, borderRadius: radius.pill },
+  exercise: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md },
   sets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   set: { justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   setText: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
