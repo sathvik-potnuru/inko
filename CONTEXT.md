@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in on the website, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode). Branch: `demo-mode`.
+Last updated 28 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode). Branch: `phone-app`.
 
 ---
 
@@ -68,7 +68,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 |---|---|---|
 | 1 | Workouts | **Sessions, like Hevy**: start, log sets, finish. Not one log per day. This replaces the day-based `workouts` table in `docs/plan/INKO_BUILD_PLAN.md`. |
 | 2 | Where data lives | **SQLite on the phone** first, then copied to Supabase when online. The app writes to Supabase directly. Hono handles only Sarvam. |
-| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
+| 3 | Login | **Google, email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). On the website the whole page goes to Google. In the app Google opens in a browser window inside Inko's own task and comes back by the link `inko://google`; our `/google` page finishes both. The link opens the installed app, so it can't be tried in Expo Go. **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
 | 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for the main action, the current set and charts. **Green** is a small signal for done or better, never a large area. |
@@ -156,7 +156,7 @@ screen and can be shrunk to a bar above the tabs.
 
 **App**
 - Voice for custom exercises, and a figure for them.
-- Google sign-in in the installed app. Confirming emails (needs our own email service). Signing in with a phone number.
+- Confirming emails (needs our own email service). Signing in with a phone number.
 - Reminders and buddy alerts.
 - Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
 - Supersets, plate calculator, warm-up calculator.

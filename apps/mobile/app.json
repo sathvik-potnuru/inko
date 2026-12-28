@@ -52,7 +52,8 @@
           "photosPermission": "Inko uses the photos you choose for your posts and to read your workout plan.",
           "cameraPermission": "Inko uses the camera when you take a photo for a post or of your workout plan."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "inko",
     "backgroundColor": "#000000",

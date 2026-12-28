@@ -3,6 +3,7 @@ import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
 import { useStore } from "../store";
 import { isDemo } from "./demoMode";
+import { addCrypto } from "./phoneCrypto";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 // The publishable (anon) key. It's safe in the app because row-level security
@@ -54,28 +55,37 @@ function demoClient(): SupabaseClient | null {
 const loginClient = () => (isDemo() ? demoClient() : supabase);
 
 /**
- * The client for signing in with Google, on the website. The person leaves for
+ * The client for signing in with Google. The person leaves for
  * Google's page and comes back, so it has to remember its half of the exchange
  * until then. This tab's own storage does that, and is empty once the tab closes.
  * Like the one above, it leaves this phone's login alone.
  */
 export function googleClient(): SupabaseClient | null {
-  if (Platform.OS !== "web") return null;
-  return connect({ storage: sessionStorage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, flowType: "pkce", storageKey: GOOGLE_STORAGE });
+  if (Platform.OS !== "web") addCrypto();
+  return connect({ storage: googleStorage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, flowType: "pkce", storageKey: GOOGLE_STORAGE });
 }
 
-const GOOGLE_STORAGE = "inko-google";
+/** Where that client keeps its login. What else it keeps starts with the same name. */
+export const GOOGLE_STORAGE = "inko-google";
+
+/** What the trip to Google has to remember: in a browser's tab, or on a phone's disk, because the phone may close Inko meanwhile. */
+export const googleStorage = {
+  getItem: (name: string): string | null => (Platform.OS === "web" ? sessionStorage.getItem(name) : Storage.getItemSync(name)),
+  setItem: (name: string, value: string): void => (Platform.OS === "web" ? sessionStorage.setItem(name, value) : Storage.setItemSync(name, value)),
+  removeItem: (name: string): void => void (Platform.OS === "web" ? sessionStorage.removeItem(name) : Storage.removeItemSync(name)),
+};
 
 /** Forgets what the Google client kept. The login itself has been moved by then, so it must not be ended. */
 export function forgetGoogleClient(): void {
-  for (const name of Object.keys(sessionStorage)) if (name.startsWith(GOOGLE_STORAGE)) sessionStorage.removeItem(name);
+  const names = Platform.OS === "web" ? Object.keys(sessionStorage) : Storage.getAllKeysSync();
+  for (const name of names) if (name.startsWith(GOOGLE_STORAGE)) googleStorage.removeItem(name);
 }
 
 let googleOn: Promise<boolean> | null = null;
 
 /** Whether this Supabase project has Google turned on. If we can't find out, the button isn't shown. */
 export function googleAvailable(): Promise<boolean> {
-  if (Platform.OS !== "web" || !url || !key) return Promise.resolve(false);
+  if (!url || !key) return Promise.resolve(false);
   googleOn ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
     .then(async (response) => response.ok && (await response.json())?.external?.google === true)
     .catch(() => {

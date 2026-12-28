@@ -63,7 +63,12 @@ Under **Authentication → URL Configuration**:
 | Field | Value |
 |---|---|
 | Site URL | `https://inko-gym.pages.dev` |
-| Redirect URLs | `https://inko-gym.pages.dev/**` |
+| Redirect URLs, for the website | `https://inko-gym.pages.dev/**` |
+| Redirect URLs, for the test site | `https://staging.inko-gym.pages.dev/**` |
+| Redirect URLs, for the installed app | `inko://google` |
+
+Without its own line, the test site or the app ends up on the website after Google.
+Google Cloud needs nothing for them.
 
 ## 5. Turn Google on
 
@@ -82,6 +87,8 @@ Open https://inko-gym.pages.dev and refresh. The button should be there.
       The workout is still there.
 - [ ] **Again:** log out and continue with Google. The workouts come back.
 - [ ] **Delete:** **Me → Delete my account**. The email is gone from **Authentication → Users**.
+- [ ] **Installed app:** the same four on an Android phone. Use the APK, because Google can't come back
+      to Expo Go: its link opens the installed Inko.
 
 ## If something goes wrong
 
@@ -93,6 +100,7 @@ the page. Email, password and guests keep working.
 | No button after a refresh | Google isn't turned on, or the merge hasn't finished deploying |
 | Google says `redirect_uri_mismatch` | The redirect URI in Google must match Supabase's Callback URL exactly |
 | It comes back to the wrong page | Check the Redirect URLs in step 4 |
+| In the app, Google ends on the website instead of in Inko | `inko://google` is missing from the Redirect URLs in step 4 |
 | A guest gets "Google sign-in didn't finish" or "Something went wrong" | Turn on **Allow manual linking** |
 | "Your account couldn't be deleted" although you're online | Run the second file in step 1 |
 

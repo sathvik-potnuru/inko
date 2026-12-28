@@ -140,7 +140,7 @@ protects the data. The **secret / service_role** key must never go in the app.
 ### Sign in with Google (optional)
 
 The website shows "Continue with Google" by itself once Google is on in Supabase, and
-hides it again when it's off. The installed app doesn't have it yet. For our own live site,
+hides it again when it's off. So does the installed app. For our own live site,
 follow [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) instead.
 
 1. Check that you ran `20261227030000_google_accounts.sql` in step 3 above. **Without it,
@@ -152,7 +152,8 @@ follow [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) instead.
    - Redirect URI: the **Callback URL** on Supabase's Google page,
      `https://xxxx.supabase.co/auth/v1/callback`
 4. In Supabase, under **Authentication → URL Configuration**, set the **Site URL** to your web
-   link. Add your web link and `http://localhost:8081` to the **Redirect URLs**, each ending in `/**`.
+   link. Add your web link and `http://localhost:8081` to the **Redirect URLs**, each ending in `/**`,
+   and `inko://google` for the installed app.
 5. Under **Authentication → Sign In / Providers**, turn on **Allow manual linking**. Guests need
    it to keep their workouts.
 6. Last, open **Google** there, paste the client ID and secret, and turn it on. The secret goes
