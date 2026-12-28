@@ -1,4 +1,4 @@
-import type { Action, Question } from "./actions";
+import type { Action, Control, Question } from "./actions";
 
 /**
  * What the server and the app say to each other about one command.
@@ -28,20 +28,15 @@ export interface CommandContext {
   goals: Array<{ kind: "day_sets" | "week_days"; exercise_id: string | null; target: number }>;
   /** The last thing logged by voice, if it can still be changed. */
   last_command: { exercise_id: string; sets_added: number } | null;
-  /** Set when Inko is waiting for a missing number. */
-  inko_just_asked: "reps" | "weight" | null;
+  /** Set when Inko is waiting for a missing number, or for the right exercise after "not this one". */
+  inko_just_asked: "reps" | "weight" | "exercise" | null;
   /**
-   * The exercise open on the screen, so "8 reps, 12 kilo" is for it. Null on the
-   * page for adding exercises, or for one the server doesn't know. Older apps
-   * don't send it.
+   * The exercise open on the screen, so "12 kilos, 8 reps" needs no name. "custom" is
+   * one of the person's own, which the server doesn't know.
    */
-  open_exercise?: string | null;
-  /**
-   * The person's unit, for a weight said with no unit: "135" is 135 lb for
-   * someone who uses pounds. A unit that was said always wins. Older apps don't
-   * send it, and then a bare number is kilos.
-   */
-  unit?: "kg" | "lb";
+  open_exercise: string | null;
+  /** What a number means when nobody says "kilo" or "pound". */
+  unit: "kg" | "lb";
 }
 
 /** Every problem the app needs to show a message for. */
@@ -67,12 +62,24 @@ export interface CommandResult {
   actions: Action[];
   /** Set when Inko must ask first. Nothing should be saved in that case. */
   question: Question | null;
+  /** Set for "skip rest" or "next exercise". Then there are no actions and no question. */
+  control?: Control;
+  /**
+   * More about a question. An older app ignores it and shows the question.
+   * "rest": the sentence was about the rest timer, so the app can say which words work.
+   * "exercise": the last exercise was wrong and we don't know the right one, so the app
+   * asks for just its name.
+   */
+  hint?: "rest" | "exercise";
   /** How long each step took. We need this to reach the 3 second target. `llm` includes the double-check. */
   timings_ms: { stt: number; llm: number };
 }
 
-/** Languages Inko answers in. Anything else gets an English reply. */
-export const REPLY_LANGUAGES = ["en", "hi", "te"] as const;
+/**
+ * Languages Inko answers in, with the codes the app uses for a chosen language. Odia is
+ * "or" here, but "od-IN" for Sarvam (see bulbul.ts and replyLanguage).
+ */
+export const REPLY_LANGUAGES = ["en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or"] as const;
 export type ReplyLang = (typeof REPLY_LANGUAGES)[number];
 
 /** Voices a person can choose for Inko's replies. */

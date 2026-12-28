@@ -2,7 +2,8 @@
 import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT, type CryptoKey } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
-import { readLimit, takeOne, voiceDay, type DailyLimits, type VoiceUse } from "../src/limits";
+import { commandCredits, planCredits, speechCredits } from "../src/costs";
+import { readLimit, takeOne, takeShared, voiceDay, voiceMonth, type DailyLimits, type VoiceUse } from "../src/limits";
 
 const ISSUER = "https://inko.supabase.co/auth/v1";
 let ours: CryptoKey;
@@ -37,8 +38,10 @@ function counter() {
       const counts = days.get(day) ?? new Map<string, number>();
       days.set(day, counts);
       return {
-        take: async (use: VoiceUse, userId: string, limits: DailyLimits) =>
-          takeOne({ get: (k) => counts.get(k) ?? 0, set: (k, n) => void counts.set(k, n) }, use, userId, limits),
+        take: async (use: VoiceUse, userId: string, limits: DailyLimits, cost: number) =>
+          takeOne({ get: (k) => counts.get(k) ?? 0, set: (k, n) => void counts.set(k, n) }, use, userId, limits, cost),
+        takeMonth: async (use: VoiceUse, limit: number) =>
+          takeShared({ get: (k) => counts.get(k) ?? 0, set: (k, n) => void counts.set(k, n) }, use, limit),
       };
     },
   };
@@ -51,6 +54,8 @@ beforeEach(() => {
     SUPABASE_URL: "https://inko.supabase.co",
     USER_DAILY_LIMIT: "2",
     TOTAL_DAILY_LIMIT: "3",
+    TOTAL_DAILY_CREDITS: "300",
+    MONTHLY_LIMIT: "100",
     DAILY_USE: counter(),
   };
 });
@@ -174,13 +179,71 @@ describe("daily limits", () => {
     expect(sarvam).not.toHaveBeenCalled();
   });
 
+  it("stops everyone at the month's limit, on any day, until the next month", async () => {
+    const sarvam = stubNetwork();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    env.MONTHLY_LIMIT = "3";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T12:00:00Z") });
+    // The third is over Asha's own limit, so it doesn't use up the month.
+    expect([await speakAs("asha"), await speakAs("asha"), await speakAs("asha")]).toEqual([200, 200, 429]);
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    expect([await speakAs("ravi"), await speakAs("meena")]).toEqual([200, 429]);
+    expect(sarvam).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    expect(await speakAs("meena")).toBe(200);
+  });
+
+  it("refuses everyone when the month's limit is missing", async () => {
+    const sarvam = stubNetwork();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    delete env.MONTHLY_LIMIT;
+    expect(await speakAs("asha")).toBe(429);
+    expect(sarvam).not.toHaveBeenCalled();
+  });
+
+  it("stops everyone when the day's credits are used, and starts again the next day", async () => {
+    const sarvam = stubNetwork();
+    env.TOTAL_DAILY_CREDITS = "1";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T12:00:00Z") });
+    // 300 characters cost 0.6 credits, so a second one doesn't fit but a short one still does.
+    const long = { text: "a".repeat(300), lang: "en", voice: "male" };
+    expect([await speakAs("asha", long), await speakAs("ravi", long), await speakAs("ravi")]).toEqual([200, 429, 200]);
+    expect(sarvam).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    expect(await speakAs("ravi", long)).toBe(200);
+    delete env.TOTAL_DAILY_CREDITS;
+    expect(await speakAs("meena")).toBe(429);
+  });
+
+  it("adds voice and plans to the same credits, without going over", () => {
+    const counts = new Map<string, number>();
+    const store = { get: (k: string) => counts.get(k) ?? 0, set: (k: string, n: number) => void counts.set(k, n) };
+    const limits = { each: 99, everyone: 99, credits: 10 };
+    expect(takeOne(store, "plans", "asha", limits, planCredits(9))).toBe(true);
+    expect(takeOne(store, "plans", "ravi", limits, planCredits(2))).toBe(false);
+    for (let i = 0; i < 10; i++) expect(takeOne(store, "commands", "ravi", limits, 0.1)).toBe(true);
+    expect(takeOne(store, "commands", "ravi", limits, 0.1)).toBe(false);
+  });
+
+  it("estimates what a request costs", () => {
+    expect(commandCredits(0)).toBeCloseTo(0.06);
+    expect(commandCredits(30_000)).toBeCloseTo(0.12); // 5 seconds from the app
+    expect(commandCredits(6_000_000)).toBeCloseTo(0.305); // never more than 30 seconds
+    expect(speechCredits("a".repeat(40))).toBeCloseTo(0.08);
+  });
+
+  it("changes the month at 4 AM in India", () => {
+    expect(voiceMonth(Date.parse("2027-01-01T03:59:00+05:30"))).toBe("2026-12");
+    expect(voiceMonth(Date.parse("2027-01-01T04:00:00+05:30"))).toBe("2027-01");
+  });
+
   it("counts commands and spoken replies separately", () => {
     const counts = new Map<string, number>();
     const store = { get: (k: string) => counts.get(k) ?? 0, set: (k: string, n: number) => void counts.set(k, n) };
-    const limits = { each: 1, everyone: 9 };
-    expect(takeOne(store, "commands", "asha", limits)).toBe(true);
-    expect(takeOne(store, "commands", "asha", limits)).toBe(false);
-    expect(takeOne(store, "speech", "asha", limits)).toBe(true);
+    const limits = { each: 1, everyone: 9, credits: 9 };
+    expect(takeOne(store, "commands", "asha", limits, 0)).toBe(true);
+    expect(takeOne(store, "commands", "asha", limits, 0)).toBe(false);
+    expect(takeOne(store, "speech", "asha", limits, 0)).toBe(true);
   });
 
   it("changes the day at 4 AM in India", () => {

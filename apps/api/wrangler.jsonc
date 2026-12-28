@@ -12,14 +12,28 @@
     "SUPABASE_URL": "https://ooeyzdvgmhywxrgbvotr.supabase.co",
     // The web app's address, such as "https://inko-gym.pages.dev", without a slash at the end.
     "APP_ORIGIN": "https://inko-gym.pages.dev",
+    // The most Sarvam credits (₹1 each) everyone together can use in a day, across voice, plans and photos.
+    // Counted with the estimates in src/costs.ts. "0" turns them all off.
+    "TOTAL_DAILY_CREDITS": "300",
+    // One person can use about 16 Sarvam credits (₹16) a day: 25 commands with spoken replies
+    // (about ₹5), one plan of up to 10 pages (about ₹10) and 5 photos (about ₹1).
     // Voice commands a day, and the same number of spoken replies. "0" turns voice off.
-    "USER_DAILY_LIMIT": "60",
+    "USER_DAILY_LIMIT": "25",
     "TOTAL_DAILY_LIMIT": "1500",
     // Workout plans read from a photo or PDF each day. A page costs about ₹1, and a plan has up to 10.
-    "USER_PLAN_LIMIT": "5",
-    "TOTAL_PLAN_LIMIT": "50"
+    "USER_PLAN_LIMIT": "1",
+    "TOTAL_PLAN_LIMIT": "50",
+    // Photos of a meal, a body report or a gym machine each day. One costs about ₹0.20.
+    "USER_PHOTO_LIMIT": "5",
+    "TOTAL_PHOTO_LIMIT": "200",
+    // The most everyone together can use in a month, so the bill has a ceiling. A command with its
+    // spoken reply costs about ₹0.20: 10,000 is about ₹2,000. 200 plans of 10 pages is about ₹2,000, and
+    // 2,500 photos about ₹500.
+    "MONTHLY_LIMIT": "10000",
+    "MONTHLY_PLAN_LIMIT": "200",
+    "MONTHLY_PHOTO_LIMIT": "2500"
   },
-  // Counts each day's voice use. See src/dailyUse.ts.
+  // Counts each day's and month's voice use. See src/dailyUse.ts.
   "durable_objects": { "bindings": [{ "name": "DAILY_USE", "class_name": "DailyUse" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyUse"] }],
   // Fixed so the README, launch.json and later the app agree on one address.

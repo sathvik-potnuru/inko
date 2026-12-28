@@ -145,7 +145,7 @@ function shades(muscle: string, color: string) {
     shoulder: on("shoulders", art.skin),
     chest: muscle === "chest" || muscle === "back" ? color : art.shirt,
     middle: on("core", art.shirt),
-    leg: on("legs", art.shorts),
+    leg: muscle === "cardio" ? color : on("legs", art.shorts),
   };
 }
 

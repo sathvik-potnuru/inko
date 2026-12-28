@@ -45,7 +45,7 @@ export interface Workout {
   goalSets?: number | null;
 }
 
-/** A finished workout shared to the feed. For now the feed is only on this phone. */
+/** A finished workout with photos and words. The people in the spaces where it's shared see it too. */
 export interface Post {
   id: string;
   workoutId: string;
@@ -87,8 +87,26 @@ export interface Profile {
   defaultRestSeconds: number;
 }
 
+/** Body and food for one training day. null means it wasn't written down. */
+export interface DayLog {
+  /** The training day, such as "2026-12-28". */
+  id: string;
+  weightKg: number | null;
+  waistCm: number | null;
+  fatPercent: number | null;
+  musclePercent: number | null;
+  /** Mostly added up from estimates. */
+  energyKcal: number | null;
+  proteinG: number | null;
+  waterMl: number | null;
+}
+
 /** Something that still has to be copied to Supabase. */
 export type SyncOp =
   | { kind: "workout"; id: string }
   | { kind: "routine"; id: string }
+  /** `id` is the workout's: it has at most one post. */
+  | { kind: "post"; id: string }
+  /** `id` is the day. */
+  | { kind: "day"; id: string }
   | { kind: "profile" };

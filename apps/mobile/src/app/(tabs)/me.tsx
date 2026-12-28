@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
+import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
+import { wordsIn } from "../../lib/greetings";
 import { formatRest } from "../../lib/format";
-import { deleteMyData, logOut } from "../../lib/account";
+import { deleteMyAccount, logOut } from "../../lib/account";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
@@ -22,7 +24,7 @@ import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
 
 /** The tall cards first and the short ones in the gaps, which keeps the columns even enough to fit a laptop. */
-const WIDE_ORDER = ["profile", "injuries", "account", "data", "voice", "check", "goal", "rest", "theme", "units", "picture"];
+const WIDE_ORDER = ["profile", "injuries", "account", "data", "voice", "check", "goal", "rest", "theme", "language", "units", "picture"];
 
 const THEMES: { id: ThemeChoice; label: string; icon: "contrast" | "sunny" | "moon" }[] = [
   { id: "auto", label: "Auto", icon: "contrast" },
@@ -66,12 +68,15 @@ export default function Me() {
   const app = layout === "app";
   const wide = layout === "wide";
   /** On a laptop every card should fit without scrolling, so the pictures give way first. */
-  const { height } = useWindowDimensions();
-  const short = wide && height < 850;
+  const { width: windowWidth, height } = useWindowDimensions();
+  // Three columns, on narrower windows, need more height than four.
+  const short = wide && height < (windowWidth < 1310 ? 1000 : 850);
   const workouts = useStore((st) => st.workouts);
   const profile = useStore((s) => s.profile);
   const injuries = useStore((s) => s.injuries);
   const theme = useStore((s) => s.theme);
+  const language = useStore((s) => s.language);
+  const [choosing, setChoosing] = useState(false);
   const speakReplies = useStore((s) => s.speakReplies);
   const voice = useStore((s) => s.voice);
   const doubleCheck = useStore((s) => s.doubleCheck);
@@ -117,7 +122,7 @@ export default function Me() {
 
   const doDelete = async () => {
     setBusy("delete");
-    const result = await deleteMyData();
+    const result = await deleteMyAccount();
     setBusy(null);
     if (result.ok) setName("");
     else notify("Couldn't delete everything", result.message);
@@ -141,33 +146,34 @@ export default function Me() {
     {
       id: "profile",
       wideOnPhone: true,
+      picture: {
+        height: short ? 120 : 170,
+        draw: (w, h) => <WeekBar done={days} goal={profile.weeklyGoal} width={w} height={h} />,
+      },
       view: (
-        <View>
-          <WeekBar done={days} goal={profile.weeklyGoal} height={short ? 120 : 170} />
-          <View style={s.heroBody}>
-            <View style={s.face}>
-              <Text style={s.faceText}>{profile.name.charAt(0).toUpperCase() || "?"}</Text>
-            </View>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              onBlur={() => (name.trim() ? name.trim() !== profile.name && updateProfile({ name: name.trim() }) : setName(profile.name))}
-              onSubmitEditing={() => name.trim() && updateProfile({ name: name.trim() })}
-              accessibilityLabel="Name"
-              placeholder="What should Inko call you?"
-              placeholderTextColor={colors.textFaint}
-              maxLength={40}
-              style={s.input}
-            />
-            <Text style={font.small}>
-              {count === 0
-                ? "Finish a workout to load the bar."
-                : [
-                    `${days} of ${profile.weeklyGoal} days this week`,
-                    streak > 0 ? `${streak} week${streak === 1 ? "" : "s"} in a row` : `${count} workout${count === 1 ? "" : "s"} so far`,
-                  ].join(" · ")}
-            </Text>
+        <View style={s.heroBody}>
+          <View style={s.face}>
+            <Text style={s.faceText}>{profile.name.charAt(0).toUpperCase() || "?"}</Text>
           </View>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onBlur={() => (name.trim() ? name.trim() !== profile.name && updateProfile({ name: name.trim() }) : setName(profile.name))}
+            onSubmitEditing={() => name.trim() && updateProfile({ name: name.trim() })}
+            accessibilityLabel="Name"
+            placeholder="What should Inko call you?"
+            placeholderTextColor={colors.textFaint}
+            maxLength={40}
+            style={s.input}
+          />
+          <Text style={font.small}>
+            {count === 0
+              ? "Finish a workout to load the bar."
+              : [
+                  `${days} of ${profile.weeklyGoal} days this week`,
+                  streak > 0 ? `${streak} week${streak === 1 ? "" : "s"} in a row` : `${count} workout${count === 1 ? "" : "s"} so far`,
+                ].join(" · ")}
+          </Text>
         </View>
       ),
     },
@@ -206,7 +212,7 @@ export default function Me() {
         </PinCard>
       ),
     },
-    !short && { id: "picture", tone: "picture", view: <ExercisePin exerciseId={picture.id} caption={picture.caption} height={240} /> },
+    !short && { id: "picture", tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
     voiceAvailable && {
       id: "voice",
       view: (
@@ -234,6 +240,19 @@ export default function Me() {
             less={{ label: "Less rest", onPress: () => moveRest(-1), disabled: restAt === 0 }}
             more={{ label: "More rest", onPress: () => moveRest(1), disabled: restAt === REST_CHOICES.length - 1 }}
           />
+        </PinCard>
+      ),
+    },
+    {
+      id: "language",
+      view: (
+        <PinCard icon="language" title="Language">
+          <Button label={language ? wordsIn(language).name : "Automatic"} small style={{ minHeight: 44 }} onPress={() => setChoosing(true)} />
+          <Text style={font.small}>
+            {!language
+              ? "Inko answers in the language you speak."
+              : "For Inko's replies. Buttons and exercises stay in English."}
+          </Text>
         </PinCard>
       ),
     },
@@ -306,19 +325,19 @@ export default function Me() {
           <Text style={font.body}>{syncText(status, waiting)}</Text>
           {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
           <Button
-            label={busy === "delete" ? "Deleting…" : "Delete my data"}
+            label={busy === "delete" ? "Deleting…" : accountEmail ? "Delete my account" : "Delete my data"}
             icon="trash-outline"
             variant="outline"
             disabled={busy !== null}
             onPress={() =>
               confirm(
-                profile.name ? `${profile.name}, are you sure you want to delete your data?` : "Are you sure you want to delete your data?",
+                `${profile.name ? `${profile.name}, are` : "Are"} you sure you want to delete your ${accountEmail ? "account" : "data"}?`,
                 status.state === "off"
                   ? "All workouts, routines and settings on this phone will be deleted. This can't be undone."
-                  : `All your workouts, routines and settings will be deleted from this phone and from Supabase, and you leave your spaces. This can't be undone.${accountEmail ? " Your email stays registered." : ""}`,
+                  : `All your workouts, routines and settings will be deleted from this phone and from Supabase, and you leave your spaces.${accountEmail ? ` Your account (${accountEmail}) is deleted too.` : ""} This can't be undone.`,
                 "Yes, delete",
                 () => void doDelete(),
-                { cancelLabel: "Keep my data" },
+                { cancelLabel: accountEmail ? "Keep my account" : "Keep my data" },
               )
             }
           />
@@ -331,10 +350,13 @@ export default function Me() {
   if (wide) pins.sort((a, b) => WIDE_ORDER.indexOf(a.id) - WIDE_ORDER.indexOf(b.id));
 
   return (
-    <Screen title="Me">
-      <PinBoard pins={pins} />
-      {wide ? null : <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>}
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <Screen title="Me" wholeWidth>
+        <PinBoard pins={pins} />
+        {wide ? null : <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>}
+      </Screen>
+      {choosing ? <LanguageList automatic onClose={() => setChoosing(false)} /> : null}
+    </View>
   );
 }
 

@@ -23,8 +23,8 @@ turn that off under Me.
 **Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
 tap again. The app fills in and ticks the next row, starts the rest timer, and shows
 what it heard with an Undo button. You can also correct the last set by voice. The
-server saves nothing; the app does. Inko then says the result aloud in English, Hindi
-or Telugu. Tested in a browser with recorded clips and tried on an Android phone, not
+server saves nothing; the app does. Inko then says the result aloud in English or
+one of 10 Indian languages. Tested in a browser with recorded clips and tried on an Android phone, not
 yet in a gym. Goals and summaries by voice come later.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 38
@@ -58,7 +58,7 @@ is fine for trying it out. To also copy data to Supabase:
 
 1. Create a Supabase project. In Authentication > Sign In / Providers, turn on
    **Allow anonymous sign-ins**.
-2. Run `supabase/migrations/20261226000000_core_app.sql`, then `20261227000000_set_goals.sql` and `20261227010000_custom_exercises.sql`, in the SQL editor.
+2. Run `supabase/migrations/20261226000000_core_app.sql`, `20261227000000_set_goals.sql`, `20261227010000_custom_exercises.sql`, `20261227020000_spaces.sql`, `20261227030000_google_accounts.sql`, `20261227040000_delete_account.sql`, `20261228000000_posts.sql`, `20261228010000_space_board.sql` and `20261228020000_day_logs.sql`, in that order, in the SQL editor.
 3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the
    project URL and the **publishable (anon)** key. Never the secret key.
 
@@ -110,8 +110,9 @@ Adding a doc? See [how we organise them](docs/README.md).
 
 | Section | What's inside |
 |---|---|
-| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md) and the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) |
+| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md), the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) and the [plan for confirming emails](docs/plan/CONFIRM_EMAIL.md) |
 | [How we put Inko online](docs/guides/HOW_WE_DEPLOYED.md) | What we set up on Supabase and Cloudflare, and how to update it |
+| [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) | The steps for the live site, in order |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |
 | [Sarvam](docs/sarvam/FLOW.md) | Flowcharts from speech to action, plus how we use [Saaras](docs/sarvam/SAARAS.md), [Sarvam 105B](docs/sarvam/SARVAM_105B.md) and [Prism](docs/sarvam/PRISM.md), and [how hands-free works](docs/sarvam/HANDS_FREE.md) |
 | [Benchmarks](benchmarks/speech/README.md) | How well Saaras and Dictate hear gym sentences in bad recordings |

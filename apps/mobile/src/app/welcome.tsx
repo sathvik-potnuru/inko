@@ -1,11 +1,12 @@
 /**
- * First screen on a new install, and after logging out: create an account, sign
- * in or continue as a guest. Then it asks for a name and opens Home. Someone who
+ * First screen on a new install, and after logging out: continue with Google,
+ * create an account, sign in or continue as a guest. Then it asks for a name and opens Home. Someone who
  * signs in to an account that has a name goes straight to Home.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import { GoogleButton } from "../components/GoogleButton";
 import { HandsFreeChoice, SignInFrame, useSignInText } from "../components/SignInFrame";
 import { Text, TextInput } from "../components/Text";
 import { Button } from "../components/ui";
@@ -40,6 +41,7 @@ export default function Welcome() {
         <View style={{ gap: space.md }}>
           <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
           <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
+          <GoogleButton mode="signin" onProblem={(why) => why && router.push(`/account?mode=signin&problem=${why}`)} />
           <Button label="Continue as guest" variant="ghost" onPress={() => setAsGuest(true)} />
           <Text style={[s.hint, { textAlign: "center" }]}>{text.guests}</Text>
         </View>

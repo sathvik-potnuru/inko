@@ -40,6 +40,17 @@ it("asks about the sentence, the entry in plain words and what came before", asy
   });
 });
 
+it("knows the open exercise, and speaks in the person's own unit", async () => {
+  const fetchFn = prism(0.9);
+  await ask(fetchFn, [log([{ sets: 1, reps: 5, weight_kg: 61.23 }])], { ...EMPTY_CONTEXT, open_exercise: "flat_barbell_bench", unit: "lb" });
+  expect(sent(fetchFn).state.exercise_open_on_screen).toBe("Flat barbell bench");
+  expect(sent(fetchFn).questions.meant.instructions).toContain("1 set, 135 lb, 5 reps");
+
+  const same = prism(0.9);
+  await ask(same, [BENCH], { ...AFTER_BENCH, open_exercise: "flat_barbell_bench" });
+  expect(sent(same).state).not.toHaveProperty("exercise_open_on_screen");
+});
+
 it.each<[string, Action[]]>([
   ["Add new, already done: Back squat: 3 sets, weight not said, 5 reps each", [log([{ sets: 3, reps: 5, weight_kg: null }], "back_squat")]],
   ["1 set, 60 kg, 10 reps; then 1 set, 60 kg, reps not said", [log([{ sets: 1, reps: 10, weight_kg: 60 }, { sets: 1, reps: null, weight_kg: 60 }])]],
@@ -127,12 +138,6 @@ it.each([
   expect(response.status).toBe(status);
   expect(((await response.json()) as { question?: string | null }).question).toBe(question);
   expect(sarvam).toHaveBeenCalledTimes(requests);
-});
-
-it("doesn't name an exercise nobody said, when it's the one on the screen", async () => {
-  const fetchFn = prism(0.9);
-  await soundsRight("12 kilo 8 reps ho gaye", [log([{ sets: 1, reps: 8, weight_kg: 12 }], "barbell_row")], { ...EMPTY_CONTEXT, open_exercise: "barbell_row" }, { apiKey: "test-key", fetchFn });
-  expect(sent(fetchFn).questions.meant.instructions).toContain('"Add new, already done: the exercise on the screen: 1 set, 12 kg, 8 reps"');
 });
 
 describe("what Prism is given", () => {

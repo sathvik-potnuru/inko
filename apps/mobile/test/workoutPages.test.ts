@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { Workout, WorkoutExercise, WorkoutSet } from "../src/lib/types";
 import { applyVoice } from "../src/lib/voice";
-import { ADD, pageAfterChange, setCounts } from "../src/lib/workoutPages";
+import { ADD, firstPage, pageAfterChange, setCounts } from "../src/lib/workoutPages";
 
 let nextId = 0;
 vi.mock("../src/lib/id", () => ({ newId: () => `new${++nextId}` }));
@@ -33,9 +33,9 @@ it("stays on an exercise until its last planned set is done, then moves on", () 
   expect(pageAfterChange(setCounts(second.exercises), third.exercises)).toBe("press");
 });
 
-it("goes to the last page when the final planned set is done", () => {
+it("stays on the exercise when the final planned set is done", () => {
   const start = workout([row("bench", "flat_barbell_bench", [set(true), set(false)])]);
-  expect(pageAfterChange(setCounts(start.exercises), tick(start, "bench").exercises)).toBe(ADD);
+  expect(pageAfterChange(setCounts(start.exercises), tick(start, "bench").exercises)).toBe("bench");
 });
 
 it("stays on the exercise when voice adds a set on top of a full one", () => {
@@ -70,4 +70,28 @@ it("stays on an exercise voice added when its reps come next", () => {
 it("stays when the last set of an exercise with no plan is ticked", () => {
   const start = workout([row("curl", "dumbbell_curl", [set(true, false), set(false, false)]), row("press", "overhead_press", [set(false)])]);
   expect(pageAfterChange(setCounts(start.exercises), tick(start, "curl").exercises)).toBe("curl");
+});
+
+it("never goes back to an exercise that was started", () => {
+  // Bench has a set with no reps left over. Voice then does the last planned face pull.
+  const start = workout([row("bench", "flat_barbell_bench", [set(true), set(false)]), row("pull", "face_pull", [set(false)]), row("press", "overhead_press", [set(true)])]);
+  expect(pageAfterChange(setCounts(start.exercises), tick(start, "pull").exercises)).toBe("pull");
+});
+
+it("goes back for an exercise that was skipped", () => {
+  const start = workout([row("bench", "flat_barbell_bench", [set(false)]), row("pull", "face_pull", [set(false)])]);
+  expect(pageAfterChange(setCounts(start.exercises), tick(start, "pull").exercises)).toBe("bench");
+});
+
+it("stays after a set added on top of the plan, though it copies the goal", () => {
+  const start = workout([row("bench", "flat_barbell_bench", [set(true)]), row("press", "overhead_press", [set(false)])]);
+  const more = workout([row("bench", "flat_barbell_bench", [set(true), set(false)]), start.exercises[1]!]);
+  const counts = setCounts(more.exercises, setCounts(start.exercises));
+  expect(pageAfterChange(counts, tick(more, "bench").exercises)).toBe("bench");
+});
+
+it("opens a workout on the first exercise with a set left", () => {
+  expect(firstPage([row("bench", "flat_barbell_bench", [set(true)]), row("press", "overhead_press", [set(false)])])).toBe("press");
+  expect(firstPage([row("bench", "flat_barbell_bench", [set(true)])])).toBe("bench");
+  expect(firstPage([])).toBe(ADD);
 });

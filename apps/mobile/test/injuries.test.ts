@@ -24,7 +24,7 @@ describe("warnings", () => {
   it("only names exercises that exist, and every part has some", () => {
     // injuriesHit looks ids up in the map, so a wrong id would lower these counts.
     const counts = Object.fromEntries(BODY_AREAS.map((a) => [a, EXERCISES.filter((e) => injuriesHit(e.id, [a]).length).length]));
-    expect(counts).toEqual({ shoulder: 52, elbow: 24, wrist: 28, neck: 10, lower_back: 31, hip: 33, knee: 21, ankle: 17 });
+    expect(counts).toEqual({ shoulder: 52, elbow: 24, wrist: 28, neck: 10, lower_back: 31, hip: 34, knee: 23, ankle: 18 });
   });
 
   it("warns once by voice, when the exercise is new", () => {
@@ -65,5 +65,8 @@ it("reads a damaged saved list as empty", () => {
 it("knows when to stop listening", () => {
   expect(wantsToStop("Stop listening")).toBe(true);
   expect(wantsToStop("hands-free बंद करो")).toBe(true);
+  for (const said of ["hands-free நிறுத்து", "hands-free ನಿಲ್ಲಿಸು", "hands-free നിർത്തൂ", "ऐकणं बंद कर", "hands-free বন্ধ করো", "સાંભળવાનું બંધ કર", "hands-free ਬੰਦ ਕਰ", "hands-free ବନ୍ଦ କର"]) {
+    expect(wantsToStop(said), said).toBe(true);
+  }
   expect(wantsToStop("Bench 60 kilo, 8 reps")).toBe(false);
 });

@@ -8,10 +8,11 @@
 import type { ExerciseKind } from "@inko/shared";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, View, type HostInstance } from "react-native";
-import { exerciseById, exerciseKind } from "../lib/exercises";
-import { formatNumber, fromDisplayWeight, toDisplayWeight } from "../lib/format";
+import { exerciseById, exerciseKind, inMinutes } from "../lib/exercises";
+import { formatNumber, formatSeconds, fromDisplayWeight, toDisplayWeight } from "../lib/format";
 import { goalResult, goalText, hasGoal, resultText } from "../lib/goals";
 import { maxFor } from "../lib/limits";
+import { suggestedNumbers } from "../lib/nextSet";
 import { buzz } from "../lib/platform";
 import type { PlannedSet, SetGoal, SetType, Unit, WorkoutSet } from "../lib/types";
 import { colors, radius, space, themedStyles } from "../theme";
@@ -37,15 +38,7 @@ const typeColor = (type: SetType) => ({ normal: colors.text, warmup: colors.warm
  */
 export const ScrollIntoViewContext = createContext<((node: HostInstance) => void) | null>(null);
 
-/** A set's goal in the same shape as its numbers. */
-const goalOf = (row: Row): PlannedSet | undefined => (hasGoal(row.goal) ? { ...row.goal, type: row.type } : undefined);
-
-/** A set's number in one field, in the person's unit. */
-function read(row: PlannedSet | undefined, field: Field, unit: Unit): number | null {
-  if (!row) return null;
-  if (field === "weight") return row.weightKg === null ? null : toDisplayWeight(row.weightKg, unit);
-  return field === "reps" ? row.reps : row.seconds;
-}
+type Numbers = Omit<PlannedSet, "type">;
 
 /** One number with its unit. Tapping it opens the keypad. */
 function NumberBox({ id, unit, label, value, hint, current, plan, onPress }: { id: string; unit: string; label: string; value: number | null; hint: number | null; current: boolean; plan: boolean; onPress: () => void }) {
@@ -96,6 +89,34 @@ export function SetRows(props: {
   const kind = exerciseKind(exerciseId);
   const fields = FIELDS[kind];
   const workout = onToggle !== undefined;
+  const minutes = inMinutes(exerciseId);
+
+  /** A set's number in one field, in the unit it's typed in. */
+  const read = (row: Numbers | null | undefined, field: Field, u: Unit): number | null => {
+    if (!row) return null;
+    if (field === "weight") return row.weightKg === null ? null : toDisplayWeight(row.weightKg, u);
+    if (field === "reps") return row.reps;
+    return row.seconds !== null && minutes ? row.seconds / 60 : row.seconds;
+  };
+
+  /** A typed number, ready to save. */
+  const write = (field: Field, n: number | null, u: Unit): Partial<Numbers> => {
+    if (field === "weight") return { weightKg: n === null ? null : fromDisplayWeight(n, u) };
+    return { [field]: n === null ? null : Math.round(field === "seconds" && minutes ? n * 60 : n) };
+  };
+
+  const unitOf = (field: Field, u: Unit) => (field === "weight" ? u : field === "reps" ? "reps" : minutes ? "min" : "sec");
+
+  /** How the keypad works for a field. */
+  const keysFor = (field: Field, u: Unit) => ({
+    decimal: field === "weight" || (field === "seconds" && minutes),
+    step: field === "weight" ? (u === "kg" ? 2.5 : 5) : field === "reps" ? 1 : 5,
+    max: field === "seconds" && minutes ? maxFor(field, u) / 60 : maxFor(field, u),
+  });
+
+  /** The faint numbers in a workout's empty boxes. A routine shows only what was typed. */
+  const hintFor = (sets: Row[], i: number, last?: WorkoutSet[]) => (workout ? suggestedNumbers(sets as WorkoutSet[], i, last ?? []) : null);
+
   // The keypad calls back later, so it reads the latest rows from here.
   const latest = useRef(props);
   latest.current = props;
@@ -122,20 +143,12 @@ export function SetRows(props: {
     openKeypad({
       key: `${tableId}-${i}-${field}`,
       title: exerciseById(exerciseId).name,
-      label: `Set ${i + 1} · ${field === "weight" ? u : field}`,
+      label: `Set ${i + 1} · ${field === "seconds" && !minutes ? field : unitOf(field, u)}`,
       value: read(r, field, u),
-      placeholder: read(prev?.[i], field, u),
-      decimal: field === "weight",
-      step: field === "weight" ? (u === "kg" ? 2.5 : 5) : field === "reps" ? 1 : 5,
-      max: maxFor(field, u),
+      placeholder: read(hintFor(now, i, prev), field, u),
+      ...keysFor(field, u),
       nextLabel: next ? "Next" : "Done",
-      onChange: (n) =>
-        latest.current.onChange(
-          i,
-          field === "weight"
-            ? { weightKg: n === null ? null : fromDisplayWeight(n, u) }
-            : { [field]: n === null ? null : Math.round(n) },
-        ),
+      onChange: (n) => latest.current.onChange(i, write(field, n, u)),
       onNext: next ? () => open(next[0], next[1]) : undefined,
     });
   };
@@ -147,21 +160,17 @@ export function SetRows(props: {
     if (!r) return closeKeypad();
     setPicked(i);
     const following = fields[fields.indexOf(field) + 1];
-    const goal = r.goal ? { ...r.goal, type: r.type } : undefined;
     openKeypad({
       key: `${tableId}-${i}-goal-${field}`,
       title: exerciseById(exerciseId).name,
-      label: `Set ${i + 1} goal · ${field === "weight" ? u : field}`,
-      value: read(goal, field, u),
-      placeholder: read(r, field, u) ?? read(prev?.[i], field, u),
-      decimal: field === "weight",
-      step: field === "weight" ? (u === "kg" ? 2.5 : 5) : field === "reps" ? 1 : 5,
-      max: maxFor(field, u),
+      label: `Set ${i + 1} goal · ${field === "seconds" && !minutes ? field : unitOf(field, u)}`,
+      value: read(r.goal, field, u),
+      placeholder: read(r, field, u) ?? read(hintFor(now, i, prev), field, u),
+      ...keysFor(field, u),
       nextLabel: following ? "Next" : "Done",
       onChange: (n) => {
         const before = latest.current.rows[i]?.goal ?? { weightKg: null, reps: null, seconds: null };
-        const value = field === "weight" ? { weightKg: n === null ? null : fromDisplayWeight(n, u) } : { [field]: n === null ? null : Math.round(n) };
-        latest.current.onGoal?.(i, { ...before, ...value });
+        latest.current.onGoal?.(i, { ...before, ...write(field, n, u) });
       },
       onNext: following ? () => openGoal(i, following) : undefined,
     });
@@ -169,8 +178,8 @@ export function SetRows(props: {
 
   const tick = (i: number) => {
     const row = rows[i];
-    const last = previous?.[i];
     if (!row || !onToggle) return;
+    const hint = hintFor(rows, i, previous);
     // Ask for an empty number instead of saving a set without it. Pull-ups and
     // dips are often done with no added weight.
     const missing = row.done
@@ -178,8 +187,7 @@ export function SetRows(props: {
       : fields.find(
           (f) =>
             read(row, f, unit) === null &&
-            read(goalOf(row), f, unit) === null &&
-            read(last, f, unit) === null &&
+            read(hint, f, unit) === null &&
             !(f === "weight" && exerciseById(exerciseId).bodyweight),
         );
     if (missing) {
@@ -192,13 +200,13 @@ export function SetRows(props: {
     }
   };
 
-  /** "60 × 8", with last time's numbers standing in for empty ones. */
-  const summary = (r: PlannedSet, before?: WorkoutSet) => {
+  /** Last time's set: "60 × 8". */
+  const summary = (r: Numbers) => {
     const text = (f: Field) => {
-      const n = read(r, f, unit) ?? read(goalOf(r), f, unit) ?? read(before, f, unit);
+      const n = read(r, f, unit);
       return n === null ? "–" : formatNumber(n);
     };
-    return kind === "weight_reps" ? `${text("weight")} × ${text("reps")}` : kind === "reps" ? text("reps") : `${text("seconds")}s`;
+    return kind === "weight_reps" ? `${text("weight")} × ${text("reps")}` : kind === "reps" ? text("reps") : formatSeconds(r.seconds ?? 0);
   };
 
   return (
@@ -206,7 +214,8 @@ export function SetRows(props: {
       {rows.map((r, i) => {
         const current = i === selected;
         const last = previous?.[i];
-        const goal = goalOf(r);
+        const goal = hasGoal(r.goal) ? r.goal : null;
+        const hint = hintFor(rows, i, previous);
         const result = goalResult(r as WorkoutSet);
         const optionsOpen = current && showOptions;
         return (
@@ -231,10 +240,10 @@ export function SetRows(props: {
                 <NumberBox
                   key={field}
                   id={`${tableId}-${i}-${field}`}
-                  unit={field === "weight" ? unit : field === "seconds" ? "sec" : "reps"}
-                  label={`Set ${i + 1} ${field}`}
+                  unit={unitOf(field, unit)}
+                  label={`Set ${i + 1} ${field === "seconds" && minutes ? "minutes" : field}`}
                   value={read(r, field, unit)}
-                  hint={read(goal, field, unit) ?? read(last, field, unit)}
+                  hint={read(hint, field, unit)}
                   current={current && workout && !r.done}
                   plan={!workout}
                   onPress={() => open(i, field)}
@@ -266,7 +275,7 @@ export function SetRows(props: {
                   <Pressable accessibilityRole="button" accessibilityLabel={goal ? "Change goal" : "Set a goal"} hitSlop={12} onPress={() => openGoal(i, fields[0]!)}>
                     <Text style={s.hint}>
                       {goal ? "Goal " : ""}
-                      <Text style={s.hintStrong}>{goal ? goalText(r.goal!, exerciseId, unit) : "Set a goal"}</Text>
+                      <Text style={s.hintStrong}>{goal ? goalText(goal, exerciseId, unit) : "Set a goal"}</Text>
                     </Text>
                   </Pressable>
                 ) : null}

@@ -5,7 +5,7 @@
  * any set. It never changes when the set is done, so the two can be compared.
  */
 import { exerciseKind } from "./exercises";
-import { formatNumber, toDisplayWeight } from "./format";
+import { formatNumber, formatSeconds, toDisplayWeight } from "./format";
 import type { SetGoal, Unit, Workout, WorkoutSet } from "./types";
 
 export const hasGoal = (goal: SetGoal | null | undefined): goal is SetGoal =>
@@ -13,7 +13,7 @@ export const hasGoal = (goal: SetGoal | null | undefined): goal is SetGoal =>
 
 /** "60 kg × 8", "8 reps" or "45s", with only the parts that were planned. */
 export function goalText(goal: SetGoal, exerciseId: string, unit: Unit): string {
-  if (exerciseKind(exerciseId) === "duration") return `${goal.seconds ?? 0}s`;
+  if (exerciseKind(exerciseId) === "duration") return formatSeconds(goal.seconds ?? 0);
   const weight = goal.weightKg === null ? "" : `${formatNumber(toDisplayWeight(goal.weightKg, unit))} ${unit}`;
   const reps = goal.reps === null ? "" : weight ? `${goal.reps}` : `${goal.reps} ${goal.reps === 1 ? "rep" : "reps"}`;
   return [weight, reps].filter(Boolean).join(" × ");
@@ -25,7 +25,7 @@ export function resultText(result: GoalResult, unit: Unit): string {
   const missing = [
     result.repsShort ? `${result.repsShort} ${result.repsShort === 1 ? "rep" : "reps"}` : "",
     result.kgShort ? `${formatNumber(toDisplayWeight(result.kgShort, unit))} ${unit}` : "",
-    result.secondsShort ? `${result.secondsShort}s` : "",
+    result.secondsShort ? formatSeconds(result.secondsShort) : "",
   ].filter(Boolean);
   return `${missing.join(" and ")} short`;
 }

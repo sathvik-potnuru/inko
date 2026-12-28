@@ -10,7 +10,7 @@ import { ExerciseTrend } from "../../components/ExerciseTrend";
 import { Card, Empty, IconButton, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { customExercise, exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
-import { formatDate, formatNumber, formatWeight, toDisplayWeight } from "../../lib/format";
+import { formatDate, formatNumber, formatSeconds, formatWeight, toDisplayWeight } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
 import { CUES, MOVES } from "../../lib/moves";
 import { bestsOf, exerciseHistory } from "../../lib/stats";
@@ -37,7 +37,7 @@ export default function ExerciseDetail() {
     kind === "reps"
       ? bests.mostReps && `${bests.mostReps} reps`
       : kind === "duration"
-        ? bests.longestSeconds && `${bests.longestSeconds}s`
+        ? bests.longestSeconds && formatSeconds(bests.longestSeconds)
         : bests.heaviestKg &&
           `${formatWeight(bests.heaviestKg, unit)}${bests.bestEstimatedMaxKg ? `, estimated max ${formatWeight(bests.bestEstimatedMaxKg, unit)}` : ""}`;
 
@@ -93,7 +93,7 @@ export default function ExerciseDetail() {
                           {st.type === "warmup" ? "W" : i + 1}
                           {"   "}
                           {kind === "duration"
-                            ? `${st.seconds ?? 0}s`
+                            ? formatSeconds(st.seconds ?? 0)
                             : kind === "reps"
                               ? `${st.reps ?? 0} reps`
                               : `${formatNumber(toDisplayWeight(st.weightKg ?? 0, unit))} ${unit} × ${st.reps ?? 0}`}

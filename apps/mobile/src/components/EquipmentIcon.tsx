@@ -256,6 +256,37 @@ const DRAW: Record<Equipment, (p: Paint) => ReactNode> = {
       <Circle cx={24} cy={24} r={4} fill={p.steel} />
     </>
   ),
+  treadmill: (p) => (
+    <>
+      <Line x1={33} y1={36} x2={38} y2={9} stroke={art.steelLow} strokeWidth={4} strokeLinecap="round" />
+      <Line x1={32.4} y1={36} x2={37.4} y2={9} stroke={art.steelHigh} strokeWidth={1.5} strokeLinecap="round" />
+      <Line x1={37} y1={17} x2={24} y2={19} stroke={art.steelLow} strokeWidth={3} strokeLinecap="round" />
+      <Line x1={27} y1={18.5} x2={22.5} y2={19.2} stroke={p.color} strokeWidth={3.6} strokeLinecap="round" />
+      <G transform="rotate(-24 37 8)">
+        <Rect x={31} y={4.5} width={12} height={7} rx={1.6} fill={p.rubber} />
+        <Rect x={33} y={6.3} width={8} height={3} rx={0.8} fill={p.color} />
+      </G>
+      <Rect x={2} y={35} width={43} height={7} rx={3.5} fill={p.rubber} />
+      <Rect x={5} y={35} width={33} height={1.8} rx={0.9} fill={p.color} />
+      <Circle cx={6} cy={38.7} r={1.8} fill={p.steel} />
+      <Circle cx={41} cy={38.7} r={1.8} fill={p.steel} />
+    </>
+  ),
+  bike: (p) => (
+    <>
+      <Rect x={5} y={42} width={12} height={3} rx={1.2} fill={p.rubber} />
+      <Rect x={30} y={42} width={13} height={3} rx={1.2} fill={p.rubber} />
+      <Path d="M11 42 L22 32 L15 13 M22 32 L35 28 M36 42 L35 28 L32 9" fill="none" stroke={art.steelLow} strokeWidth={3.6} strokeLinejoin="round" strokeLinecap="round" />
+      <Path d="M21.4 31.4 L14.6 13 M34.4 28 L31.4 9" fill="none" stroke={art.steelHigh} strokeWidth={1.3} strokeLinecap="round" />
+      <Circle cx={34.5} cy={29} r={10} fill={p.face} />
+      <Circle cx={34.5} cy={29} r={7.2} fill="none" stroke={p.color} strokeWidth={1.7} />
+      <Circle cx={34.5} cy={29} r={2.4} fill={p.steel} />
+      <Circle cx={21.5} cy={32} r={4} fill={p.bronze} />
+      <Line x1={21.5} y1={32} x2={18} y2={38} stroke={art.steelHigh} strokeWidth={1.8} strokeLinecap="round" />
+      <Rect x={7} y={9.6} width={15} height={4.6} rx={2.3} fill={p.pad} />
+      <Path d="M32 9 L38 7 V12" fill="none" stroke={p.color} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+    </>
+  ),
 };
 
 /** The equipment on its tile. The exercise's name is always beside it. */

@@ -34,12 +34,23 @@ one rule makes the loop, and it stops Inko from recording its own voice.
 | On | Off |
 |---|---|
 | The headset button in a workout | The same button |
-| "Start hands-free" on Home | Saying "stop listening", also in Hindi and Telugu |
+| "Start hands-free" on Home | Saying "stop listening", also in the 10 Indian languages |
 | The switch on the sign-in pages, for every workout | Leaving the workout, or the app going to the background |
 | | No internet, no login, the daily limit, or a microphone problem |
 | | 4 clips in a row that weren't useful |
 
 The sign-in switch only asks for the microphone. Inko never listens on those pages.
+
+### What you can say besides sets
+
+| Say | What happens |
+|---|---|
+| "No, incline bench", "ये वाली exercise नहीं" | The last set moves to the right exercise, or Inko asks which one |
+| "Skip rest", "रेस्ट स्किप करो", "రెస్ట్ ఆపు" | The rest ends |
+| "30 seconds more", "30 second aur", "ఇంకో 30 సెకన్లు" | The rest gets longer. "15 seconds less" makes it shorter |
+| "Start rest", "rest for 2 minutes" | A rest starts |
+| "Next exercise", "अगली exercise", "తర్వాతి exercise" | The next exercise opens, and Inko says its name |
+| "Previous exercise", "पिछली exercise" | The one before opens |
 
 ## How SpeechGate tells speech from noise
 
@@ -71,7 +82,7 @@ For example, in a gym at −32 the line is −22:
 | Mic closed while Inko thinks or talks | Only one clip is handled at a time |
 | 29 seconds at most | One clip can't go on forever, and Sarvam refuses clips over 30 seconds |
 | 4 useless clips in a row | Hands-free turns itself off |
-| 60 commands a day for each person | Our server refuses more before calling Sarvam |
+| 25 commands a day for each person | Our server refuses more before calling Sarvam |
 
 If noise does get through, it usually isn't saved. It may have no words, or not be about
 a set, and a number nobody said is never saved.

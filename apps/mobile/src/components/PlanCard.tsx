@@ -1,13 +1,14 @@
-/** On Train: today's part of the plan, or the way to upload one. */
+/** On Train: today's part of the plan, or the way to get one. */
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { exerciseById } from "../lib/exercises";
 import { dayTitle, todaysDay } from "../lib/plan";
 import { useLayout } from "../lib/layout";
-import { voiceAvailable } from "../lib/voiceApi";
 import { useStartPlanDay } from "../lib/useStartWorkout";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
+import { UploadArt } from "./PlanPictures";
 import { Text } from "./Text";
 import { Button, Icon, SectionTitle } from "./ui";
 import { Section } from "./web/Grid";
@@ -22,15 +23,14 @@ export function PlanCard() {
   const activeId = useStore((s) => s.active?.id);
   const open = () => router.push("/plan");
 
+  if (!plan && !draft) return <Offer onPress={open} app={app} />;
   if (!plan || draft) {
-    // Reading a file needs the server.
-    if (!draft && !voiceAvailable) return null;
     return (
       <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [s.offer, !app && s.offerCard, pressed && { opacity: 0.7 }]}>
-        <Icon name={draft ? "document-text-outline" : "cloud-upload-outline"} size={22} color={colors.accent} />
+        <Icon name="document-text-outline" size={22} color={colors.accent} />
         <View style={{ flex: 1 }}>
-          <Text style={[font.body, { fontWeight: "700" }]}>{draft ? "Check your plan" : "Upload your goals or roadmap"}</Text>
-          <Text style={font.small}>{draft ? `Inko read "${draft.title}". See if it's right` : "A photo or PDF. Inko reads it and sets today's goals"}</Text>
+          <Text style={[font.body, { fontWeight: "700" }]}>Check your plan</Text>
+          <Text style={font.small}>{`"${draft!.title}" is waiting for you to look through`}</Text>
         </View>
         <Icon name="chevron-forward" size={18} color={colors.textMuted} />
       </Pressable>
@@ -81,9 +81,31 @@ export function PlanCard() {
   );
 }
 
+/** The way in to the plans board, for someone without a plan. */
+function Offer({ onPress, app }: { onPress: () => void; app: boolean }) {
+  const [over, setOver] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onHoverIn={() => setOver(true)}
+      onHoverOut={() => setOver(false)}
+      style={({ pressed }) => [s.board, app && { marginTop: space.md }, pressed && { opacity: 0.8 }]}
+    >
+      <UploadArt size={72} over={over} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.name}>Train with a plan</Text>
+        <Text style={font.small}>Upload yours, or pick a ready-made week</Text>
+      </View>
+      <Icon name="chevron-forward" size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const s = themedStyles(() => ({
   offer: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, paddingHorizontal: space.xs, marginTop: space.md },
   offerCard: { marginTop: 0, paddingVertical: space.lg, paddingHorizontal: 20, borderRadius: radius.lg, backgroundColor: colors.card },
+  board: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   name: { color: colors.text, fontSize: 20, fontWeight: "800" },
   done: { flexDirection: "row", alignItems: "center", gap: space.sm },
 }));

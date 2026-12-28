@@ -1,8 +1,8 @@
-export type MuscleGroup = "chest" | "back" | "legs" | "shoulders" | "arms" | "core";
+export type MuscleGroup = "chest" | "back" | "legs" | "shoulders" | "arms" | "core" | "cardio";
 
 /**
  * How a set of this exercise is measured. Most use weight and reps, some only
- * reps (push-ups), and a few only time (plank). Missing means weight_reps.
+ * reps (push-ups), and a few only time (plank, treadmill). Missing means weight_reps.
  */
 export type ExerciseKind = "weight_reps" | "reps" | "duration";
 
@@ -146,4 +146,7 @@ export const EXERCISES: readonly Exercise[] = [
   { id: "cable_wood_chop", name: "Cable wood chop", muscleGroup: "core", aliases: ["wood chop", "woodchopper"] },
   { id: "pallof_press", name: "Pallof press", muscleGroup: "core", aliases: [] },
   { id: "dumbbell_side_bend", name: "Dumbbell side bend", muscleGroup: "core", aliases: ["side bend", "side bends"] },
+  // "Run" and "bike" alone are left out: they're too common in other sentences for voice.
+  { id: "treadmill", name: "Treadmill", muscleGroup: "cardio", aliases: ["treadmill run", "treadmill walk", "running", "jogging"], kind: "duration" },
+  { id: "cycling", name: "Cycling", muscleGroup: "cardio", aliases: ["cycle", "exercise bike", "stationary bike", "spin bike"], kind: "duration" },
 ];

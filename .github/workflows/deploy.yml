@@ -54,6 +54,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      # Optional. 1 shows "Forgot password?", once an email service is connected (LAUNCH.md).
+      EXPO_PUBLIC_EMAIL_READY: ${{ vars.EXPO_PUBLIC_EMAIL_READY }}
     steps:
       # Without these the build still works, but the site has no login or no mic button.
       - name: Check that the settings are there

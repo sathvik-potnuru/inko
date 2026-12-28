@@ -190,7 +190,7 @@ async function send({ audio, text }) {
     }
     if (response.ok) {
       const { stt, llm } = result.timings_ms;
-      show("action", result.question ? QUESTIONS[result.question] : result.actions.map(describe).join("\n"));
+      show("action", result.control ? JSON.stringify(result.control) : result.question ? QUESTIONS[result.question] : result.actions.map(describe).join("\n"));
       $("hint").textContent = `${result.lang ?? (audio ? "Language not detected" : "Typed")}, ${((stt + llm) / 1000).toFixed(1)} s`;
     } else {
       // With no words back, hearing failed. Otherwise understanding did.

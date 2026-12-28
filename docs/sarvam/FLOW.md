@@ -35,6 +35,8 @@ flowchart TD
     kind -- Voice --> saaras["Saaras V4<br/>speech to text"]
     kind -- Text --> numbers
     saaras --> numbers["Find the numbers in the sentence"]
+    numbers -- "Only skip rest, next exercise…" --> control["App changes the rest timer<br/>or the page"]
+    control --> bulbul
     numbers --> llm["Sarvam 105B<br/>chooses one or more of six actions"]
     llm --> check{"Our checks:<br/>was it really said?"}
     check -- "Unclear or off topic" --> ask["Show a question<br/>for example: Which exercise?"]
@@ -50,14 +52,24 @@ flowchart TD
     classDef sarvam fill:#dbe7ff,stroke:#2f5fd0,color:#10224f
     classDef ours fill:#dcf3e1,stroke:#2e8b4a,color:#123d20
     class saaras,llm,prism,bulbul sarvam
-    class record,server,kind,numbers,check,drop,ask,show,save ours
+    class record,server,kind,numbers,control,check,drop,ask,show,save ours
 ```
+
+Commands about the rest timer or the page, such as "skip rest" and "next exercise", never
+reach 105B. Our own rules read them (`apps/api/src/actions/control.ts`), but not when it
+also has a set, an exercise, a "don't" or a question in it. "Next exercise, squat 80 kilo 5 reps" still goes to 105B.
+
+"No, incline bench" and "not this exercise" take a small detour. If the sentence has a word
+such as "no", "wrong" or "change" in any of our languages, 105B first gets one small question
+of its own: was the last exercise wrong, and which one is right
+(`apps/api/src/sarvam/wrongExercise.ts`)? If it was, the app moves the set. If not, the
+sentence goes on as usual.
 
 For what happens inside "Our checks", see [CHECKS.md](CHECKS.md). For the second opinion,
 see [PRISM.md](PRISM.md).
 
 If only the reps are missing, the app remembers that it asked, so you can answer
-just "8". An answer to any other question is handled as a new sentence, so say the
+just "8". After "not this exercise", you can answer with just the name. An answer to any other question is handled as a new sentence, so say the
 whole set again.
 
 ## One sentence, step by step

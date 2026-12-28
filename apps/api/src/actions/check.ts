@@ -1,7 +1,8 @@
-import { EXERCISES, type Action, type Question, type SetGroup } from "@inko/shared";
+import { EXERCISES, type Action, type CommandContext, type Question, type SetGroup } from "@inko/shared";
 import { couldMean, exercisesNamed } from "./names";
 import { numbersSaid } from "./numbers";
 import type { RawAction } from "./tools";
+import { saysUnit, withUnitsAsSaid } from "./units";
 
 /**
  * The rule behind this file: the model suggests, our code decides.
@@ -32,16 +33,22 @@ export type CheckResult =
  * It is all or nothing: if one action needs an answer, none are returned. One
  * sentence is one command, so half of it should never be saved.
  *
- * @param raw what the model chose
+ * @param suggested what the model chose
  * @param sentence what the person said, used to check the numbers
  * @param lastExerciseId the exercise of the last entry, if there is one
+ * @param asked what Inko just asked for, so a bare "12" goes in the right place
+ * @param unit the person's own unit, for a weight said without one
  */
 export function checkActions(
-  raw: RawAction[],
+  suggested: RawAction[],
   sentence: string,
   lastExerciseId: string | null = null,
+  { asked = null, unit = "kg" }: { asked?: CommandContext["inko_just_asked"]; unit?: CommandContext["unit"] } = {},
 ): CheckResult {
   const said = numbersSaid(sentence);
+  const placed = withUnitsAsSaid(suggested, sentence, asked);
+  if (!placed) return { actions: [], question: "check_number" };
+  const raw = saysUnit(sentence) ? placed : placed.map((action) => inUnit(action, unit));
   const allGroups = raw.flatMap((action) => (action.type === "log_sets" ? action.groups : []));
   try {
     refuseReplacedNumbers(raw, sentence);
@@ -50,6 +57,12 @@ export function checkActions(
     if (error instanceof NeedsAnswer) return { actions: [], question: error.question };
     throw error;
   }
+}
+
+/** Reads every weight in the person's own unit. The model tends to guess kilos. */
+function inUnit(action: RawAction, unit: CommandContext["unit"]): RawAction {
+  if (action.type === "log_sets") return { ...action, groups: action.groups.map((group) => ({ ...group, unit })) };
+  return action.type === "fix_last" ? { ...action, unit } : action;
 }
 
 function checkOne(
@@ -186,12 +199,20 @@ function refuseReplacedNumbers(raw: RawAction[], sentence: string): void {
 
 // Words that show the person really is changing something they said before.
 const CHANGE =
-  /(?<![\p{L}\p{M}])(?:no|not|wrong|change|fix|correct|instead|should|galat|badlo|badal|nahin?|गलत|ग़लत|बदलो|बदल|தப்பு|மாத்து|மாற்று)(?![\p{L}\p{M}])/iu;
+  /(?<![\p{L}\p{M}])(?:no|not|wrong|change|fix|correct|instead|should|make it|galat|badlo|badal|nahin?|kaadu|kadu|tappu|thappu|alla|गलत|ग़लत|बदलो|बदल|नाही|चुकीचं|தப்பு|மாத்து|மாற்று|కాదు|తప్పు|మార్చు|ಅಲ್ಲ|ಇಲ್ಲ|ತಪ್ಪು|അല്ല|തെറ്റ്|না|ভুল|ના|ખોટું|ਨਹੀਂ|ਗਲਤ|ନା|ଭୁଲ)(?![\p{L}\p{M}])/iu;
 
 // Words that mean another set, such as "10 more reps" or "ek aur set". The Telugu
 // "ఇంకో" is left out, because it could be Inko's own name.
 const ANOTHER =
   /(?<![\p{L}\p{M}])(?:more|another|ek aur|aur ek|एक और|और एक|मोर|ఇంకొక|ఇంకో సెట్|మరో|మరొక|innoru|இன்னொரு)(?![\p{L}\p{M}])/iu;
+
+// Words that look back at a set, such as "65 kilo tha" (it was 65 kilos). "the" is both
+// Hindi for "were" and the English word, so it counts only at the end.
+const LOOKS_BACK =
+  /(?<![\p{L}\p{M}])(?:was|were|tha|thi|last|previous|earlier|pichh?l[aei]|था|थी|थे|पिछला|पिछली|पिछले|the(?=[\s.!।]*$))(?![\p{L}\p{M}])/iu;
+
+/** True for "one more set" and "10 more reps". */
+export const asksForAnother = (sentence: string) => ANOTHER.test(sentence.normalize("NFC"));
 
 /** Exercises counted in seconds, not reps. */
 const TIMED = new Set<string>(EXERCISES.filter((e) => "kind" in e && e.kind === "duration").map((e) => e.id));
@@ -203,6 +224,10 @@ const TIMED = new Set<string>(EXERCISES.filter((e) => "kind" in e && e.kind === 
  * set. Someone correcting themselves says so ("nahi", "galat"), or leaves the
  * exercise out ("65 kilo tha"). Naming the exercise with no such word is how a
  * new set sounds. A saved weight that was replaced silently may never be noticed.
+ *
+ * With no name and no such word, "12 kilos, 8 reps" is the next set too, unless Inko
+ * is waiting for a number. A set too many is easy to see and undo. A set that was
+ * replaced isn't.
  *
  * "10 more reps at 60 kilo" names no exercise, but "more" means another set too.
  * It is never a value to change to: 10 more is not the same as 10.
@@ -226,15 +251,14 @@ export function looksLikeNewSet(
   const text = sentence.normalize("NFC");
   const named = exercisesNamed(text);
   const corrections = [text.search(CHANGE), text.search(CORRECTION)].filter((at) => at >= 0);
-  if (corrections.length === 0) return ANOTHER.test(text) || named.some((id) => id !== waitingFor);
+  if (corrections.length === 0) {
+    if (ANOTHER.test(text) || named.some((id) => id !== waitingFor)) return true;
+    const hasNumbers = raw.some((action) => action.type === "fix_last" && (action.reps !== null || action.weight !== null));
+    return waitingFor === null && hasNumbers && !LOOKS_BACK.test(text);
+  }
 
   if (lastExerciseId === null || named.some((id) => couldMean(id, lastExerciseId))) return false;
   return exercisesNamed(text.slice(0, Math.min(...corrections))).length > 0;
-}
-
-/** True if the sentence asks for another set: "10 more reps", "ek aur set". */
-export function saysAnother(sentence: string): boolean {
-  return ANOTHER.test(sentence.normalize("NFC"));
 }
 
 /** Splits at commas and full stops, but not inside a number such as 7.5. */

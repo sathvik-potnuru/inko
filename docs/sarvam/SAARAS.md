@@ -20,7 +20,7 @@ The Sarvam key stays on the server, so nobody can copy it from the app.
 | `model` | `saaras:v4` | The current model, and the one that accepts hint words |
 | `mode` | `codemix` | Made for mixed speech such as Hinglish |
 | `language_code` | The person's choice, or `unknown` | Sarvam says accuracy improves when it is set |
-| `keyterms` | 50 exercise names: the ones in the workout first, then the ones hardest to hear | Helps with words like "lat pulldown". We have 121 names and Saaras takes 50 |
+| `keyterms` | 50 exercise names: the ones in the workout first, then "Bench", then the ones hardest to hear | Helps with words like "lat pulldown". We have 123 names and Saaras takes 50 |
 
 Code: [saaras.ts](../../apps/api/src/sarvam/saaras.ts)
 

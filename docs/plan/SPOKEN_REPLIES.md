@@ -12,7 +12,7 @@ don't have to look at the phone between sets.
 
 | Part of a reply | Today |
 |---|---|
-| Deciding what to say | Done. `voice.ts` and `voiceText.ts` write it in English, Hindi or Telugu |
+| Deciding what to say | Done. `voice.ts` and `voiceText.ts` write it in English, Hindi or Telugu, and `moreVoiceText.ts` in eight more languages |
 | Showing it | Done. A card above the mic |
 | Saying it aloud | This plan |
 
@@ -61,7 +61,7 @@ The pay-as-you-go limit is 150 requests a minute.
 | Playing | Download the whole clip, then play | It arrives in under a second, and works the same on phone and web |
 | Numbers | `enable_preprocessing: true` | Sarvam recommends it for numbers |
 | Speed | `pace: 1.15` | At the normal pace a reply took 4 to 6 s. This is about 15% shorter, and every word was still heard correctly |
-| Voice | Chosen in Me. Male: `shubh_hi_customer`, and `charan_te_companion` for Telugu. Female: `aparna_hi_customer`, and `sravani_te_companion` for Telugu | English and Hindi share a speaker, so Inko sounds like one person. Its Hindi fits either voice |
+| Voice | Chosen in Me. Male: `shubh_hi_customer`, and `charan_te_companion` for Telugu. Female: `aparna_hi_customer`, and `sravani_te_companion` for Telugu. The other languages have their own, in `bulbul.ts` | English and Hindi share a speaker, so Inko sounds like one person. Its Hindi fits either voice |
 | On or off | "Spoken replies" in Me, on by default | Some people won't want a talking phone |
 
 ### What Inko says aloud
@@ -111,7 +111,7 @@ the demo.
 
 - Spoken workout summary. It's a good next step: 105B writes it, then this same
   route speaks it.
-- Languages beyond English, Hindi and Telugu, which need reviewed wording first.
+- A native speaker's check of the eight languages added on 28 Dec 2026.
 - The buddy call.
 - Login and daily limits for the server. They are built now: see
   [LOGIN_AND_DEPLOY.md](LOGIN_AND_DEPLOY.md).
