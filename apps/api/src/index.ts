@@ -288,7 +288,7 @@ app.post("/v1/commands", async (c) => {
       id: id.data,
       transcript,
       lang,
-      ...(asked ? { actions: [], question: null, control: asked } : help ? { actions: [], question: "unclear", hint: "rest" } : understood),
+      ...(asked?.type === "get_summary" ? { actions: [asked], question: null } : asked ? { actions: [], question: null, control: asked } : help ? { actions: [], question: "unclear", hint: "rest" } : understood),
       timings_ms: { stt: heardAt - startedAt, llm: Date.now() - heardAt },
     } satisfies CommandResult);
   } catch (error) {
