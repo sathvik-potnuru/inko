@@ -83,5 +83,24 @@ export type Control =
       period: HistoryPeriod;
     };
 
+/**
+ * A question from "Ask Inko", outside a workout. The server sends it only when the app
+ * says `mode=ask`, because older apps don't know it. The app works out the answer.
+ */
+export interface PastQuestion {
+  /**
+   * done: what they did. last: when, and what, they last did. count: training days.
+   * neglected: the muscle that waited longest. summary: how it went in general.
+   */
+  about: "done" | "last" | "best" | "count" | "sets" | "volume" | "progress" | "records" | "neglected" | "summary";
+  exercise: string | null;
+  muscle: MuscleGroup | null;
+  period: PastPeriod;
+}
+
+export const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+/** A weekday is the latest one before today. `days` is that many days until today. */
+export type PastPeriod = HistoryPeriod | "yesterday" | "last_year" | (typeof WEEKDAYS)[number] | { days: number };
+
 /** A number is a month, 1 to 12: the latest one that has begun. */
 export type HistoryPeriod = "any" | "today" | "week" | "last_week" | "month" | "last_month" | "year" | number;

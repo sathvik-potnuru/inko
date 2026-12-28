@@ -5,31 +5,20 @@
  * The server only says what was asked. The answer is worked out here, from the workouts on
  * this phone, so no number can be made up. Nothing here can change a workout.
  */
-import type { CommandErrorCode, CommandResult, Control, MuscleGroup } from "@inko/shared";
+import type { CommandErrorCode, CommandResult, MuscleGroup, PastQuestion } from "@inko/shared";
+import { lookUp, type AskData, type Found } from "./askAnswer";
 import { exerciseById, MUSCLE_LABEL } from "./exercises";
-import { answer, summary, type Answer } from "./history";
 import { doneSets, finished } from "./stats";
-import type { Unit, Workout } from "./types";
+import type { Workout } from "./types";
 import type { VoiceText } from "./voiceText";
-
-type Lookup = Extract<Control, { type: "ask" }>;
 
 /** An example to tap. We already know what it means, so it needs no server, credits or internet. */
 export interface Suggestion {
   label: string;
-  /** "week" is "How am I doing?". */
-  asks: Lookup | "week";
+  asks: PastQuestion;
 }
 
-/** What an answer is worked out from. */
-export interface AskData {
-  workouts: Workout[];
-  active: Workout | null;
-  weeklyGoal: number;
-  unit: Unit;
-}
-
-const lookup = (about: Lookup["about"], rest: Partial<Lookup> = {}): Lookup => ({ type: "ask", about, exercise: null, muscle: null, period: "any", ...rest });
+const about = (what: PastQuestion["about"], rest: Partial<PastQuestion> = {}): PastQuestion => ({ about: what, exercise: null, muscle: null, period: "any", ...rest });
 
 /** The exercise done with a weight in the most workouts. The newest wins a tie. */
 function favourite(workouts: Workout[]): string | null {
@@ -58,47 +47,33 @@ function waitedLongest(workouts: Workout[]): MuscleGroup | null {
  * Examples made from the person's own workouts, so each one has a real answer. They also
  * show what Inko can be asked, because a box that says "ask anything" would let people down.
  *
- * @returns up to four, or none before the first workout
+ * @returns up to five, or none before the first workout
  */
 export function suggestions(data: AskData, text: VoiceText, now = new Date()): Suggestion[] {
   const past = finished(data.workouts).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   if (past.length === 0) return [];
   const exercise = favourite(past);
   const muscle = waitedLongest(past);
-  const list: Suggestion[] = [{ label: "How am I doing this week?", asks: "week" }];
-  if (exercise) list.push({ label: `What's my best ${exerciseById(exercise).name.toLowerCase()}?`, asks: lookup("best", { exercise }) });
-  if (muscle) list.push({ label: `When did I last train ${MUSCLE_LABEL[muscle].toLowerCase()}?`, asks: lookup("last", { muscle }) });
-  list.push({ label: "How many times did I train this month?", asks: lookup("count", { period: "month" }) });
+  const list: Suggestion[] = [
+    { label: "How am I doing this week?", asks: about("summary", { period: "week" }) },
+    { label: "Show my last workout", asks: about("done") },
+  ];
+  if (exercise) list.push({ label: `Is my ${exerciseById(exercise).name.toLowerCase()} improving?`, asks: about("progress", { exercise }) });
+  if (muscle) list.push({ label: `When did I last train ${MUSCLE_LABEL[muscle].toLowerCase()}?`, asks: about("last", { muscle }) });
+  list.push({ label: "How much did I lift this month?", asks: about("volume", { period: "month" }) });
   return list.filter((q) => lookUp(q.asks, data, text, now).ok);
 }
 
-/** Answers a question whose meaning is known. */
-export function lookUp(asks: Suggestion["asks"], { workouts, active, weeklyGoal, unit }: AskData, text: VoiceText, now = new Date()): Answer {
-  if (asks !== "week") return answer(asks, workouts, active, null, unit, text, now);
-  const message = summary("week", workouts, active, weeklyGoal, text, now);
-  return { ok: true, message, speech: message };
-}
-
 /** These replies are about using the page, so they're in English like its buttons, and never spoken. */
-const only = (message: string): Answer => ({ ok: false, message, speech: "" });
-export const WHAT_TO_ASK = "I can look up your past workouts. Try “When did I last train legs?”";
-export const LOG_IN_WORKOUT = "To log or change a set, start a workout and tap the mic there.";
+const only = (message: string): Found => ({ ok: false, message, speech: "", details: null });
+export const WHAT_TO_ASK = "I can only look up your past workouts. Try one of these.";
+export const TRY_ANOTHER_TIME = "I couldn't tell which time you mean. Try “last week” or “in November”.";
 export const NAME_IT = "Which exercise? Ask again with its name.";
 
-/**
- * Answers a typed or spoken question from what the server understood. Anything that would
- * change a workout is refused here, because no workout is open to see it happen.
- */
-export function respond(result: CommandResult, data: AskData, text: VoiceText, now = new Date()): Answer {
-  const { control, actions } = result;
-  // "This" is the exercise on the screen, and here there is none.
-  if (control?.type === "ask") return control.exercise === "open" ? only(NAME_IT) : lookUp(control, data, text, now);
-  const [first] = actions;
-  if (actions.length === 1 && first?.type === "get_summary") {
-    const message = summary(first.period, data.workouts, data.active, data.weeklyGoal, text, now);
-    return { ok: true, message, speech: message };
-  }
-  return only(control || actions.length > 0 ? LOG_IN_WORKOUT : WHAT_TO_ASK);
+/** Answers a typed or spoken question from what the server understood. Nothing here can change a workout. */
+export function respond({ asked, question }: CommandResult, data: AskData, text: VoiceText, now = new Date()): Found {
+  if (asked) return lookUp(asked, data, text, now);
+  return only(question === "which_exercise" ? NAME_IT : question === "unclear" ? TRY_ANOTHER_TIME : WHAT_TO_ASK);
 }
 
 /** What to show when no answer came back. */

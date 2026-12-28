@@ -86,12 +86,15 @@ export function BarChart({
   height = 120,
   format,
   action,
+  start,
 }: {
   values: number[];
   labels: string[];
   height?: number;
   format: (n: number) => string;
   action?: (index: number) => ReactNode;
+  /** The bar to show first. */
+  start?: number;
 }) {
   const { width, onLayout } = useWidth();
   const max = Math.max(1, ...values);
@@ -104,7 +107,7 @@ export function BarChart({
   const [picked, setPicked] = useState<number | null>(null);
   // On a Monday this week is still empty, and "0 kg" was the first thing people read.
   const first = !values[last] && values[last - 1] ? last - 1 : last;
-  const shown = over ?? picked ?? first;
+  const shown = over ?? picked ?? start ?? first;
   const week = (i: number) => (i === last ? "This week" : i === last - 1 ? "Last week" : `Week of ${labels[i]}`);
   return (
     <View onLayout={onLayout}>

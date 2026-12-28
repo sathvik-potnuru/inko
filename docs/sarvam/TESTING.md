@@ -47,6 +47,16 @@ isn't fixed yet, add it to "Not solved yet".
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
 
+- **Questions were read as if they were sets.** "Ask Inko" used the same steps as the mic in a
+  workout. Of 25 typed sentences only 6 were sorted correctly, and "How was last week?" was answered
+  with *this* week. Our first tests missed it, because they used only questions of the kinds it knew.
+  Now those questions have their own small 105B question with ten kinds and more times. On 18
+  sentences it had never seen it sorted 16 correctly. After fixing what we found, 46 of all 47 were
+  right, but we had seen those by then, so expect a little less with new ones. Repeat it with `node benchmarks/ask/run.mjs ask`.
+- **105B miscounts time.** "Last 2 months" became last month, and "last Friday" the last 3 days. Our
+  own code now reads these in English. In Tamil and Telugu a span or "last Friday" can still be
+  wrong, so the answer always shows the time it used.
+
 ### Prism: double-checking
 
 | Problem | Fix |
@@ -188,9 +198,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Database tests on a busy computer.** Up to 20 of them failed with "Hook timed out in 10000ms"
   while the website was building and other checks ran. Nothing was broken: starting their test
   database just took too long. Close the dev servers and run `npm test` alone.
-- **Asking outside a workout, with real voices.** In the browser, one spoken question (the Mac's
-  computer-made Indian voice) and one typed question were answered correctly, and a typed set was
-  not saved. We haven't tried other languages there, or the installed app.
+- **Asking outside a workout, with real voices.** One English and one Hindi question, spoken by the
+  Mac's computer-made voices, were answered correctly in the browser. We haven't tried real voices
+  or the installed app.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam
