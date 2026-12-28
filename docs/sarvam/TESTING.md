@@ -98,6 +98,8 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | An app left open during an update would go silent, because it doesn't send a voice | The server uses the male voice when none is sent |
 | `inko-web.pages.dev` belongs to another website | Our Cloudflare project is called `inko-gym`. The deploy command now uses that name and always updates the live link |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
+| A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
+| Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
 
 ### Login and protecting our Sarvam credits
 
@@ -156,8 +158,6 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   it isn't sure, so nothing wrong was saved.
 - **Login on Android.** Login works on our real Supabase project in a browser and on an
   iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
-- **Two devices don't update each other.** A workout logged on the phone didn't show in a
-  browser that was already signed in. Inko downloads only when you sign in.
 - **Only one browser tab works at a time.** A second tab shows "Couldn't open Inko's data",
   because the browser gives our database file to one tab. Closing the other tab fixes it.
 - **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email

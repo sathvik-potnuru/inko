@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in on the website, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice). Branch: `voice-limits-ui-test`.
+Last updated 27 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in on the website, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, two-way sync). Branch: `voice-limits-ui-test`.
 
 ---
 
@@ -38,7 +38,8 @@ touch does.
 
 ```
 Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works offline
-                  |  when online, in the background
+                  ^
+                  |  when online, in the background: send first, then get changes
    v
 Supabase (save_workout / save_routine functions, row-level security)
    ^
@@ -52,6 +53,8 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 - **Supabase keeps a copy.** Each change goes into a queue that is sent when
   the app is online and Supabase keys are set. Without keys, the app runs
   fully on the phone. That's how it runs until the Supabase account exists.
+- **Other devices' changes come back** when the app opens, when you return to it,
+  when the internet is back, and every minute (`apps/mobile/src/lib/pull.ts`).
 - **Voice changes are made on the phone.** The app sends a clip and a short
   description of the workout. The server answers with actions, and the app
   applies them (`apps/mobile/src/lib/voice.ts`). The server saves only how many
@@ -67,8 +70,8 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Workouts | **Sessions, like Hevy**: start, log sets, finish. Not one log per day. This replaces the day-based `workouts` table in `docs/plan/INKO_BUILD_PLAN.md`. |
-| 2 | Where data lives | **SQLite on the phone** first, then copied to Supabase when online. The app writes to Supabase directly. Hono handles only Sarvam. |
-| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
+| 2 | Where data lives | **SQLite on the phone** first, then copied to Supabase when online, and changes from the person's other devices come back (54). The app writes to Supabase directly. Hono handles only Sarvam. |
+| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; after that, devices keep up with each other (54). **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
 | 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for the main action, the current set and charts. **Green** is a small signal for done or better, never a large area. |
@@ -119,6 +122,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | 51 | The week in a space | Each space with two or more people shows who kept to their **own** weekly goal (`space_board`, `..._space_board.sql`): percent of the goal, then days, then streak. Days only, never weights. Only people who share are listed, and only workouts shared there count. |
 | 52 | Body and food | Body weight, waist, body fat, muscle, calories, protein and water, one row a day (`src/app/log.tsx`, `src/lib/dayLog.ts`, `..._day_logs.sql`). **Private:** synced for its owner, deleted with the account, never in a space. Numbers are shown without saying if they're good or bad, and the protein goal is the person's own choice, kept on the phone. |
 | 53 | Show or tell Inko | One page, `src/app/scan.tsx`, for four things: a **meal** (photo, voice or typed), a **body report** (photo), a **gym machine** (photo) and a **new routine** (voice or typed). Photos are read by **gemma4** on Sarvam's Token Factory (`apps/api/src/sarvam/photos.ts`), because Document AI only reads text. Routines are read by 105B. **Nothing is saved until the person has looked at it.** Meals are always estimates with a range, and Inko never says if food is good or bad. Only the day's totals are kept, not each meal. Report numbers are copied, never worked out, except muscle in kg, which becomes a percentage. A machine Inko isn't sure of is shown as "may be". A routine opens in the editor; an exercise that isn't recognised is named, not guessed, and a number nobody said is dropped. 5 photos a day each and 200 for everyone (`USER_PHOTO_LIMIT`, `TOTAL_PHOTO_LIMIT`), about ₹0.20 each; spoken meals and routines count as voice commands. We don't keep the photos. The pictures are our own SVGs (`components/ScanArt.tsx`). **How well gemma4 does on real photos isn't measured yet.** |
+| 54 | Two devices | With an account, each device **sends its own changes first, then downloads what the others changed** (`src/lib/sync.ts`, `src/lib/pull.ts`). It asks for ids and times (`updated_at`), then downloads only what's new. What's still waiting to be sent is never replaced. Something missing from Supabase was deleted on another device, so it goes here too, except when the account has no profile or the login has ended. If two devices change the same routine or the same day's numbers, **the last one sent wins**. The person's own exercises are joined, so neither device erases the other's. **A workout in progress shows elsewhere only after Finish.** Injuries, the plan, the protein goal and voice settings stay on their device, and a post is listed under the person's own posts only where it was made. Guests have one device, so nothing is downloaded for them. |
 
 ## App layout
 
@@ -157,7 +161,7 @@ screen and can be shrunk to a bar above the tabs.
 - Voice for custom exercises, and a figure for them.
 - Google sign-in in the installed app. Confirming emails (needs our own email service). Signing in with a phone number.
 - Reminders and buddy alerts.
-- Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
+- The website keeps its data in IndexedDB instead of SQLite, which opens in only one tab.
 - Supersets, plate calculator, warm-up calculator.
 
 **Community, after sign-in**

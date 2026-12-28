@@ -2,7 +2,8 @@
  * The app's single store: what the screens read and change. src/db/persist.ts
  * loads it from the phone's SQLite database at start and writes every change
  * back. Each change to a workout, routine or profile also goes into
- * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background.
+ * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background. It
+ * also brings in what other devices changed.
  */
 import type { Voice } from "@inko/shared";
 import { create } from "zustand";
@@ -35,6 +36,12 @@ interface Data {
   /** The routine being edited. Kept here so the exercise picker can add to it. */
   routineDraft: Routine | null;
   syncQueue: SyncOp[];
+  /**
+   * When each thing in Supabase last changed, as of the last time this device
+   * downloaded it: "workout:<id>" to its `updated_at`. A different time there
+   * means another device changed it (src/lib/pull.ts).
+   */
+  cloudSeen: Record<string, string>;
   /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
   theme: ThemeChoice;
   /** Chosen on the sign-in pages. Null until then. Belongs to this phone, like the theme. */
@@ -151,6 +158,7 @@ export const INITIAL: Data = {
   rest: null,
   routineDraft: null,
   syncQueue: [],
+  cloudSeen: {},
   theme: "auto",
   language: null,
   handsFree: false,
