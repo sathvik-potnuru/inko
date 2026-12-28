@@ -40,6 +40,17 @@ it("asks about the sentence, the entry in plain words and what came before", asy
   });
 });
 
+it("knows the open exercise, and speaks in the person's own unit", async () => {
+  const fetchFn = prism(0.9);
+  await ask(fetchFn, [log([{ sets: 1, reps: 5, weight_kg: 61.23 }])], { ...EMPTY_CONTEXT, current_exercise: "flat_barbell_bench", unit: "lb" });
+  expect(sent(fetchFn).state.exercise_open_on_screen).toBe("Flat barbell bench");
+  expect(sent(fetchFn).questions.meant.instructions).toContain("1 set, 135 lb, 5 reps");
+
+  const same = prism(0.9);
+  await ask(same, [BENCH], { ...AFTER_BENCH, current_exercise: "flat_barbell_bench" });
+  expect(sent(same).state).not.toHaveProperty("exercise_open_on_screen");
+});
+
 it.each<[string, Action[]]>([
   ["Add new, already done: Back squat: 3 sets, weight not said, 5 reps each", [log([{ sets: 3, reps: 5, weight_kg: null }], "back_squat")]],
   ["1 set, 60 kg, 10 reps; then 1 set, 60 kg, reps not said", [log([{ sets: 1, reps: 10, weight_kg: 60 }, { sets: 1, reps: null, weight_kg: 60 }])]],

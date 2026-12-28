@@ -16,6 +16,7 @@ import {
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { mentionsRest, readControl } from "./actions/control";
 import { checkToken } from "./auth";
 import type { DailyUse } from "./dailyUse";
 import { readLimit, voiceDay, type VoiceUse } from "./limits";
@@ -82,7 +83,10 @@ const contextSchema: z.ZodType<CommandContext> = z.object({
     )
     .max(20),
   last_command: z.object({ exercise_id: exerciseId, sets_added: z.int().min(1).max(200) }).nullable(),
-  inko_just_asked: z.enum(["reps", "weight"]).nullable(),
+  inko_just_asked: z.enum(["reps", "weight", "exercise"]).nullable(),
+  // Older apps don't send these two.
+  current_exercise: z.union([exerciseId, z.literal("custom")]).nullable().default(null),
+  unit: z.enum(["kg", "lb"]).default("kg"),
 });
 
 /** Reads the optional `context` field. Returns null if it is malformed. */
@@ -219,6 +223,20 @@ app.post("/v1/commands", async (c) => {
     }
     const heardAt = Date.now();
 
+    // "Skip rest" and "next exercise" are read by our own code, so 105B isn't needed.
+    const control = readControl(transcript);
+    if (control) {
+      return c.json({
+        id: id.data,
+        transcript,
+        lang,
+        actions: [],
+        question: null,
+        control,
+        timings_ms: { stt: heardAt - startedAt, llm: 0 },
+      } satisfies CommandResult);
+    }
+
     const understood = await understand(transcript, context, {
       ...sarvam,
       // If `cached` stays near 0, something at the start of the prompt keeps changing.
@@ -226,11 +244,15 @@ app.post("/v1/commands", async (c) => {
       doubleCheck: doubleCheck.data === "on",
       onScore: (score) => console.log("double_check", { score }),
     });
+    // 105B can't change the timer, so whatever else it picked is wrong. It once read
+    // "remove the rest" in Hindi as undo, which would have removed the last set.
+    const lost = understood.question !== null || !understood.actions.some((a) => a.type === "log_sets");
+    const help = lost && mentionsRest(transcript);
     return c.json({
       id: id.data,
       transcript,
       lang,
-      ...understood,
+      ...(help ? { actions: [], question: "unclear", hint: "rest" } : understood),
       timings_ms: { stt: heardAt - startedAt, llm: Date.now() - heardAt },
     } satisfies CommandResult);
   } catch (error) {

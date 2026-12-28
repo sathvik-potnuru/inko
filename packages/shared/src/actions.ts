@@ -55,3 +55,17 @@ export type Question =
   | "which_exercise"
   | "how_many" // a set count or goal the person didn't clearly say
   | "check_number"; // a number that can't be right, such as 900 kg
+
+/**
+ * A command that changes no set: the rest timer, or which exercise is on the screen.
+ *
+ * It's kept apart from Action on purpose. An app from before this existed ignores it
+ * and says it didn't understand. As an Action, it would have undone the last set.
+ */
+export type Control =
+  | { type: "rest"; do: "skip" }
+  /** Seconds to add. Below zero makes the rest shorter. */
+  | { type: "rest"; do: "change"; seconds: number }
+  /** null means the exercise's usual rest. */
+  | { type: "rest"; do: "start"; seconds: number | null }
+  | { type: "go"; to: "next" | "previous" };

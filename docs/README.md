@@ -4,7 +4,7 @@
 
 | Folder | What goes in it | Examples |
 |---|---|---|
-| `docs/plan/` | What we plan to build, and when | [INKO_PLAN.md](plan/INKO_PLAN.md), [INKO_BUILD_PLAN.md](plan/INKO_BUILD_PLAN.md), [LOGIN_AND_DEPLOY.md](plan/LOGIN_AND_DEPLOY.md) |
+| `docs/plan/` | What we plan to build, and when | [INKO_PLAN.md](plan/INKO_PLAN.md), [INKO_BUILD_PLAN.md](plan/INKO_BUILD_PLAN.md), [LOGIN_AND_DEPLOY.md](plan/LOGIN_AND_DEPLOY.md), [CONFIRM_EMAIL.md](plan/CONFIRM_EMAIL.md) |
 | `docs/guides/` | Step-by-step guides, and how we set things up | [RUN_ON_IPHONE.md](guides/RUN_ON_IPHONE.md), [HOW_WE_DEPLOYED.md](guides/HOW_WE_DEPLOYED.md) |
 | `docs/design/` | Screens and app flow. Pictures go in `design/images/` | [DESIGN.md](design/DESIGN.md) |
 | `docs/sarvam/` | How we use each Sarvam product, one file each | [FLOW.md](sarvam/FLOW.md), [SAARAS.md](sarvam/SAARAS.md), [SARVAM_105B.md](sarvam/SARVAM_105B.md), [PRISM.md](sarvam/PRISM.md), [HANDS_FREE.md](sarvam/HANDS_FREE.md) |

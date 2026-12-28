@@ -41,6 +41,17 @@ one rule makes the loop, and it stops Inko from recording its own voice.
 
 The sign-in switch only asks for the microphone. Inko never listens on those pages.
 
+### What you can say besides sets
+
+| Say | What happens |
+|---|---|
+| "No, incline bench", "ये वाली exercise नहीं" | The last set moves to the right exercise, or Inko asks which one |
+| "Skip rest", "रेस्ट स्किप करो", "రెస్ట్ ఆపు" | The rest ends |
+| "30 seconds more", "30 second aur", "ఇంకో 30 సెకన్లు" | The rest gets longer. "15 seconds less" makes it shorter |
+| "Start rest", "rest for 2 minutes" | A rest starts |
+| "Next exercise", "अगली exercise", "తర్వాతి exercise" | The next exercise opens, and Inko says its name |
+| "Previous exercise", "पिछली exercise" | The one before opens |
+
 ## How SpeechGate tells speech from noise
 
 The phone checks the loudness 10 times a second. Loudness is in decibels: 0 is the

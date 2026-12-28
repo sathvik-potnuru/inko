@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import type { CheckResult } from "../src/actions/check";
 import { EMPTY_CONTEXT, type ChooseOptions } from "../src/sarvam/llm";
 import { understand } from "../src/understand";
-import { CORRECTIONS, EXAMPLES, NEW_EXERCISES, NEXT_SETS, NUMBER_WORDS, UNSEEN_CORRECTIONS, type Example } from "./sentences";
+import { CORRECTIONS, EXAMPLES, NEW_EXERCISES, NEXT_SETS, NUMBER_WORDS, OPEN_EXERCISE, UNSEEN_CORRECTIONS, WRONG_EXERCISE, type Example } from "./sentences";
 
 /**
- * Sends all 103 sentences to the real Sarvam API. Run it with `npm run eval`
+ * Sends all 182 sentences to the real Sarvam API. Run it with `npm run eval`
  * after changing the instructions. It uses credits (well under ₹2 a run), so it
  * is separate from `npm test`.
  *
@@ -72,9 +72,13 @@ it.each([
   { name: "everyday sentences", examples: EXAMPLES, atLeast: 36 },
   { name: "corrections", examples: CORRECTIONS, atLeast: 11 },
   { name: "unseen corrections", examples: UNSEEN_CORRECTIONS, atLeast: 7 },
+  { name: "wrong exercise", examples: WRONG_EXERCISE, atLeast: 38 },
   { name: "next sets", examples: NEXT_SETS, atLeast: 18 },
+  // In the app, the last exercise is usually still on the screen.
+  { name: "sets with the page open", examples: NEXT_SETS.map((e) => ({ ...e, state: { ...e.state, current_exercise: e.state?.last_command?.exercise_id ?? null } })), atLeast: 18 },
   { name: "new exercises", examples: NEW_EXERCISES, atLeast: 13 },
   { name: "number words", examples: NUMBER_WORDS, atLeast: 8 },
+  { name: "open exercise", examples: OPEN_EXERCISE, atLeast: 18 },
 ])("understands $name, saving nothing wrong", { timeout: 300_000 }, async ({ name, examples, atLeast }) => {
   const outcomes: Outcome[] = [];
   const waiting = [...examples];

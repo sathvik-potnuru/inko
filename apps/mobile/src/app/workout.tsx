@@ -28,6 +28,7 @@ import { areaList, injuriesHit } from "../lib/injuries";
 import { previousSets, suggestExercises, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { Unit, Workout, WorkoutExercise } from "../lib/types";
 import { voiceAvailable } from "../lib/voiceApi";
+import { pageAfterSet, unfinishedFrom } from "../lib/workoutPage";
 import { useStore } from "../store";
 import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
@@ -55,27 +56,30 @@ const ADD = "add";
 
 /**
  * Which page is shown: an exercise's id, or ADD. It starts on the first
- * unfinished exercise. It moves on when an exercise is finished, and jumps to
- * one that was just added or logged by voice.
+ * unfinished exercise, or the last one if all are done. When an exercise is
+ * finished it moves on to the next one not started, and stays if there is none. It
+ * jumps to one that was just added or logged by voice.
  */
 function usePage(workout: Workout | null) {
   const [page, setPage] = useState<string | null>(null);
-  const before = useRef<Map<string, number> | null>(null);
+  const before = useRef<Map<string, { done: number; all: number }> | null>(null);
+  /** Exercises that were added, or got more sets, since this screen opened. */
+  const extra = useRef(new Set<string>());
   const list = workout?.exercises ?? [];
-  const unfinished = (from = 0) => [...list.slice(from), ...list.slice(0, from)].find((e) => e.sets.some((x) => !x.done))?.id ?? ADD;
 
   useEffect(() => {
-    const counts = new Map(list.map((e) => [e.id, e.sets.filter((x) => x.done).length]));
+    const counts = new Map(list.map((e) => [e.id, { done: e.sets.filter((x) => x.done).length, all: e.sets.length }]));
     const old = before.current;
     before.current = counts;
     if (!old) return;
-    const logged = list.findIndex((e) => counts.get(e.id)! > (old.get(e.id) ?? 0));
+    for (const e of list) if (e.sets.length > (old.get(e.id)?.all ?? 0)) extra.current.add(e.id);
+    const logged = list.findIndex((e) => counts.get(e.id)!.done > (old.get(e.id)?.done ?? 0));
     const added = list.find((e) => !old.has(e.id));
-    if (logged >= 0) setPage(counts.get(list[logged]!.id) === list[logged]!.sets.length ? unfinished(logged + 1) : list[logged]!.id);
+    if (logged >= 0) setPage(pageAfterSet(list, logged, extra.current.has(list[logged]!.id)));
     else if (added) setPage(added.id);
   }, [workout]);
 
-  const shown = page === ADD || list.some((e) => e.id === page) ? page! : unfinished();
+  const shown = page === ADD || list.some((e) => e.id === page) ? page! : (unfinishedFrom(list) ?? list.at(-1)?.id ?? ADD);
   return { page: shown, setPage };
 }
 
@@ -167,6 +171,12 @@ export default function WorkoutScreen() {
   const goUp = above ? () => go(above.id) : undefined;
   const goDown = page === ADD ? undefined : () => go(below?.id ?? ADD);
   turn.current = { up: goUp, down: goDown };
+  /** The same as a swipe. After the last exercise it opens the page to add one, and has no name to say. */
+  const goByVoice = (to: "next" | "previous") => {
+    (to === "next" ? goDown : goUp)?.();
+    const shown = to === "next" ? below : above;
+    return shown ? exerciseById(shown.exerciseId).name : null;
+  };
 
   return (
     <View style={[s.page, layout !== "app" && s.webPage, layout === "medium" && { maxWidth: 640 }]}>
@@ -238,7 +248,7 @@ export default function WorkoutScreen() {
           ) : current ? (
             <PageLink icon="chevron-down" exercise={below} fallback="Add exercise" onPress={goDown} />
           ) : null}
-          <Dock current={current} />
+          <Dock current={current} onGo={goByVoice} />
         </View>
       </View>
     </View>
@@ -533,7 +543,7 @@ function AddPage({ workout, onFinish, onDiscard }: { workout: Workout; onFinish:
 }
 
 /** Rest timer on the left, voice on the right. */
-function Dock({ current }: { current: WorkoutExercise | null }) {
+function Dock({ current, onGo }: { current: WorkoutExercise | null; onGo: (to: "next" | "previous") => string | null }) {
   const workouts = useStore((s) => s.workouts);
   const unit = useStore((s) => s.profile.unit);
   const resting = useStore((s) => s.rest !== null);
@@ -548,7 +558,7 @@ function Dock({ current }: { current: WorkoutExercise | null }) {
   }, [listen, router]);
   const timer = resting ? <RestTimer /> : undefined;
   if (!voiceAvailable) return timer ?? null;
-  return <VoiceBar example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} />;
+  return <VoiceBar openExerciseId={current?.exerciseId ?? null} onGo={onGo} example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} />;
 }
 
 /** Counts down the rest between sets. Buzzes when it's time for the next set. Tap the time to skip. */

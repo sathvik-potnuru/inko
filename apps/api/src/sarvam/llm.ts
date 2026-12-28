@@ -45,6 +45,8 @@ export const EMPTY_CONTEXT: CommandContext = {
   goals: [],
   last_command: null,
   inko_just_asked: null,
+  current_exercise: null,
+  unit: "kg",
 };
 
 /** What one request to 105B used. It holds no words, so it is safe to log. */
@@ -63,7 +65,7 @@ export interface ChooseOptions extends SarvamOptions {
   model?: "sarvam-105b" | "sarvam-105b-conversations";
 }
 
-const responseSchema = z.object({
+export const responseSchema = z.object({
   choices: z
     .array(
       z.object({
@@ -87,7 +89,7 @@ const usageSchema = z.object({
 });
 
 /** Read apart from the answer, so a change in Sarvam's counts can't break a command. */
-function readUsage(body: unknown): TokenUsage | null {
+export function readUsage(body: unknown): TokenUsage | null {
   const usage = usageSchema.safeParse(body).data?.usage;
   if (!usage) return null;
   return {
@@ -111,13 +113,18 @@ export async function chooseActions(
   sentence: string,
   { context = EMPTY_CONTEXT, model = "sarvam-105b", onUsage, ...options }: ChooseOptions,
 ): Promise<RawAction[]> {
+  // Our code uses the unit. The model only gets what helps it choose.
+  const { unit: _unit, current_exercise: open, ...forModel } = context;
+  // Said here and not in the instructions, because there it made sentences without an
+  // open exercise worse in our tests.
+  const onScreen = open !== null && open !== "custom" ? `The exercise open on their screen is ${open}. If the speaker names no exercise, use it instead of the one in last_command.\n` : "";
   const messages = [
     { role: "system", content: INSTRUCTIONS },
     {
       role: "user",
       // Our own code reads number words such as "saath" (60) more reliably than
       // the model does, so we give it the result.
-      content: `${JSON.stringify({ ...context, numbers_said: [...numbersSaid(sentence)] })}\n<speech>${sentence}</speech>`,
+      content: `${JSON.stringify({ ...forModel, numbers_said: [...numbersSaid(sentence)] })}\n${onScreen}<speech>${sentence}</speech>`,
     },
   ];
 

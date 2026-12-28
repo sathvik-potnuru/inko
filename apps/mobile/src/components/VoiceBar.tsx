@@ -15,6 +15,7 @@ import { buzz, useNow } from "../lib/platform";
 import { hush, say, unlockSpeaker } from "../lib/speak";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { injuriesMentioned } from "../lib/injuries";
+import { applyControl } from "../lib/voiceControl";
 import { applyVoice, spokenAreas, undoVoice, voiceCaution, voiceContext, wantsToStop, type VoiceEntry, type VoiceResult } from "../lib/voice";
 import { canReplyIn, replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
 import { sendClip } from "../lib/voiceApi";
@@ -53,24 +54,38 @@ interface Note {
 
 /** Long enough to read. Questions and problems stay until the next tap. */
 const GOOD_NOTE_MS = 8000;
+/**
+ * How long an exercise name by itself is still the answer to "which exercise was it?".
+ * Later than this it's more likely a new set, which must not replace the last one.
+ */
+const ANSWER_WITHIN_MS = 60_000;
 
 /**
  * @param example a set to say, shown on the button so people know what to try
+ * @param openExerciseId the exercise on the screen, or null. A set with no exercise name goes to it
  * @param resting the rest timer, shown beside the mic while it runs
+ * @param onGo shows the next or previous exercise, for "next exercise". Returns its name, or null if there is none
  * @param listenNow starts as soon as the screen opens: one recording (Home's mic button) or hands-free
  */
-export function VoiceBar({ example, listenNow = null, resting }: { example?: string; listenNow?: "once" | "hands_free" | null; resting?: ReactNode }) {
+export function VoiceBar({ example, openExerciseId, onGo, listenNow = null, resting }: { example?: string; openExerciseId: string | null; onGo: (to: "next" | "previous") => string | null; listenNow?: "once" | "hands_free" | null; resting?: ReactNode }) {
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
   const [talking, setTalking] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
   const misses = useRef(0);
+  /** When Inko asked which exercise it was, or 0. The next sentence may be just a name. */
+  const askedExerciseAt = useRef(0);
   /** True while hands-free, not a tap, is what opens the mic. */
   const byItself = useRef(false);
   const heard = useVoiceHistory((st) => st.lang);
   const chosen = useStore((st) => st.language);
   const lang = canReplyIn(chosen) ? chosen : (heard ?? "en");
   const mounted = useRef(true);
+  /** The page at the moment the clip is sent: people may swipe while they talk. */
+  const openNow = useRef(openExerciseId);
+  openNow.current = openExerciseId;
+  const goNow = useRef(onGo);
+  goNow.current = onGo;
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -118,12 +133,13 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
   };
 
   const send = async (uri: string, workoutId: string) => {
-    const { active: before, doubleCheck } = useStore.getState();
+    const { active: before, doubleCheck, profile: { unit } } = useStore.getState();
     if (before?.id !== workoutId) return;
     setNote(null);
     setThinking(true);
     const inWorkout = before.exercises.map((e) => e.exerciseId);
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries), doubleCheck, inWorkout);
+    const askedExercise = Date.now() - askedExerciseAt.current < ANSWER_WITHIN_MS;
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, openNow.current, unit, askedExercise), doubleCheck, inWorkout);
     if (!mounted.current) return;
     setThinking(false);
 
@@ -166,7 +182,37 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
       if (!CANNOT_SPEAK.has(reply.code) && !(handsFree && reply.code === "no_speech")) void speak(problem, spoken);
       return;
     }
-    const { transcript, actions, question } = reply.result;
+    const { transcript, actions, question, control, hint } = reply.result;
+    // Someone else's talk in hands-free isn't an answer, so Inko goes on waiting then.
+    if (question !== "off_topic") askedExerciseAt.current = 0;
+    if (control) {
+      const store = useStore.getState();
+      if (store.active?.id !== workoutId) return;
+      misses.current = 0;
+      const row = store.active.exercises.find((e) => e.exerciseId === openNow.current);
+      const usual = row?.restSeconds || store.profile.defaultRestSeconds;
+      const done = applyControl(control, { ...store, usualSeconds: usual, now: Date.now(), go: (to) => goNow.current(to) }, text);
+      buzz(done.ok ? "success" : "warning");
+      setNote({ text: done.message, tone: done.ok ? "good" : "bad", heard: transcript });
+      void speak(done.message, spoken);
+      return;
+    }
+    if (hint === "rest") {
+      // They were talking to Inko, so hands-free doesn't count it as noise.
+      misses.current = 0;
+      buzz("warning");
+      setNote({ text: text.restHelp, tone: "ask", heard: transcript });
+      void speak(text.restHelp, spoken);
+      return;
+    }
+    if (hint === "exercise") {
+      misses.current = 0;
+      askedExerciseAt.current = Date.now();
+      buzz("warning");
+      setNote({ text: text.rightExercise, tone: "ask", heard: transcript, undo: true });
+      void speak(text.rightExercise, spoken);
+      return;
+    }
     if (question) {
       if (missed(spoken)) return;
       buzz("warning");
@@ -240,8 +286,9 @@ export function VoiceBar({ example, listenNow = null, resting }: { example?: str
   /** Silent, because someone who taps Undo is already looking at the screen. */
   const undo = () => {
     hush();
-    const { active } = useStore.getState();
-    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang));
+    askedExerciseAt.current = 0;
+    const { active, profile } = useStore.getState();
+    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, profile.unit));
   };
 
   const close = () => {

@@ -13,7 +13,7 @@ vi.mock("expo-constants", () => ({ default: {} }));
 process.env.EXPO_PUBLIC_API_URL = "https://api.example/";
 const { fetchSpeech, sendClip, sendPlan } = await import("../src/lib/voiceApi");
 
-const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null };
+const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null, current_exercise: null, unit: "kg" as const };
 const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const tokens = () => server.mock.calls.map(([, init]) => (init.headers as Record<string, string>).Authorization);
 const refuse = (code: string, status: number) => Response.json({ error: { code } }, { status });

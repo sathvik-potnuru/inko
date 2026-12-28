@@ -50,13 +50,15 @@ function waitsForReps(actions: Action[]): boolean {
 }
 
 /** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
-function inWords(action: Action, last: string): string {
+function inWords(action: Action, last: string, unit: CommandContext["unit"]): string {
+  // In their own unit, or 61.23 kg would look wrong to Prism when they said 135 pounds.
+  const weight = (kg: number) => (unit === "lb" ? `${Math.round((kg / 0.45359237) * 10) / 10} lb` : `${kg} kg`);
   switch (action.type) {
     case "log_sets": {
       const groups = action.groups.map(({ sets, reps, weight_kg }) =>
         [
           `${sets} set${sets > 1 ? "s" : ""}`,
-          weight_kg === null ? "weight not said" : `${weight_kg} kg`,
+          weight_kg === null ? "weight not said" : weight(weight_kg),
           reps === null ? "reps not said" : `${reps} reps${sets > 1 ? " each" : ""}`,
         ].join(", "),
       );
@@ -68,7 +70,7 @@ function inWords(action: Action, last: string): string {
         action.exercise_id && `exercise to ${exercise(action.exercise_id).name}`,
         action.sets !== null && `number of sets to ${action.sets}`,
         action.reps !== null && `reps to ${action.reps}`,
-        action.weight_kg !== null && `weight to ${action.weight_kg} kg`,
+        action.weight_kg !== null && `weight to ${weight(action.weight_kg)}`,
       ];
       return `Change the earlier ${last} entry: ${changes.filter(Boolean).join(", ")}`;
     }
@@ -100,7 +102,8 @@ export async function soundsRight(
 ): Promise<boolean> {
   if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
-  const entry = actions.map((action) => inWords(action, last)).join(". AND ");
+  const open = context.current_exercise;
+  const entry = actions.map((action) => inWords(action, last, context.unit)).join(". AND ");
   try {
     const response = await postToSarvam(
       "/v2/systemone",
@@ -110,6 +113,9 @@ export async function soundsRight(
           speaker_said: sentence,
           earlier_entry: context.last_command ? `${context.last_command.sets_added} set(s) of ${last}` : "none",
           app_just_asked_for: context.inko_just_asked ?? "nothing",
+          // Without this it doubts a set with no exercise name in it. When it's the same as
+          // the earlier entry, Prism knows it already, and saying it twice made one score too low.
+          ...(open && open !== "custom" && open !== context.last_command?.exercise_id ? { exercise_open_on_screen: exercise(open).name } : {}),
         },
         questions: {
           meant: { type: "noul", instructions: `A gym app wants to save this: "${entry}". Is that exactly what the speaker meant?` },

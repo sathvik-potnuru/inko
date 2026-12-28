@@ -186,3 +186,86 @@ export const NUMBER_WORDS: Example[] = [
   { say: "Bench ಅರವತ್ತು ಕಿಲೋ, ಹತ್ತು reps", expect: [log("flat_barbell_bench", [[1, 10, 60]])] },
   { say: "Single leg Romanian deadlift 20 kilo 8 reps", expect: [log("single_leg_romanian_deadlift", [[1, 8, 20]])] },
 ];
+
+const press = { current_exercise: "incline_dumbbell_press" };
+const press1 = { ...press, today: [{ exercise_id: "incline_dumbbell_press", sets: 1 }] };
+const pressByVoice = { ...press1, last_command: { exercise_id: "incline_dumbbell_press", sets_added: 1 } };
+const pressSet = (reps: number | null, kg: number | null) => [log("incline_dumbbell_press", [[1, reps, kg]])];
+
+/**
+ * Sets with no exercise name, said while that exercise is on the screen. The first five
+ * are from real people: Inko asked "Which exercise?" or changed the set before.
+ */
+export const OPEN_EXERCISE: Example[] = [
+  { say: "12 kilos, 8 reps", state: press, expect: pressSet(8, 12) },
+  { say: "12 kilos, 8 reps", state: press1, expect: pressSet(8, 12) },
+  { say: "12 kilos, 8 reps", state: pressByVoice, expect: pressSet(8, 12) },
+  { say: "12 kilos, 8 reps, set 2", state: pressByVoice, expect: pressSet(8, 12) },
+  { say: "15 kilos, 8 reps.", state: pressByVoice, expect: pressSet(8, 15) },
+  { say: "8 reps", state: press, expect: pressSet(8, null) },
+  { say: "8 reps", state: pressByVoice, expect: pressSet(8, null) },
+  { say: "Barah kilo, aath reps ho gaye", state: pressByVoice, expect: pressSet(8, 12) },
+  { say: "15 கிலோ, 10 reps", state: press1, expect: pressSet(10, 15) },
+  { say: "12 kilos, 8 reps", state: { ...bench1, ...press }, expect: pressSet(8, 12) },
+  { say: "Squat 80 kilo 5 reps", state: pressByVoice, expect: [log("back_squat", [[1, 5, 80]])] },
+  { say: "That machine, 10 reps", state: pressByVoice, expect: "which_exercise" },
+  // Not in our list, so they must not go to the open exercise.
+  { say: "Tyre flip 60 kilo 8 reps", state: pressByVoice, expect: "which_exercise" },
+  { say: "Jefferson curl 20 kilo, 10 reps", state: press1, expect: "which_exercise" },
+  { say: "Woh machine pe 40 kilo 10 reps", state: press, expect: "which_exercise" },
+  { say: "No, 10 reps", state: pressByVoice, expect: [fix({ reps: 10 })] },
+  { say: "Nahi, 14 kilo tha", state: pressByVoice, expect: [fix({ weight_kg: 14 })] },
+  { say: "12 kilos.", state: { ...pressByVoice, inko_just_asked: "weight" }, expect: [fix({ weight_kg: 12 })] },
+  { say: "12", state: { ...pressByVoice, inko_just_asked: "weight" }, expect: [fix({ weight_kg: 12 })] },
+  { say: "One more set, 60 kilo 8 reps", state: { ...bench1, ...press }, expect: [log("flat_barbell_bench", [[1, 8, 60]])] },
+];
+
+/**
+ * After a bench set: "no, incline bench", and "not this exercise" with no name. In English
+ * and the ten Indian languages, because this must work in all of them.
+ */
+const move = (exercise_id: string, patch: object = {}) => [fix({ exercise_id, ...patch })];
+const askedExercise: Partial<CommandContext> = { ...bench1, inko_just_asked: "exercise" };
+export const WRONG_EXERCISE: Example[] = [
+  { say: "No, incline bench", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "No, it was incline bench press", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "Not bench, incline bench", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "नहीं, incline bench था", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ये नहीं, इंक्लाइन बेंच प्रेस", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "yeh nahi, incline bench", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ఇది కాదు, ఇంక్లైన్ బెంచ్ ప్రెస్", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "இது இல்ல, இன்க்லைன் பெஞ்ச் பிரஸ்", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ಇದು ಅಲ್ಲ, ಇನ್ಕ್ಲೈನ್ ಬೆಂಚ್ ಪ್ರೆಸ್", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ഇത് അല്ല, ഇൻക്ലൈൻ ബെഞ്ച് പ്രസ്സ്", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "हे नाही, इनक्लाइन बेंच प्रेस", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "এটা না, ইনক্লাইন বেঞ্চ প্রেস", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "આ નહીં, ઇન્ક્લાઇન બેન્ચ પ્રેસ", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ਇਹ ਨਹੀਂ, ਇਨਕਲਾਈਨ ਬੈਂਚ ਪ੍ਰੈਸ", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "ଏହା ନୁହେଁ, ଇନକ୍ଲାଇନ ବେଞ୍ଚ ପ୍ରେସ", state: bench1, expect: move("incline_barbell_bench") },
+  { say: "Not this exercise", state: bench1, expect: "which_exercise" },
+  { say: "Wrong exercise", state: bench1, expect: "which_exercise" },
+  { say: "That's not the exercise, change it", state: bench1, expect: "which_exercise" },
+  { say: "ये वाली exercise नहीं", state: bench1, expect: "which_exercise" },
+  { say: "ye exercise galat hai, change karo", state: bench1, expect: "which_exercise" },
+  { say: "यह एक्सरसाइज गलत है", state: bench1, expect: "which_exercise" },
+  { say: "ఈ ఎక్సర్‌సైజ్ కాదు, మార్చు", state: bench1, expect: "which_exercise" },
+  { say: "இந்த எக்சர்சைஸ் இல்ல, மாத்து", state: bench1, expect: "which_exercise" },
+  { say: "ಈ ಎಕ್ಸರ್ಸೈಜ್ ಅಲ್ಲ, ಬದಲಾಯಿಸು", state: bench1, expect: "which_exercise" },
+  { say: "ഈ എക്സർസൈസ് അല്ല, മാറ്റൂ", state: bench1, expect: "which_exercise" },
+  { say: "हा व्यायाम नाही, बदला", state: bench1, expect: "which_exercise" },
+  { say: "এই এক্সারসাইজ না, বদলাও", state: bench1, expect: "which_exercise" },
+  { say: "આ એક્સરસાઇઝ નહીં, બદલો", state: bench1, expect: "which_exercise" },
+  { say: "ਇਹ ਐਕਸਰਸਾਈਜ਼ ਨਹੀਂ, ਬਦਲੋ", state: bench1, expect: "which_exercise" },
+  { say: "ଏହି ଏକ୍ସରସାଇଜ୍ ନୁହେଁ, ବଦଳାଅ", state: bench1, expect: "which_exercise" },
+  { say: "No, incline bench, 50 kilo", state: bench1, expect: move("incline_barbell_bench", { weight_kg: 50 }) },
+  { say: "இது இல்ல, ஸ்குவாட் 80 கிலோ", state: bench1, expect: move("back_squat", { weight_kg: 80 }) },
+  { say: "ଭୁଲ, ସ୍କ୍ୱାଟ ଥିଲା", state: bench1, expect: move("back_squat") },
+  { say: "ખોટું છે, લેગ પ્રેસ હતું", state: bench1, expect: move("leg_press") },
+  { say: "Incline bench", state: askedExercise, expect: move("incline_barbell_bench") },
+  { say: "इंक्लाइन बेंच प्रेस", state: askedExercise, expect: move("incline_barbell_bench") },
+  { say: "ইনক্লাইন বেঞ্চ প্রেস", state: askedExercise, expect: move("incline_barbell_bench") },
+  // These are about the number, so the exercise must stay.
+  { say: "கிலோ இல்ல, 65 கிலோ", state: bench1, expect: [fix({ weight_kg: 65 })] },
+  { say: "కాదు, 10 రెప్స్", state: bench1, expect: [fix({ reps: 10 })] },
+  { say: "না, ১০ রেপস", state: bench1, expect: [fix({ reps: 10 })] },
+];
