@@ -32,7 +32,7 @@ export default function Welcome() {
   const go = () => {
     if (!ready) return;
     useStore.getState().updateProfile({ name: name.trim(), weeklyGoal: goal });
-    // Having a name opens Home (src/lib/routes.ts). Opening it here too would draw it twice.
+    router.replace("/");
   };
 
   if (choosing) {
@@ -98,9 +98,10 @@ export default function Welcome() {
 
 /** Opens the demo. It stands apart from the ways to sign in, because it isn't one of them. */
 function TryDemo() {
+  const router = useRouter();
   const text = useSignInText();
-  // On the website the page loads again. In the app, the demo has a name, so Home opens by itself.
-  const open = () => void enterDemo();
+  // On the website the page loads again. In the app, Home opens with the demo in it.
+  const open = () => void enterDemo().then(() => Platform.OS !== "web" && router.replace("/"));
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Try the demo" onPress={open} style={({ pressed }) => [s.demo, pressed && { opacity: 0.75 }]}>
       <Icon name="play-circle-outline" size={24} color={colors.accent} />

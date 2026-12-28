@@ -35,7 +35,7 @@ export default function Reset() {
     return () => clearTimeout(again);
   }, [opened, router]);
 
-  const signIn = () => router.replace(useStore.getState().accountEmail ? "/account?mode=again" : "/account?mode=signin");
+  const signIn = () => router.replace("/account?mode=signin");
   const submit = async () => {
     if (busy) return;
     const wrong = link ? checkForm("a@b.co", password, true) : checkForm(email, "not asked", false);
