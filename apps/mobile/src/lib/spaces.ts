@@ -7,6 +7,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { Platform, Share } from "react-native";
 import { create } from "zustand";
 import { forgetPhotos, loadPosts, type SharedPost } from "./posts";
+import { isDemo } from "./demoMode";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
 import { flush } from "./sync";
 
@@ -88,6 +89,7 @@ export function explainSpace(error: { message: string; code?: string }): string 
 }
 
 async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (isDemo()) throw new SpaceProblem("Spaces are for real workouts, so they aren't part of the demo.");
   if (!supabase) throw new SpaceProblem("Spaces need Inko's online account, which isn't set up yet.");
   try {
     await ensureLogin();

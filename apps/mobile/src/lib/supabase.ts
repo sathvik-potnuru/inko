@@ -2,6 +2,7 @@ import { createClient, isAuthRetryableFetchError, type SupabaseClient, type Supa
 import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
 import { useStore } from "../store";
+import { isDemo } from "./demoMode";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 // The publishable (anon) key. It's safe in the app because row-level security
@@ -30,6 +31,27 @@ export const supabase: SupabaseClient | null = connect({
 export function temporaryClient(): SupabaseClient | null {
   return connect({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "inko-signing-in" });
 }
+
+let demo: SupabaseClient | null = null;
+
+/**
+ * The demo's own guest login, which voice needs. It has its own place in storage,
+ * so the demo can't replace or end the login of someone who uses Inko for real on
+ * this device. It's kept, so trying the demo twice doesn't make two guests.
+ */
+function demoClient(): SupabaseClient | null {
+  demo ??= connect({
+    storage: Platform.OS === "web" ? undefined : Storage,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false,
+    storageKey: "inko-demo",
+  });
+  return demo;
+}
+
+/** The client whose login voice uses. */
+const loginClient = () => (isDemo() ? demoClient() : supabase);
 
 /**
  * The client for signing in with Google, on the website. The person leaves for
@@ -77,7 +99,8 @@ export interface Login {
   token: string;
 }
 
-let signingIn: Promise<Login> | null = null;
+/** One sign-in at a time for each client. */
+const signingIn = new Map<SupabaseClient, Promise<Login>>();
 
 /**
  * Finds this phone's login, or signs in as a guest if there has never been one.
@@ -90,9 +113,11 @@ let signingIn: Promise<Login> | null = null;
  * @throws if Supabase can't be reached
  */
 export async function ensureLogin(): Promise<Login | null> {
-  if (!supabase) return null;
-  signingIn ??= findOrMakeLogin(supabase).finally(() => (signingIn = null));
-  return signingIn;
+  const client = loginClient();
+  if (!client) return null;
+  const going = signingIn.get(client) ?? findOrMakeLogin(client).finally(() => signingIn.delete(client));
+  signingIn.set(client, going);
+  return going;
 }
 
 async function findOrMakeLogin(client: SupabaseClient): Promise<Login> {
@@ -114,8 +139,9 @@ async function findOrMakeLogin(client: SupabaseClient): Promise<Login> {
  * @returns null if there is nothing to renew
  */
 export async function renewToken(): Promise<string | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase.auth.refreshSession();
+  const client = loginClient();
+  if (!client) return null;
+  const { data, error } = await client.auth.refreshSession();
   if (error && isAuthRetryableFetchError(error)) throw error;
   return data.session?.access_token ?? null;
 }

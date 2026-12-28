@@ -7,6 +7,7 @@ import { Ring } from "../../components/charts";
 import { PostWorkout } from "../../components/PostWorkout";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
+import { useDemo } from "../../lib/demoMode";
 import { wordsIn } from "../../lib/greetings";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
@@ -32,6 +33,7 @@ export default function WorkoutDetail() {
   const pageStyle = usePageStyle();
   const insets = useSafeAreaInsets();
   const workouts = useStore((s) => s.workouts);
+  const demo = useDemo((st) => st.on);
   const unit = useStore((s) => s.profile.unit);
   const language = useStore((s) => s.language);
   const workout = workouts.find((w) => w.id === id);
@@ -104,9 +106,12 @@ export default function WorkoutDetail() {
                 </Card>
               ) : null}
             </View>
-            <Section title="Share it" fill={false}>
-              <PostWorkout workoutId={workout.id} />
-            </Section>
+            {/* A made-up workout must not reach real people. */}
+            {demo ? null : (
+              <Section title="Share it" fill={false}>
+                <PostWorkout workoutId={workout.id} />
+              </Section>
+            )}
             {prs.length > 0 ? (
               <Section title="New PRs" fill={false} style={{ gap: space.sm }}>
                 {prs.map((pr, i) => (

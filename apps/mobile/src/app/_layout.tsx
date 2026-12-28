@@ -4,12 +4,13 @@ import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { DemoFrame, DemoGuide } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
 import { fontFiles, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
-import { boot } from "../db/persist";
+import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
@@ -36,7 +37,7 @@ export default function RootLayout() {
   }, [scheme, choice]);
 
   useEffect(() => {
-    boot().then(
+    start().then(
       () => setState("ready"),
       (e: unknown) => setState(e instanceof Error ? e : new Error(String(e))),
     );
@@ -69,17 +70,20 @@ export default function RootLayout() {
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {/* A new key redraws every screen in the new colours. */}
       <Fragment key={scheme}>
-        <Shell>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
-            <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
-            <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
-            <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
-          </Stack>
-        </Shell>
+        <DemoFrame>
+          <Shell>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
+              <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
+              <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
+              <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
+            </Stack>
+          </Shell>
+        </DemoFrame>
         <Keypad />
         <DemoHost />
+        <DemoGuide />
         <DialogHost />
       </Fragment>
     </PhoneFrame>
