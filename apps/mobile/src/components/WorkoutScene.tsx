@@ -42,7 +42,7 @@ export function WorkoutScene({ exerciseId, height, ready, sets }: Props) {
   const view = { x: 100 - width / scale / 2, y: BOTTOM - height / scale, w: width / scale, h: height / scale };
   // In dark it fades into the page. In light it's a dark picture with round corners.
   const dark = isDark();
-  const [near, middle, far] = art.tile;
+  const far = dark ? colors.bg : art.tile[2];
   return (
     <View style={[s.scene, !dark && s.framed, { height }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {ready && width > 0 ? (
@@ -56,8 +56,8 @@ export function WorkoutScene({ exerciseId, height, ready, sets }: Props) {
           <Svg width={width} height={height} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}>
             <Defs>
               <RadialGradient id={`${id}light`} cx="50%" cy="42%" rx="56%" ry="58%">
-                <Stop offset="0" stopColor={near} />
-                <Stop offset="0.5" stopColor={middle} stopOpacity={dark ? 0.85 : 1} />
+                <Stop offset="0" stopColor={colors.spot} />
+                <Stop offset="0.5" stopColor={colors.spotEdge} stopOpacity={dark ? 0.85 : 1} />
                 <Stop offset="1" stopColor={far} stopOpacity={dark ? 0 : 1} />
               </RadialGradient>
               <RadialGradient id={`${id}pool`} cx="50%" cy="50%" r="50%">

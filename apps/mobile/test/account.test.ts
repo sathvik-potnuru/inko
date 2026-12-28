@@ -433,7 +433,7 @@ describe("logging out", () => {
   });
 
   it("keeps this phone's own settings, here and when signing in", async () => {
-    const own = { theme: "dark", speakReplies: false, voice: "female", doubleCheck: false } as const;
+    const own = { theme: "dark", looks: { light: "nord", dark: { bg: "#1D1D1D", text: "#FFFFFF", accent: "#339CFF" } }, speakReplies: false, voice: "female", doubleCheck: false } as const;
     useStore.setState(own);
     expect(await logOut()).toBe("done");
     expect(state()).toMatchObject(own);

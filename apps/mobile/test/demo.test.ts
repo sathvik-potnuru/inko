@@ -4,6 +4,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { INKO_LOOKS } from "../src/lib/themes";
 import type { Routine, Workout } from "../src/lib/types";
 
 process.env.EXPO_PUBLIC_SUPABASE_URL = "https://inko.supabase.co";
@@ -127,6 +128,18 @@ describe("the demo in the installed app", () => {
     fake.swept = 0;
   });
 
+  it("starts in the phone's theme, and gives it back from the database after another was tried", async () => {
+    const looks = { light: "nord", dark: { bg: "#1D1D1D", text: "#FFFFFF", accent: "#339CFF" } } as const;
+    useStore.setState({ looks });
+    await settle();
+    await enterDemo();
+    expect(useStore.getState().looks).toEqual(looks);
+    useStore.setState({ looks: { light: "gruvbox", dark: "dracula" } });
+    await settle();
+    await leaveDemo();
+    expect(useStore.getState().looks).toEqual(looks);
+  });
+
   it("changes nothing on the phone and sends nothing, whatever people do in it", async () => {
     const before = everything();
     await enterDemo();
@@ -242,13 +255,14 @@ describe("the demo on the website", () => {
   it("keeps the language picked on the welcome page", async () => {
     const assign = at("/welcome");
     await start();
-    useStore.setState({ language: "hi", theme: "dark" });
+    const looks = { light: "inko", dark: "dracula" } as const;
+    useStore.setState({ language: "hi", theme: "dark", looks });
     await enterDemo();
     expect(assign).toHaveBeenCalledWith("/demo");
     at("/demo");
-    useStore.setState({ language: null, theme: "auto" });
+    useStore.setState({ language: null, theme: "auto", looks: INKO_LOOKS });
     await start();
-    expect(useStore.getState()).toMatchObject({ language: "hi", theme: "dark" });
+    expect(useStore.getState()).toMatchObject({ language: "hi", theme: "dark", looks });
   });
 
   it.each(["/welcome", "/account", "/google", "/reset", "/account/"])("ends when someone opens %s", async (page) => {
