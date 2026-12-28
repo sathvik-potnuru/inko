@@ -416,6 +416,7 @@ export interface Everything {
   proteinGoal: number | null;
   plan: object | null;
   planDraft: object | null;
+  reminders: object;
 }
 
 /**
@@ -452,6 +453,7 @@ export async function replaceAll(db: Db, data: Everything): Promise<void> {
     await saveState(inside, "hands_free", data.handsFree ? "1" : null);
     await saveState(inside, "account_email", data.accountEmail);
     await saveState(inside, "injuries", JSON.stringify(data.injuries));
+    await saveState(inside, "reminders", JSON.stringify(data.reminders));
     await saveState(inside, "custom_exercises", JSON.stringify(data.customExercises));
   });
 }

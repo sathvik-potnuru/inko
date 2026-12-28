@@ -53,7 +53,15 @@
           "cameraPermission": "Inko uses the camera when you take a photo for a post or of your workout plan."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#F2E2C0",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "scheme": "inko",
     "backgroundColor": "#000000",

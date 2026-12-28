@@ -5,6 +5,7 @@ import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
+import { ReminderCard } from "../../components/ReminderCard";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
 import { formatRest } from "../../lib/format";
@@ -13,6 +14,7 @@ import { useDemo } from "../../lib/demoMode";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
+import { canRemind } from "../../lib/notifications";
 import { confirm, notify } from "../../lib/platform";
 import { hush, say, unlockSpeaker } from "../../lib/speak";
 import { daysThisWeek, finished, weekStreak } from "../../lib/stats";
@@ -215,6 +217,7 @@ export default function Me() {
         </PinCard>
       ),
     },
+    canRemind && !demo && { id: "reminders", wideOnPhone: true, view: <ReminderCard /> },
     !short && { id: "picture", tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
     voiceAvailable && {
       id: "voice",

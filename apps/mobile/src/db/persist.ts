@@ -13,6 +13,7 @@ import { parseCustomExercises } from "../lib/exercises";
 import { parseInjuries } from "../lib/injuries";
 import { sweepPhotos } from "../lib/photos";
 import { parsePlan } from "../lib/plan";
+import { parseReminders } from "../lib/reminders";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
 import type { DayLog, Post, Routine, Workout } from "../lib/types";
@@ -117,6 +118,7 @@ function persistChanges(db: repo.Db): () => void {
     if (s.speakReplies !== prev.speakReplies) write(db, (d) => repo.saveState(d, "speak_replies", s.speakReplies ? "on" : "off"));
     if (s.voice !== prev.voice) write(db, (d) => repo.saveState(d, "voice", s.voice));
     if (s.doubleCheck !== prev.doubleCheck) write(db, (d) => repo.saveState(d, "double_check", s.doubleCheck ? "on" : "off"));
+    if (s.reminders !== prev.reminders) write(db, (d) => repo.saveState(d, "reminders", JSON.stringify(s.reminders)));
     if (s.rest !== prev.rest) write(db, (d) => repo.saveState(d, "rest", s.rest ? JSON.stringify(s.rest) : null));
     if (s.routineDraft !== prev.routineDraft) {
       write(db, (d) => repo.saveState(d, "routine_draft", s.routineDraft ? JSON.stringify(s.routineDraft) : null));
@@ -183,6 +185,7 @@ async function loadStore(db: repo.Db) {
     speakReplies: data.state.speak_replies !== "off",
     voice: data.state.voice === "female" ? "female" : "male",
     doubleCheck: data.state.double_check !== "off",
+    reminders: parseReminders(data.state.reminders),
     rest: data.state.rest ? JSON.parse(data.state.rest) : null,
     routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
   });

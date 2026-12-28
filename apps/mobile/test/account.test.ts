@@ -230,7 +230,7 @@ vi.mock("expo-sqlite", () => ({
   },
 }));
 
-const { boot, replaceAll } = await import("../src/db/persist");
+const { boot, reload, replaceAll } = await import("../src/db/persist");
 const { checkForm, createAccount, deleteMyAccount, logOut, signIn, signInAgain } = await import("../src/lib/account");
 const { download } = await import("../src/lib/download");
 const { finishGoogle, startGoogle } = await import("../src/lib/google");
@@ -463,6 +463,18 @@ describe("logging out", () => {
     expect(cloud.sessions.has("main")).toBe(true);
     expect(await logOut(true)).toBe("done");
     expect(names()).toEqual([]);
+  });
+
+  it("clears the reminders for good, and signing in keeps them", async () => {
+    ravi();
+    const reminders = { on: true, days: [0, 3], time: 390, goal: false };
+    useStore.setState({ reminders });
+    await signIn("ravi@example.com", "correct horse", true);
+    await reload();
+    expect(state().reminders).toEqual(reminders);
+    await logOut();
+    await reload(); // What a restart would show.
+    expect(state().reminders.on).toBe(false);
   });
 
   it("keeps this phone's own settings, here and when signing in", async () => {

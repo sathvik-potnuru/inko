@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GREETINGS, wordsIn } from "../src/lib/greetings";
+import { REMINDER_TEXT } from "../src/lib/reminderText";
 import { VOICE_TEXT, type ReplyLang } from "../src/lib/voiceText";
 
 // Without the full stop "।", which Bengali, Punjabi and Odia share with Hindi.
@@ -74,6 +75,19 @@ describe("voice replies", () => {
   });
 });
 
+describe("reminders", () => {
+  it.each(LANGS)("%s has every one in its own script, with its numbers", (lang) => {
+    const t = REMINDER_TEXT[lang];
+    const all = [t.train, t.goal(1), t.goal(4), t.progress(2, 4), t.weeklyGoal, t.left(3), t.lastDay];
+    const own = lang === "en" ? null : SCRIPT[lang];
+    const others = Object.values(SCRIPT).filter((script) => script !== own);
+    expect(all.filter((text) => others.some((script) => script.test(text)) || (own !== null && !own.test(text)))).toEqual([]);
+    expect(t.goal(4)).toContain("4");
+    expect(t.progress(2, 5)).toMatch(/2.*5|5.*2/);
+    expect(t.left(3)).toMatch(/3.*3/);
+  });
+});
+
 /** Common Hindi and Telugu words that would show up if someone typed them in English letters. */
 const ROMANISED =
   /\b(hai|hain|kya|kitne|kitna|karo|kiya|nahi|nahin|bolo|batao|achh?a|badhiya|shuru|yaad|pehl[ae]|phir|gaya|gaye|hafte|aaj|chalo|shabash|samajh|sunai|tumhara|namaste|cheppu|chesav|chesanu|enni|ledu|ayyindi|namaskaram)\b/i;
@@ -109,7 +123,7 @@ it("never gives Inko a gender in Marathi or Punjabi either", () => {
 
 /** Words shown whatever the language is must be English. A Hindi "Great work!" was once shown to everyone. */
 it("shows no Indian script outside the files that choose by language", () => {
-  const byLanguage = /lib\/(voiceText|moreVoiceText|signInText|resetText|greetings|voice|injuries|guide)\.ts:/;
+  const byLanguage = /lib[\\/](voiceText|moreVoiceText|signInText|resetText|reminderText|greetings|voice|injuries|guide)\.ts:/;
   expect(linesWith(/[\u0900-\u0D7F]/).filter((line) => !byLanguage.test(line))).toEqual([]);
 });
 

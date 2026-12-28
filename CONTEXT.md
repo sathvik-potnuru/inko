@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 28 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode). Branch: `phone-app`.
+Last updated 28 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode, Android app, reminders). Branch: `phone-app`.
 
 ---
 
@@ -120,6 +120,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | 52 | Body and food | Body weight, waist, body fat, muscle, calories, protein and water, one row a day (`src/app/log.tsx`, `src/lib/dayLog.ts`, `..._day_logs.sql`). **Private:** synced for its owner, deleted with the account, never in a space. Numbers are shown without saying if they're good or bad, and the protein goal is the person's own choice, kept on the phone. |
 | 53 | Show or tell Inko | One page, `src/app/scan.tsx`, for four things: a **meal** (photo, voice or typed), a **body report** (photo), a **gym machine** (photo) and a **new routine** (voice or typed). Photos are read by **gemma4** on Sarvam's Token Factory (`apps/api/src/sarvam/photos.ts`), because Document AI only reads text. Routines are read by 105B. **Nothing is saved until the person has looked at it.** Meals are always estimates with a range, and Inko never says if food is good or bad. Only the day's totals are kept, not each meal. Report numbers are copied, never worked out, except muscle in kg, which becomes a percentage. A machine Inko isn't sure of is shown as "may be". A routine opens in the editor; an exercise that isn't recognised is named, not guessed, and a number nobody said is dropped. 5 photos a day each and 200 for everyone (`USER_PHOTO_LIMIT`, `TOTAL_PHOTO_LIMIT`), about ₹0.20 each; spoken meals and routines count as voice commands. We don't keep the photos. The pictures are our own SVGs (`components/ScanArt.tsx`). **How well gemma4 does on real photos isn't measured yet.** |
 | 54 | Demo | **Try the demo** on Welcome, or the link `/demo`: a made-up person's gym with 8 weeks of workouts (`src/lib/sampleGym.ts`) and a guide with five things to try (`src/lib/guide.ts`, `components/DemoBar.tsx`). It's a **separate mode, before sign-in**: nothing is saved, uploaded or carried over (`src/lib/demoMode.ts`, `demo.ts`). On the website it never opens the real database; a refresh starts it again. Voice is real, with its own guest login and the usual limits. Account, spaces and sharing are hidden. A step is ticked when it was really done, never by tapping it. Anything new that saves, uploads or reaches other people must ask `isDemo()` first; `test/demo.test.ts` checks this. |
+| 55 | Reminders | **In the installed app only**, off until turned on in Me: the days, the time (5 AM to 11:30 PM), and the weekly goal. **The phone shows them by itself** (`expo-notifications`), so they need no server and work offline. One a day at most: on a chosen day "Time to train", and on another day only when the person has to train every day that's left to reach their weekly goal. A day that's trained, or has a workout in progress, has none. They're planned 14 days ahead and again after every change and each time Inko opens (`src/lib/reminders.ts`, `notifications.ts`), so someone who stops using Inko isn't reminded for ever. The settings stay on the phone and logging out clears them. Android may show one a few minutes late, because we don't ask for exact alarms. The words are in all 11 languages (`src/lib/reminderText.ts`). |
 
 ## App layout
 
@@ -143,7 +144,7 @@ screen and can be shrunk to a bar above the tabs.
 | Show Inko | Read a meal, a body report, a machine or a spoken routine, then check it before saving. Opened from Progress (meal, report) and Train (machine, routine) |
 | Body and food | One day's calories, protein, water, weight and measurements. Step back to change or clear an earlier day |
 | Progress | "How you're doing", food today, body weight, stat tiles, weekly volume chart, month calendar with the streak, sets per muscle, recent PRs, workout history |
-| Me | Name, weekly goal, injuries, spoken replies on or off, male or female voice, double-check on or off, language, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
+| Me | Name, weekly goal, injuries, spoken replies on or off, male or female voice, double-check on or off, reminders (installed app), language, light or dark, kg or lb, default rest time, account (create, sign in, log out), sync status, delete my data |
 
 ---
 
@@ -157,7 +158,7 @@ screen and can be shrunk to a bar above the tabs.
 **App**
 - Voice for custom exercises, and a figure for them.
 - Confirming emails (needs our own email service). Signing in with a phone number.
-- Reminders and buddy alerts.
+- Buddy alerts, and a notification when the rest timer ends in the background. Someone else's phone can't be told without a server that sends notifications (Firebase).
 - Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
 - Supersets, plate calculator, warm-up calculator.
 
