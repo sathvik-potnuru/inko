@@ -178,6 +178,16 @@ function nudge(hex: string, towards: string, ok: (hex: string) => boolean): stri
   return towards;
 }
 
+/** Makes a dark colour as bright as its hue can be, in small steps, before any white goes in. So dark violet becomes violet and not grey. */
+function brighten(hex: string, ok: (hex: string) => boolean): string {
+  const { h, s, v } = toHsv(hex);
+  for (let step = 0; step <= 25; step++) {
+    const next = step === 0 ? hex : fromHsv({ h, s, v: v + ((1 - v) * step) / 25 });
+    if (ok(next)) return next;
+  }
+  return nudge(fromHsv({ h, s, v: 1 }), "#FFFFFF", ok);
+}
+
 /** Reads "#abc", "abc" or "AABBCC" as #RRGGBB. Null when it isn't a colour. */
 export function parseHex(text: string): string | null {
   const digits = text.trim().replace(/^#/, "");
@@ -240,7 +250,8 @@ export function buildTheme(scheme: Scheme, picks: Picks): BuiltTheme {
   const readable = (hex: string, ...on: string[]) => nudge(hex, away, (c) => on.every((under) => contrast(c, under) >= 4.5));
   const onCard = (hex: string) => readable(hex, bg, card);
 
-  const accent = onCard(picks.accent);
+  const strong = (c: string) => contrast(c, bg) >= 4.5 && contrast(c, card) >= 4.5;
+  const accent = isDark ? brighten(picks.accent, strong) : onCard(picks.accent);
   const success = onCard(base.success);
   const danger = onCard(base.danger);
   const muscles = Object.fromEntries(Object.entries(isDark ? darkMuscles : lightMuscles).map(([id, hex]) => [id, onCard(hex)]));
@@ -322,16 +333,16 @@ export function parseLooks(saved: string | null | undefined): Looks {
   }
 }
 
-/** Colours to tap instead of using the sliders. Each one suits its mode. */
+/** Colours to tap instead of dragging: one row of six. Each one suits its mode. */
 export const SWATCHES: Record<Scheme, Record<PickName, readonly string[]>> = {
   dark: {
-    accent: ["#F2E2C0", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7", "#6FD3E8", "#8FD694"],
-    bg: ["#000000", "#1D1D1D", "#1A1B26", "#1E1E2E", "#13231C", "#2A1A1F", "#2B2118", "#2E3440"],
+    accent: ["#F2E2C0", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7"],
+    bg: ["#000000", "#1D1D1D", "#1A1B26", "#1E1E2E", "#13231C", "#2A1A1F"],
     text: ["#FFFFFF", "#F6F6F8", "#F2E2C0", "#EBDBB2", "#CDD6F4", "#D5E8DC"],
   },
   light: {
-    accent: ["#6B5524", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66", "#3A741B", "#1F1F1F"],
-    bg: ["#FFFFFF", "#FFFBEB", "#FBF1C7", "#EFF1F5", "#EAF4EE", "#FBEFF2", "#F1ECFA", "#ECEFF4"],
+    accent: ["#6B5524", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66"],
+    bg: ["#FFFFFF", "#FFFBEB", "#FBF1C7", "#EFF1F5", "#EAF4EE", "#FBEFF2"],
     text: ["#000000", "#0D0D0F", "#3C3836", "#2E3440", "#2B2140", "#1C3328"],
   },
 };

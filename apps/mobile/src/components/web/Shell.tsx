@@ -59,7 +59,7 @@ function BottomBar({ path }: { path: string }) {
               <View ref={p.href === "/progress" ? guideRef("progress") : undefined}>
                 <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
               </View>
-              <Text style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
+              <Text steady style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
                 {p.label}
               </Text>
             </Pressable>
@@ -80,10 +80,10 @@ function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
     <View role="navigation" style={[s.side, small && s.sideSmall]}>
       <View style={[s.logo, small && { paddingHorizontal: 0 }]} accessible accessibilityRole="image" accessibilityLabel="inko">
         <View style={{ alignItems: "center" }}>
-          <Text style={s.logoText}>ı</Text>
+          <Text brand style={s.logoText}>ı</Text>
           <View style={s.logoDot} />
         </View>
-        {small ? null : <Text style={[s.logoText, { marginLeft: 1.5 }]}>nko</Text>}
+        {small ? null : <Text brand style={[s.logoText, { marginLeft: 1.5 }]}>nko</Text>}
       </View>
       {PAGES.map((p) => (
         <MenuLink key={p.label} {...p} small={small} on={isOn(p, path)} />

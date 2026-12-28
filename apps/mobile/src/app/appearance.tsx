@@ -1,20 +1,21 @@
 /**
- * Appearance: light or dark, a ready-made theme, or your own colours.
+ * Appearance: light or dark, a theme, your own colours, and the font.
  *
- * A ready-made theme is used as soon as it's tapped. Your own colours show in a
- * small sample first and are used on Save, because a new theme redraws every
- * screen, which is too slow to do while a slider moves.
+ * A new theme redraws every screen, which is too slow to do while a finger is
+ * dragging. So a colour shows in a small sample in its own panel, and the app
+ * changes when the panel closes.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, useColorScheme, View } from "react-native";
-import { create } from "zustand";
 import { BackHeader } from "../components/BackHeader";
 import { ColorPicker } from "../components/ColorPicker";
+import { loadFont } from "../components/fonts";
+import { MenuItem, PillMenu } from "../components/PillMenu";
 import { Text } from "../components/Text";
-import { Button, Chip, Icon, Screen } from "../components/ui";
-import { Cell, Grid, Section } from "../components/web/Grid";
+import { Button, Icon, Screen } from "../components/ui";
 import { useLayout } from "../lib/layout";
-import { buildTheme, lookName, picksOf, presetsFor, SWATCHES, themeFor, type BuiltTheme, type Look, type PickName, type Picks, type Scheme } from "../lib/themes";
+import { FONT_SIZES, FONT_STYLES, FONTS, INKO_LETTERING, sized, type FontId, type Lettering } from "../lib/lettering";
+import { buildTheme, lookName, presetsFor, SWATCHES, themeFor, type BuiltTheme, type Look, type PickName, type Scheme } from "../lib/themes";
 import { useStore } from "../store";
 import { colors, font, isDark, radius, space, themedStyles, type ThemeChoice } from "../theme";
 
@@ -26,194 +27,322 @@ const MODES: { id: ThemeChoice; label: string }[] = [
 
 const PICKS: { id: PickName; label: string; hint: string }[] = [
   { id: "accent", label: "Accent", hint: "The main button and the current set" },
-  { id: "bg", label: "Background", hint: "Behind everything" },
+  { id: "bg", label: "Background", hint: "The colour behind everything" },
   { id: "text", label: "Text", hint: "Words and numbers" },
 ];
 
-/**
- * Colours that aren't saved yet. Kept outside the page, because changing the
- * theme draws the page again from the start and would lose them.
- */
-const useDrafts = create<Partial<Record<Scheme, Picks>>>(() => ({}));
+/** Where the page was scrolled to when a change drew it again, so it doesn't jump to the top. */
+let returnTo = 0;
 
 export default function AppearancePage() {
   const choice = useStore((st) => st.theme);
   const looks = useStore((st) => st.looks);
+  const lettering = useStore((st) => st.lettering);
   const phone = useColorScheme() === "light" ? "light" : "dark";
   const scheme: Scheme = isDark() ? "dark" : "light";
   const look = looks[scheme];
   const own = looks.own?.[scheme];
-  const saved = picksOf(look, scheme);
-  const draft = useDrafts((st) => st[scheme]);
-  const picks = draft ?? saved;
-  const [open, setOpen] = useState<PickName | null>("accent");
+  const layout = useLayout();
+  const small = layout === "app" || layout === "narrow";
+
+  const [startAt] = useState(() => {
+    const y = returnTo;
+    returnTo = 0;
+    return y;
+  });
+  const scrolled = useRef(startAt);
+  const change = (patch: Partial<Parameters<typeof useStore.setState>[0]>) => {
+    returnTo = scrolled.current;
+    useStore.setState(patch);
+  };
 
   const wear = (next: Look) => {
-    useDrafts.setState({ [scheme]: undefined });
     const now = useStore.getState().looks;
-    useStore.setState({ looks: { ...now, [scheme]: next, ...(typeof next === "string" ? null : { own: { ...now.own, [scheme]: next } }) } });
+    change({ looks: { ...now, [scheme]: next, ...(typeof next === "string" ? null : { own: { ...now.own, [scheme]: next } }) } });
   };
-  // Untouched colours show the theme as it really is. Inko's own isn't worked out from three colours.
-  const built = draft ? buildTheme(scheme, draft) : themeFor(scheme, look);
+  const write = (patch: Partial<Lettering>) => change({ lettering: { ...useStore.getState().lettering, ...patch } });
 
-  const layout = useLayout();
-  /** A phone can't fit the sample above the sliders, so there it goes inside the colour that's open. */
-  const small = layout === "app" || layout === "narrow";
-  const sample = (
-    <View style={{ gap: space.sm }}>
-      <Sample theme={built} short={small && open !== null} />
-      {draft && built.adjusted.length > 0 ? (
-        <View style={s.note} accessibilityLiveRegion="polite">
-          <Icon name="information-circle-outline" size={18} color={colors.textMuted} />
-          <Text style={[font.small, { flex: 1 }]}>{explain(built.adjusted, scheme)}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
+  const current = themeFor(scheme, look);
+  const changed = look !== "inko" || JSON.stringify(lettering) !== JSON.stringify(INKO_LETTERING);
 
   return (
-    <Screen header={<BackHeader title="Appearance" home="/me" />}>
-      <Grid>
-        <Cell wide={6} medium={12}>
-          <Section title="Light or dark" fill={false} style={{ gap: space.md }}>
-            <View style={s.row}>
-              {MODES.map((m) => (
-                <Chip key={m.id} raised label={m.label} active={choice === m.id} onPress={() => useStore.setState({ theme: m.id })} />
-              ))}
-            </View>
-            {choice === "auto" ? <Text style={font.small}>Follows this device, which is {phone} now.</Text> : null}
-          </Section>
-          <Section title={scheme === "dark" ? "Dark themes" : "Light themes"} fill={false} style={{ gap: space.md }}>
-            <View style={s.tiles} accessibilityRole="radiogroup">
-              {presetsFor(scheme).map((p) => (
-                <ThemeTile key={p.id} name={lookName(p.id, scheme)} theme={themeFor(scheme, p.id)} on={look === p.id} onPress={() => wear(p.id)} />
-              ))}
-              {own ? <ThemeTile name="Your own" theme={themeFor(scheme, own)} on={typeof look !== "string"} onPress={() => wear(own)} /> : null}
-            </View>
-            <Text style={font.small}>
-              {scheme === "dark" ? "Light has its own theme. Tap Light above to choose it." : "Dark has its own theme. Tap Dark above to choose it."}
-            </Text>
-          </Section>
-        </Cell>
-        <Cell wide={6} medium={12}>
-          <Section title="Your own colours" fill={false} style={{ gap: space.md }}>
-            {small && open ? null : sample}
-            <View>
-              {PICKS.map((p) => (
-                <View key={p.id} style={s.pick}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${p.label}, ${picks[p.id]}`}
-                    aria-expanded={open === p.id}
-                    onPress={() => setOpen(open === p.id ? null : p.id)}
-                    style={({ pressed }) => [s.pickHead, pressed && { opacity: 0.7 }]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[font.body, { fontWeight: "700" }]}>{p.label}</Text>
-                      <Text style={font.small}>{p.hint}</Text>
-                    </View>
-                    <View style={[s.dot, { backgroundColor: picks[p.id] }]} />
-                    <Text style={s.code}>{picks[p.id]}</Text>
-                    <Icon name={open === p.id ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
-                  </Pressable>
-                  {open === p.id ? (
-                    <View style={{ paddingBottom: space.lg, gap: space.md }}>
-                      {small ? sample : null}
-                      <ColorPicker
-                        label={p.label}
-                        value={picks[p.id]}
-                        swatches={SWATCHES[scheme][p.id]}
-                        // Read again here: two quick moves can come before the page is drawn.
-                        onChange={(hex) => useDrafts.setState((st) => ({ [scheme]: { ...(st[scheme] ?? saved), [p.id]: hex } }))}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-            <Button variant="primary" label={draft ? "Save my colours" : "Change a colour to save"} disabled={!draft} onPress={() => draft && wear(draft)} />
-            {draft ? <Button variant="ghost" label="Undo changes" onPress={() => useDrafts.setState({ [scheme]: undefined })} /> : null}
-            {!draft && look !== "inko" ? <Button variant="ghost" label="Reset to Inko" onPress={() => wear("inko")} /> : null}
-          </Section>
-        </Cell>
-      </Grid>
+    <Screen header={<BackHeader title="Appearance" hint="The colours and letters you see in Inko" home="/me" />} startAt={startAt} onScrollTo={(y) => (scrolled.current = y)}>
+      <View style={s.page}>
+        <Row title="Light or dark" hint={choice === "auto" ? `Follows this device, which is ${phone} now` : "Auto follows this device"} below={small}>
+          <View style={s.modes} accessibilityRole="radiogroup">
+            {MODES.map((m) => (
+              <Mode key={m.id} label={m.label} on={choice === m.id} left={themeFor(m.id === "dark" ? "dark" : "light", looks[m.id === "dark" ? "dark" : "light"])} right={m.id === "auto" ? themeFor("dark", looks.dark) : null} onPress={() => change({ theme: m.id })} />
+            ))}
+          </View>
+        </Row>
+
+        <Text style={s.group} accessibilityRole="header">
+          Colours for {scheme}
+        </Text>
+        <Row title="Theme" hint={`Start with one, then change its colours. ${scheme === "dark" ? "Light" : "Dark"} has its own.`}>
+          <PillMenu label="Theme" value={lookName(look, scheme)} before={<Letters theme={current} />}>
+            {(close) => (
+              <View accessibilityRole="radiogroup">
+                {presetsFor(scheme).map((p) => (
+                  <MenuItem
+                    key={p.id}
+                    label={lookName(p.id, scheme)}
+                    before={<Letters theme={themeFor(scheme, p.id)} />}
+                    on={look === p.id}
+                    onPress={() => {
+                      close();
+                      wear(p.id);
+                    }}
+                  />
+                ))}
+                {own ? (
+                  <MenuItem
+                    label="Your own"
+                    before={<Letters theme={themeFor(scheme, own)} />}
+                    on={typeof look !== "string"}
+                    onPress={() => {
+                      close();
+                      wear(own);
+                    }}
+                  />
+                ) : null}
+              </View>
+            )}
+          </PillMenu>
+        </Row>
+        {PICKS.map((p) => (
+          <Row key={p.id} title={p.label} hint={p.hint}>
+            <ColorPill pick={p.id} label={p.label} scheme={scheme} theme={current} onChange={wear} />
+          </Row>
+        ))}
+
+        <Text style={s.group} accessibilityRole="header">
+          Letters
+        </Text>
+        <Row title="Font" hint="Hindi and Telugu always use Noto Sans">
+          <FontPill value={lettering.font} onChange={(id) => write({ font: id })} />
+        </Row>
+        <Row title="Font style" hint="How heavy the letters are">
+          <PillMenu label="Font style" value={FONT_STYLES.find((x) => x.id === lettering.style)!.name} width={220}>
+            {(close) =>
+              FONT_STYLES.map((x) => (
+                <MenuItem
+                  key={x.id}
+                  label={x.name}
+                  on={lettering.style === x.id}
+                  onPress={() => {
+                    close();
+                    write({ style: x.id });
+                  }}
+                />
+              ))
+            }
+          </PillMenu>
+        </Row>
+        <Row title="Font size" hint="For all words and numbers">
+          <PillMenu label="Font size" value={FONT_SIZES.find((x) => x.id === lettering.size)!.name} width={220}>
+            {(close) =>
+              FONT_SIZES.map((x) => (
+                <MenuItem
+                  key={x.id}
+                  label={`${x.name} · ${Math.round(x.scale * 100)}%`}
+                  on={lettering.size === x.id}
+                  onPress={() => {
+                    close();
+                    write({ size: x.id });
+                  }}
+                />
+              ))
+            }
+          </PillMenu>
+        </Row>
+        {changed ? (
+          <Button
+            variant="ghost"
+            label="Reset to Inko"
+            style={{ alignSelf: "flex-start", marginTop: space.md, paddingHorizontal: 0 }}
+            onPress={() => change({ looks: { ...useStore.getState().looks, [scheme]: "inko" }, lettering: INKO_LETTERING })}
+          />
+        ) : null}
+      </View>
     </Screen>
   );
 }
 
-/** Says which colours Inko changed so that they can be read. */
-function explain(adjusted: PickName[], scheme: Scheme): string {
-  const parts = [
-    adjusted.includes("bg") && `A ${scheme} theme needs a ${scheme} background, so Inko made yours ${scheme === "dark" ? "darker" : "lighter"}.`,
-    adjusted.includes("text") && `Your text was hard to read, so Inko made it ${scheme === "dark" ? "lighter" : "darker"}.`,
-    adjusted.includes("accent") && `Your accent was hard to see, so Inko made it ${scheme === "dark" ? "lighter" : "darker"}.`,
-  ];
-  return parts.filter(Boolean).join(" ");
+/** A setting: its name and what it does on the left, and the control on the right. */
+function Row({ title, hint, below, children }: { title: string; hint: string; /** Puts a wide control under the words. */ below?: boolean; children: ReactNode }) {
+  return (
+    <View style={[s.row, below && { flexDirection: "column", alignItems: "stretch" }]}>
+      <View style={!below && { flex: 1 }}>
+        <Text style={s.title}>{title}</Text>
+        <Text style={font.small}>{hint}</Text>
+      </View>
+      <View style={!below && { maxWidth: "58%" }}>{children}</View>
+    </View>
+  );
 }
 
-function ThemeTile({ name, theme, on, onPress }: { name: string; theme: BuiltTheme; on: boolean; onPress: () => void }) {
-  const c = theme.colors;
+/** A tiny page in a mode's own colours. Auto shows half of each. */
+function Mode({ label, on, left, right, onPress }: { label: string; on: boolean; left: BuiltTheme; right: BuiltTheme | null; onPress: () => void }) {
+  const half = ({ colors: c }: BuiltTheme) => (
+    <View style={[s.half, { backgroundColor: c.bg }]}>
+      <View style={[s.line, { width: "70%", backgroundColor: c.text }]} />
+      <View style={[s.line, { width: "45%", backgroundColor: c.textMuted }]} />
+      <View style={[s.button, { backgroundColor: c.accent }]} />
+    </View>
+  );
   return (
-    <Pressable accessibilityRole="radio" accessibilityLabel={name} aria-checked={on} onPress={onPress} style={({ pressed }) => [s.tile, pressed && { opacity: 0.75 }]}>
-      <View style={[s.picture, { backgroundColor: c.bg, borderColor: on ? colors.accent : colors.border }]}>
-        <View style={[s.line, { width: "60%", backgroundColor: c.text }]} />
-        <View style={[s.line, { width: "40%", backgroundColor: c.textMuted }]} />
-        <View style={[s.pill, { backgroundColor: c.accent }]} />
+    <Pressable accessibilityRole="radio" accessibilityLabel={label} aria-checked={on} onPress={onPress} style={({ pressed }) => [s.mode, pressed && { opacity: 0.75 }]}>
+      <View style={[s.picture, { borderColor: on ? colors.accent : colors.border }]}>
+        {half(left)}
+        {right ? half(right) : null}
       </View>
-      <View style={s.tileName}>
-        {on ? <Icon name="checkmark" size={16} color={colors.accent} /> : null}
-        <Text style={[font.small, on && { color: colors.text, fontWeight: "700" }]} numberOfLines={1}>
-          {name}
-        </Text>
+      <View style={s.modeName}>
+        {on ? <Icon name="checkmark" size={14} color={colors.accent} /> : null}
+        <Text style={[font.small, on && { color: colors.text, fontWeight: "700" }]}>{label}</Text>
       </View>
     </Pressable>
   );
 }
 
-/** A piece of a workout in colours that aren't in use yet, so it takes them from `theme` and not from theme.ts. */
-function Sample({ theme, short }: { theme: BuiltTheme; /** Leaves out the finished set. */ short: boolean }) {
-  const c = theme.colors;
+/** "Aa" in a theme's three colours. */
+function Letters({ theme: { colors: c } }: { theme: BuiltTheme }) {
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel="Sample of a workout in these colours" style={[s.sample, { backgroundColor: c.bg, borderColor: c.border }]}>
-      <Text style={{ color: c.text, fontSize: 17, fontWeight: "700" }}>Bench press</Text>
-      <Text style={{ color: c.textMuted, fontSize: 13 }}>Set 2 of 3 · last time 60 kg × 8</Text>
-      {short ? null : (
-        <View style={[s.set, { backgroundColor: c.card }]}>
-          <Text style={[s.setText, { color: c.textMuted }]}>60 kg · 8 reps</Text>
-          <View style={[s.tick, { backgroundColor: c.success }]}>
-            <Icon name="checkmark" size={16} color={c.onSuccess} />
+    <View style={[s.letters, { backgroundColor: c.bg, borderColor: colors.border }]} aria-hidden>
+      <Text style={{ color: c.accent, fontSize: 13, lineHeight: 17, fontWeight: "800" }}>A</Text>
+      <Text style={{ color: c.text, fontSize: 13, lineHeight: 17, fontWeight: "700" }}>a</Text>
+    </View>
+  );
+}
+
+/** One of the three colours. What it shows is always the colour in use, also when Inko had to change the one picked. */
+function ColorPill({ pick, label, scheme, theme, onChange }: { pick: PickName; label: string; scheme: Scheme; theme: BuiltTheme; onChange: (look: Look) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const size = useStore((st) => st.lettering.size);
+  const { bg, text, accent } = theme.colors;
+  const used = { bg, text, accent };
+  const built = draft ? buildTheme(scheme, { ...used, [pick]: draft }) : theme;
+  return (
+    <PillMenu
+      label={label}
+      value={used[pick]}
+      before={<View style={[s.dot, { backgroundColor: used[pick] }]} />}
+      onClose={() => {
+        setDraft(null);
+        // The colours as they can be read, so the codes on this page are never untrue.
+        const next = { bg: built.colors.bg, text: built.colors.text, accent: built.colors.accent };
+        if (draft && JSON.stringify(next) !== JSON.stringify(used)) onChange(next);
+      }}
+    >
+      {() => (
+        <View style={{ gap: space.md, padding: space.xs }}>
+          <ColorPicker label={label} value={draft ?? used[pick]} swatches={SWATCHES[scheme][pick]} onChange={setDraft} />
+          <Sample theme={built} />
+          {/* These two always take the same room. If they came and went, the panel would move under a finger that's dragging. */}
+          <View style={[s.note, { minHeight: 3 * sized(18, size) }]} accessibilityLiveRegion="polite">
+            <Icon name="information-circle-outline" size={18} color={colors.textMuted} />
+            <Text style={[font.small, { flex: 1 }]}>{explain(built, draft ? pick : null, scheme)}</Text>
           </View>
+          <Button small variant="outline" label="Undo" disabled={!draft} style={{ minHeight: 44 }} onPress={() => setDraft(null)} />
         </View>
       )}
-      <View style={[s.set, { backgroundColor: c.cardRaised }]}>
-        <Text style={[s.setText, { color: c.text, fontSize: 20 }]}>62.5 kg · 8 reps</Text>
-        <View style={[s.tick, { backgroundColor: c.accent }]}>
-          <Icon name="checkmark" size={16} color={c.onAccent} />
+    </PillMenu>
+  );
+}
+
+/** What will happen when the panel closes, and which colours Inko has to change so that they can be read. */
+function explain({ adjusted, colors: c }: BuiltTheme, picked: PickName | null, scheme: Scheme): string {
+  if (!picked || adjusted.length === 0) return "The whole app changes when you close this.";
+  const others = adjusted.filter((name) => name !== picked).map((name) => `${name === "bg" ? "background" : name} ${c[name]}`);
+  const also = others.length > 0 ? `So it can be read, Inko will also use ${others.join(" and ")}.` : "";
+  if (!adjusted.includes(picked)) return also;
+  const why = picked === "bg" ? `The ${scheme} theme needs a ${scheme} background.` : "That's too hard to see here.";
+  return `${why} Inko will use ${c[picked]}. ${also}`.trim();
+}
+
+function FontPill({ value, onChange }: { value: FontId; onChange: (id: FontId) => void }) {
+  /** Fonts whose files are here, so each name can be drawn in its own letters. */
+  const [here, setHere] = useState<FontId[]>([value]);
+  const [failed, setFailed] = useState<FontId | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  return (
+    <PillMenu
+      label="Font"
+      value={FONTS.find((f) => f.id === value)!.name}
+      onOpen={() => {
+        setFailed(null);
+        for (const f of FONTS) void loadFont(f.id).then((ok) => ok && alive.current && setHere((now) => (now.includes(f.id) ? now : [...now, f.id])));
+      }}
+    >
+      {(close) => (
+        <View accessibilityRole="radiogroup">
+          {FONTS.map((f) => (
+            <MenuItem
+              key={f.id}
+              label={f.name}
+              hint={failed === f.id ? "Couldn't load this font. Check your internet." : f.hint}
+              on={value === f.id}
+              onPress={() => {
+                void loadFont(f.id).then((ok) => {
+                  if (!alive.current) return;
+                  if (!ok) return setFailed(f.id);
+                  close();
+                  onChange(f.id);
+                });
+              }}
+            >
+              <Text font={here.includes(f.id) ? f.id : undefined} style={{ color: colors.text, fontSize: 17, fontWeight: "600" }}>
+                {f.name}
+              </Text>
+            </MenuItem>
+          ))}
+        </View>
+      )}
+    </PillMenu>
+  );
+}
+
+/** A piece of a workout in colours that aren't in use yet, so it takes them from `theme` and not from theme.ts. */
+function Sample({ theme: { colors: c } }: { theme: BuiltTheme }) {
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel="Sample of a workout in these colours" style={[s.sample, { backgroundColor: c.bg, borderColor: c.border }]}>
+      <View style={[s.set, { backgroundColor: c.card }]}>
+        <Text style={{ flex: 1, color: c.text, fontSize: 16, fontWeight: "700" }}>60 kg · 8 reps</Text>
+        <View style={[s.tick, { backgroundColor: c.success }]}>
+          <Icon name="checkmark" size={16} color={c.onSuccess} />
         </View>
       </View>
       <View style={[s.main, { backgroundColor: c.accent }]}>
-        <Text style={{ color: c.onAccent, fontSize: 15, fontWeight: "700" }}>Next exercise</Text>
+        <Text style={{ color: c.onAccent, fontSize: 14, fontWeight: "700" }}>Next exercise</Text>
       </View>
     </View>
   );
 }
 
 const s = themedStyles(() => ({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  tile: { flexGrow: 1, flexBasis: "28%", maxWidth: "31.5%", gap: space.xs },
-  picture: { height: 84, padding: space.md, gap: 6, borderRadius: radius.md, borderWidth: 2 },
-  line: { height: 6, borderRadius: 3 },
-  pill: { height: 16, marginTop: "auto", borderRadius: 8 },
-  tileName: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 20 },
-  sample: { padding: space.lg, gap: space.sm, borderRadius: radius.md, borderWidth: 1 },
-  set: { flexDirection: "row", alignItems: "center", minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.md },
-  setText: { flex: 1, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  tick: { width: 30, height: 30, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  main: { minHeight: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  note: { flexDirection: "row", gap: space.sm },
-  pick: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  pickHead: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 60, paddingVertical: space.sm },
+  page: { width: "100%", maxWidth: 860, alignSelf: "center" },
+  group: { marginTop: 28, marginBottom: space.xs, color: colors.text, fontSize: 17, fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 76, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  title: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  modes: { flexDirection: "row", gap: space.md },
+  mode: { flexGrow: 1, flexBasis: 84, maxWidth: 130, gap: space.xs },
+  picture: { height: 72, flexDirection: "row", borderRadius: radius.md, borderWidth: 2, overflow: "hidden" },
+  half: { flex: 1, padding: 10, gap: 5 },
+  line: { height: 5, borderRadius: 3 },
+  button: { height: 12, marginTop: "auto", borderRadius: 6 },
+  modeName: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 20 },
+  letters: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: colors.textFaint },
-  code: { color: colors.text, fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  sample: { padding: space.sm, gap: space.sm, borderRadius: radius.md, borderWidth: 1 },
+  set: { flexDirection: "row", alignItems: "center", minHeight: 42, paddingHorizontal: space.md, borderRadius: radius.sm },
+  tick: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  main: { minHeight: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  note: { flexDirection: "row", gap: space.sm },
 }));

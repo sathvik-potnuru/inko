@@ -1,7 +1,7 @@
 /** Small building blocks shared by every screen. */
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode, Ref } from "react";
-import { Pressable, ScrollView, View, type HostInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { useRef, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Pressable, ScrollView, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
@@ -29,6 +29,8 @@ export function Screen({
   scroll = true,
   bottomSpace = 140,
   wholeWidth,
+  startAt = 0,
+  onScrollTo,
 }: {
   children: ReactNode;
   title?: string;
@@ -39,7 +41,12 @@ export function Screen({
   bottomSpace?: number;
   /** On the website, no limit on how wide the page gets. */
   wholeWidth?: boolean;
+  /** Opens scrolled this far down, for a page that was just drawn again. */
+  startAt?: number;
+  onScrollTo?: (y: number) => void;
 }) {
+  const scroller = useRef<ScrollViewInstance>(null);
+  const started = useRef(startAt === 0);
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const web = layout !== "app";
@@ -60,6 +67,14 @@ export function Screen({
   }
   return (
     <ScrollView
+      ref={scroller}
+      onScroll={onScrollTo && ((e) => onScrollTo(e.nativeEvent.contentOffset.y))}
+      scrollEventThrottle={32}
+      onContentSizeChange={() => {
+        if (started.current) return;
+        started.current = true;
+        scroller.current?.scrollTo({ y: startAt, animated: false });
+      }}
       style={styles.screen}
       contentContainerStyle={web ? [styles.webPage, { padding: sides }, wholeWidth && { maxWidth: "100%" }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
       keyboardShouldPersistTaps="handled"

@@ -4,6 +4,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { INKO_LETTERING } from "../src/lib/lettering";
 import { INKO_LOOKS } from "../src/lib/themes";
 import type { Routine, Workout } from "../src/lib/types";
 
@@ -130,14 +131,15 @@ describe("the demo in the installed app", () => {
 
   it("starts in the phone's theme, and gives it back from the database after another was tried", async () => {
     const looks = { light: "nord", dark: { bg: "#1D1D1D", text: "#FFFFFF", accent: "#339CFF" } } as const;
-    useStore.setState({ looks });
+    const lettering = { font: "lora", style: "bold", size: "large" } as const;
+    useStore.setState({ looks, lettering });
     await settle();
     await enterDemo();
-    expect(useStore.getState().looks).toEqual(looks);
-    useStore.setState({ looks: { light: "gruvbox", dark: "dracula" } });
+    expect(useStore.getState()).toMatchObject({ looks, lettering });
+    useStore.setState({ looks: { light: "gruvbox", dark: "dracula" }, lettering: INKO_LETTERING });
     await settle();
     await leaveDemo();
-    expect(useStore.getState().looks).toEqual(looks);
+    expect(useStore.getState()).toMatchObject({ looks, lettering });
   });
 
   it("changes nothing on the phone and sends nothing, whatever people do in it", async () => {

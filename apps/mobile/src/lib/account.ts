@@ -164,8 +164,8 @@ async function forgetPerson(): Promise<void> {
   // Clear first. If that fails, the person is still signed in and nothing is lost.
   const routines = sampleRoutines();
   // These belong to the phone, not to the person.
-  const { theme, looks, language, speakReplies, voice, doubleCheck } = useStore.getState();
-  await replaceAll({ ...INITIAL, theme, looks, language, speakReplies, voice, doubleCheck, routines, syncQueue: routines.map((r) => ({ kind: "routine", id: r.id })) });
+  const { theme, looks, lettering, language, speakReplies, voice, doubleCheck } = useStore.getState();
+  await replaceAll({ ...INITIAL, theme, looks, lettering, language, speakReplies, voice, doubleCheck, routines, syncQueue: routines.map((r) => ({ kind: "routine", id: r.id })) });
   forgetSpaces();
   // "local" keeps their other phones signed in, and works without internet.
   await supabase?.auth.signOut({ scope: "local" });

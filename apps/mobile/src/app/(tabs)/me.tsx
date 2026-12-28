@@ -214,7 +214,7 @@ export default function Me() {
               );
             })}
           </View>
-          <Button label={`Theme: ${lookName(look, isDark() ? "dark" : "light")}`} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
+          <Button label={lookName(look, isDark() ? "dark" : "light")} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
         </PinCard>
       ),
     },
@@ -304,7 +304,7 @@ export default function Me() {
           {accountEmail ? (
             <>
               <Text style={font.body}>{accountEmail}</Text>
-              {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
+              {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account?mode=again")} /> : null}
               <Button
                 label={busy === "logout" ? "Saving, then logging out…" : "Log out"}
                 icon="log-out-outline"
