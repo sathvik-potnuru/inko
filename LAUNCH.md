@@ -233,6 +233,26 @@ npx eas-cli@latest env:set preview --name EXPO_PUBLIC_API_URL --value https://in
 The `production` profile in `eas.json` makes an `.aab` for the Play Store; we
 don't need it for the hackathon.
 
+### Release the APK from GitHub
+
+**Actions → Release the Android app → Run workflow**, keep the branch `main`, and type a tag. It
+tests the code, builds the APK on Expo, checks it for secret keys and publishes a release with
+`inko.apk`. It takes about 30 minutes, and longer when Expo is busy. Nothing starts it by itself.
+
+| Tag | What happens |
+|---|---|
+| New, such as `v0.11.0` | The tag is made on `main` as it is now |
+| One that exists and is part of `main` | The app is built as it was at that tag |
+| With a dash, such as `v0.11.0-beta.2` | The release is marked as a pre-release |
+
+The newest normal release always downloads from
+`https://github.com/sathvik-potnuru/inko/releases/latest/download/inko.apk`.
+
+**Setup, once:** in expo.dev, make an access token for an account that can build the project
+(Account settings → Access tokens). Save it in GitHub as the secret `EXPO_TOKEN`, under Settings →
+Secrets and variables → Actions. Never put it in the repo or a chat. The button appears once
+`.github/workflows/release-apk.yml` is on `main`.
+
 ## 5. Voice server on Cloudflare Workers
 
 The server refuses anyone without an Inko login and limits voice use each day, so a
