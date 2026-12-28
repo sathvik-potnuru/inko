@@ -156,15 +156,20 @@ const PR_FIELDS: [PrKind, keyof Bests][] = [
  */
 export function workoutPRs(workout: Workout, allWorkouts: Workout[]): PersonalRecord[] {
   const earlier = allWorkouts.filter((w) => w.id !== workout.id && w.endedAt && w.startedAt < workout.startedAt);
-  const records: PersonalRecord[] = [];
-  const exerciseIds = [...new Set(workout.exercises.map((e) => e.exerciseId))];
-
-  for (const exerciseId of exerciseIds) {
+  return recordsIn(workout, (exerciseId) => {
     const before = exerciseHistory(earlier, exerciseId).flatMap((h) => h.sets);
-    if (workingSets(before).length === 0) continue;
+    return workingSets(before).length > 0 ? bestsOf(before) : undefined;
+  });
+}
+
+/** @param before the bests of an exercise until this workout, or undefined if it's the first time */
+function recordsIn(workout: Workout, before: (exerciseId: string) => Bests | undefined): PersonalRecord[] {
+  const records: PersonalRecord[] = [];
+  for (const [exerciseId, sets] of setsByExercise(workout)) {
+    const then = before(exerciseId);
+    if (!then) continue;
     const kind = exerciseKind(exerciseId);
-    const now = bestsOf(workout.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets));
-    const then = bestsOf(before);
+    const now = bestsOf(sets);
 
     for (const [prKind, field] of PR_FIELDS) {
       if (prKind === "most_reps" && kind !== "reps") continue;
@@ -180,13 +185,43 @@ export function workoutPRs(workout: Workout, allWorkouts: Workout[]): PersonalRe
   return records;
 }
 
-/** Every PR ever set, newest first. */
-export function allPRs(workouts: Workout[]): PersonalRecord[] {
-  return workouts
-    .filter((w) => w.endedAt)
-    .flatMap((w) => workoutPRs(w, workouts))
-    .sort((a, b) => b.at.localeCompare(a.at));
+function setsByExercise(workout: Workout): Map<string, WorkoutSet[]> {
+  const sets = new Map<string, WorkoutSet[]>();
+  for (const e of workout.exercises) sets.set(e.exerciseId, [...(sets.get(e.exerciseId) ?? []), ...e.sets]);
+  return sets;
 }
+
+/**
+ * Every PR ever set, newest first. The same as `workoutPRs` for each workout, but
+ * it goes through them once and remembers the bests so far. Comparing each one
+ * with all earlier ones took 9 seconds for 5 years of training.
+ */
+export function allPRs(workouts: Workout[]): PersonalRecord[] {
+  const done = finished(workouts);
+  const oldestFirst = [...done].sort((a, b) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : 0));
+  const bests = new Map<string, Bests>();
+  const found = new Map<Workout, PersonalRecord[]>();
+  for (let i = 0; i < oldestFirst.length; ) {
+    // Workouts that started at the same moment aren't earlier than each other.
+    let end = i;
+    while (oldestFirst[end]?.startedAt === oldestFirst[i]!.startedAt) end++;
+    const together = oldestFirst.slice(i, end);
+    for (const w of together) found.set(w, recordsIn(w, (id) => bests.get(id)));
+    for (const w of together) {
+      for (const [id, sets] of setsByExercise(w)) {
+        if (workingSets(sets).length === 0) continue;
+        const now = bestsOf(sets);
+        const then = bests.get(id);
+        if (then) for (const field of Object.keys(now) as (keyof Bests)[]) now[field] = higher(now[field], then[field]);
+        bests.set(id, now);
+      }
+    }
+    i = end;
+  }
+  return done.flatMap((w) => found.get(w)!).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+const higher = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
 
 export function finished(workouts: Workout[]): Workout[] {
   return workouts.filter((w) => w.endedAt);
@@ -234,6 +269,13 @@ export function weekStreak(workouts: Workout[], goal: number, now = new Date()):
     else break;
   }
   return streak;
+}
+
+/** What to do to start a streak, or null if there is one. A blank there looked like lost data. */
+export function streakHint(streak: number, daysDone: number, goal: number): string | null {
+  if (streak > 0) return null;
+  const left = Math.max(1, goal - daysDone);
+  return `${left} more ${left === 1 ? "day" : "days"} to start a streak`;
 }
 
 /** Volume and workout count for each of the last `weeks` weeks, oldest first. */

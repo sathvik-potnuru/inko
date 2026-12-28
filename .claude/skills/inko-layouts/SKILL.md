@@ -102,9 +102,9 @@ centred. Under 768 px it becomes the app version.
 - **Home**: stays bare. Inko's opening, Start, hands-free, the week, routines. The gym floor
   does **not** go here: Home was already too busy once.
 - **Train**: the gym floor is the header, about a third of the screen (section 5). Then today's
-  goals from the uploaded plan, or one row to upload a photo or PDF. Routines
+  goals from the uploaded plan, or one card with a small drawing to get a plan. Routines
   below as plain rows, then the exercise library.
-- **Plan**: choose a file, check what was read (one card per line, with the page's own words), then the days as chips.
+- **Plan**: one dashed card to drop or choose a file, with one simple line drawing, then a pinboard that scrolls (`PinBoard scrolls`) with ready-made weeks as posters, each a button with its own figure that moves when pointed at. Then check it (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
 - **Progress**: one large chart first, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
@@ -138,7 +138,7 @@ centred. Under 768 px it becomes the app version.
 
 - The more sets, the shorter the scene (never under 110 px), so all the sets are visible when they fit. With the keypad open the
   page scrolls to the number being typed.
-- Swiping up and down between exercises stays (decision 31), with something to tap as well.
+- Exercises are changed by the row of names, the Next button or a sideways swipe (decision 31). Up and down only scrolls.
 - Custom exercises have no figure: show their equipment large in the same light.
 
 **Dashboard**: left column (7 of 12) has the scene and the sets. Right column (5 of 12) has the
@@ -169,7 +169,7 @@ light or dark, account. Each page keeps its own title below it.
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
-  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. Four columns on wide (three when tight), two below.
+  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. On wide that line is the bottom of the window: pictures take most of the extra height, and controls sit in the middle of theirs. Me uses the full width, and on screens larger than a laptop the whole board is enlarged (`zoomFor`), up to 1.5 times. Four columns on wide (three when tight), two below.
   On wide it must fit a 1366 × 768 window without scrolling: titles sit beside their icons, tall cards go first, and the exercise picture shows only on taller windows.
   One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an ivory plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
   exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.

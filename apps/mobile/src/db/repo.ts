@@ -5,8 +5,9 @@
  * These functions take a small `Db` interface instead of expo-sqlite directly,
  * so tests can run them against Node's built-in SQLite.
  */
+import { DAY_COLUMNS, dayColumns, dayFromRow, type DayRow } from "../lib/dayLog";
 import { hasGoal } from "../lib/goals";
-import type { PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout } from "../lib/types";
+import type { DayLog, PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout } from "../lib/types";
 
 type Value = string | number | null;
 
@@ -17,7 +18,7 @@ export interface Db {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
-const VERSION = 3;
+const VERSION = 5;
 
 /** Creates or upgrades the tables. Each schema change gets its own step and version. */
 export async function migrate(db: Db): Promise<void> {
@@ -118,6 +119,21 @@ export async function migrate(db: Db): Promise<void> {
         );
       `);
     }
+    // Body and food, one row a day.
+    if (version < 4) {
+      await db.execAsync(`
+        CREATE TABLE day_logs (
+          day            TEXT PRIMARY KEY,
+          weight_kg      REAL,
+          waist_cm       REAL,
+          fat_percent    REAL,
+          muscle_percent REAL,
+          protein_g      INTEGER,
+          water_ml       INTEGER
+        );
+      `);
+    }
+    if (version < 5) await db.execAsync("ALTER TABLE day_logs ADD COLUMN energy_kcal INTEGER;");
     await db.execAsync(`PRAGMA user_version = ${VERSION}`);
   });
 }
@@ -128,6 +144,7 @@ export interface Loaded {
   workouts: Workout[];
   active: Workout | null;
   posts: Post[];
+  days: DayLog[];
   syncQueue: SyncOp[];
   state: Record<string, string>;
 }
@@ -257,6 +274,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
     "SELECT id, workout_id, caption, photos, created_at FROM posts ORDER BY created_at DESC",
     [],
   );
+  const days = await db.getAllAsync<DayRow>(`SELECT day, ${DAY_COLUMNS.join(", ")} FROM day_logs ORDER BY day DESC`, []);
   const queue = await db.getAllAsync<{ kind: SyncOp["kind"]; ref: string }>("SELECT kind, ref FROM sync_queue ORDER BY position", []);
   const state = await db.getAllAsync<{ key: string; value: string }>("SELECT key, value FROM app_state", []);
 
@@ -273,6 +291,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
     workouts: all.filter((w) => w.endedAt !== null),
     active: all.find((w) => w.endedAt === null) ?? null,
     posts: posts.map((p) => ({ id: p.id, workoutId: p.workout_id, caption: p.caption, photos: JSON.parse(p.photos) as string[], createdAt: p.created_at })),
+    days: days.map(dayFromRow),
     syncQueue: queue.map((q) => (q.kind === "profile" ? { kind: "profile" } : { kind: q.kind, id: q.ref })),
     state: Object.fromEntries(state.map((s) => [s.key, s.value])),
   };
@@ -356,6 +375,18 @@ export async function deletePost(db: Db, id: string): Promise<void> {
   await db.runAsync("DELETE FROM posts WHERE id = ?", [id]);
 }
 
+export async function saveDay(db: Db, d: DayLog): Promise<void> {
+  const columns = dayColumns(d);
+  await db.runAsync(`INSERT OR REPLACE INTO day_logs (day, ${DAY_COLUMNS.join(", ")}) VALUES (?${", ?".repeat(DAY_COLUMNS.length)})`, [
+    d.id,
+    ...DAY_COLUMNS.map((c) => columns[c]!),
+  ]);
+}
+
+export async function deleteDay(db: Db, id: string): Promise<void> {
+  await db.runAsync("DELETE FROM day_logs WHERE day = ?", [id]);
+}
+
 export async function saveProfile(db: Db, p: Profile): Promise<void> {
   await db.runAsync(
     `INSERT INTO profile (id, display_name, weekly_goal, unit, default_rest_seconds) VALUES (1, ?, ?, ?, ?)
@@ -381,6 +412,8 @@ export interface Everything {
   injuries: readonly string[];
   customExercises: readonly object[];
   posts: Post[];
+  days: DayLog[];
+  proteinGoal: number | null;
   plan: object | null;
   planDraft: object | null;
 }
@@ -399,19 +432,21 @@ export async function replaceAll(db: Db, data: Everything): Promise<void> {
     withTransactionAsync: (task) => task(),
   };
   await db.withTransactionAsync(async () => {
-    for (const table of ["workout_sets", "workout_exercises", "workouts", "routine_exercises", "routines", "posts"]) {
+    for (const table of ["workout_sets", "workout_exercises", "workouts", "routine_exercises", "routines", "posts", "day_logs"]) {
       await db.runAsync(`DELETE FROM ${table}`, []);
     }
     for (const w of data.workouts) await saveWorkout(inside, w);
     if (data.active) await saveWorkout(inside, data.active);
     for (const [i, r] of data.routines.entries()) await saveRoutine(inside, r, i);
     for (const p of data.posts) await savePost(inside, p);
+    for (const d of data.days) await saveDay(inside, d);
     await saveProfile(inside, data.profile);
     await saveQueue(inside, data.syncQueue);
     await saveState(inside, "rest", data.rest ? JSON.stringify(data.rest) : null);
     await saveState(inside, "routine_draft", data.routineDraft ? JSON.stringify(data.routineDraft) : null);
     await saveState(inside, "plan", data.plan ? JSON.stringify(data.plan) : null);
     await saveState(inside, "plan_draft", data.planDraft ? JSON.stringify(data.planDraft) : null);
+    await saveState(inside, "protein_goal", data.proteinGoal === null ? null : String(data.proteinGoal));
     await saveState(inside, "theme", data.theme);
     await saveState(inside, "language", data.language);
     await saveState(inside, "hands_free", data.handsFree ? "1" : null);

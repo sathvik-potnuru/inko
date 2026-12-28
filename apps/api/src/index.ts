@@ -10,20 +10,31 @@ import {
   type CommandResult,
   type PlanError,
   type PlanErrorCode,
+  type MachineResult,
+  type MealResult,
+  type PhotoError,
+  type PhotoErrorCode,
   type PlanResult,
+  type ReportResult,
+  type RoutineResult,
   type SpeechRequest,
 } from "@inko/shared";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { readAsk } from "./actions/ask";
 import { mentionsRest, readControl } from "./actions/control";
 import { checkToken } from "./auth";
 import type { DailyUse } from "./dailyUse";
-import { readLimit, voiceDay, type VoiceUse } from "./limits";
+import { commandCredits, photoCredits, planCredits, speechCredits } from "./costs";
+import { readLimit, voiceDay, voiceMonth, type VoiceUse } from "./limits";
 import { speak } from "./sarvam/bulbul";
 import { SarvamError } from "./sarvam/client";
 import { sarvamKey } from "./sarvam/keys";
+import { readFreeQuestion, soundsLikeQuestion } from "./sarvam/freeQuestion";
 import { EMPTY_CONTEXT } from "./sarvam/llm";
+import { machineFromPhoto, MAX_PHOTO_BYTES, mealFromPhoto, mealFromWords, readPhoto, reportFromPhoto } from "./sarvam/photos";
+import { routineFromWords } from "./sarvam/routine";
 import { transcribe } from "./sarvam/saaras";
 import { checkPlanFile, MAX_PLAN_BYTES, readPlan } from "./sarvam/vision";
 import { understand } from "./understand";
@@ -38,6 +49,12 @@ interface Env {
   TOTAL_DAILY_LIMIT?: string;
   USER_PLAN_LIMIT?: string;
   TOTAL_PLAN_LIMIT?: string;
+  TOTAL_DAILY_CREDITS?: string;
+  MONTHLY_LIMIT?: string;
+  MONTHLY_PLAN_LIMIT?: string;
+  USER_PHOTO_LIMIT?: string;
+  TOTAL_PHOTO_LIMIT?: string;
+  MONTHLY_PHOTO_LIMIT?: string;
   DAILY_USE?: DurableObjectNamespace<DailyUse>;
   /** "1" turns off the login check and limits. Only `npm run dev` sets it, never wrangler.jsonc. */
   DEV_SKIP_LOGIN?: string;
@@ -62,7 +79,8 @@ const HTTP_STATUS = {
   voice_unavailable: 503,
   bad_file: 415,
   no_plan: 422,
-} as const satisfies Record<PlanErrorCode, number>;
+  not_found: 422,
+} as const satisfies Record<PlanErrorCode | PhotoErrorCode, number>;
 
 type App = { Bindings: Env; Variables: { userId: string } };
 
@@ -147,23 +165,38 @@ app.use("/v1/*", async (c, next) => {
 });
 
 /**
- * Counts one use for this person today. Call it after checking the request, so
+ * Counts one use for this person today, and for everyone this month. Call it after checking the request, so
  * a malformed one doesn't count, and before Sarvam, so nothing is free.
  *
- * @returns false if a daily limit is reached
+ * @param cost about how many Sarvam credits it needs
+ * @returns false if a limit is reached
  */
-async function withinLimits(c: Context<App>, use: VoiceUse): Promise<boolean> {
+async function withinLimits(c: Context<App>, use: VoiceUse, cost: number): Promise<boolean> {
   if (c.env.DEV_SKIP_LOGIN === "1") return true;
   if (!c.env.DAILY_USE) return false;
-  const limits =
+  const { env } = c;
+  const [each, everyone, monthly] =
     use === "plans"
-      ? { each: readLimit(c.env.USER_PLAN_LIMIT), everyone: readLimit(c.env.TOTAL_PLAN_LIMIT) }
-      : { each: readLimit(c.env.USER_DAILY_LIMIT), everyone: readLimit(c.env.TOTAL_DAILY_LIMIT) };
-  return c.env.DAILY_USE.getByName(voiceDay(Date.now())).take(use, c.get("userId"), limits);
+      ? [env.USER_PLAN_LIMIT, env.TOTAL_PLAN_LIMIT, env.MONTHLY_PLAN_LIMIT]
+      : use === "photos"
+        ? [env.USER_PHOTO_LIMIT, env.TOTAL_PHOTO_LIMIT, env.MONTHLY_PHOTO_LIMIT]
+        : [env.USER_DAILY_LIMIT, env.TOTAL_DAILY_LIMIT, env.MONTHLY_LIMIT];
+  const limits = {
+    each: readLimit(each),
+    everyone: readLimit(everyone),
+    credits: readLimit(c.env.TOTAL_DAILY_CREDITS),
+  };
+  const now = Date.now();
+  // The day first, so someone past their own limit can't use up the month for everyone.
+  if (!(await c.env.DAILY_USE.getByName(voiceDay(now)).take(use, c.get("userId"), limits, cost))) return false;
+  const allowed = await c.env.DAILY_USE.getByName(`month/${voiceMonth(now)}`).takeMonth(use, readLimit(monthly));
+  // Worth knowing about, because voice stays off for everyone until next month or a higher limit.
+  if (!allowed) console.warn("monthly_limit_reached", { use });
+  return allowed;
 }
 
-/** The two problems only a file can have never happen with voice, but the types don't know that. */
-const voiceCode = ({ code }: SarvamError): CommandErrorCode => (code === "bad_file" || code === "no_plan" ? "bad_request" : code);
+/** The problems only a file can have never happen with a set by voice, but the types don't know that. */
+const voiceCode = ({ code }: SarvamError): CommandErrorCode => (code === "bad_file" || code === "no_plan" || code === "not_found" ? "bad_request" : code);
 
 /** Lets us check that the server is up without using Sarvam credits. */
 app.get("/health", (c) => c.json({ ok: true }));
@@ -204,7 +237,7 @@ app.post("/v1/commands", async (c) => {
   } else if (typed.length > MAX_TEXT_LENGTH) {
     return fail("too_long");
   }
-  if (!(await withinLimits(c, "commands"))) return fail("daily_limit");
+  if (!(await withinLimits(c, "commands", commandCredits(audio instanceof File ? audio.size : 0)))) return fail("daily_limit");
 
   const sarvam = { apiKey: sarvamKey(c.env) };
   const startedAt = Date.now();
@@ -223,8 +256,8 @@ app.post("/v1/commands", async (c) => {
     }
     const heardAt = Date.now();
 
-    // "Skip rest" and "next exercise" are read by our own code, so 105B isn't needed.
-    const control = readControl(transcript);
+    // "Skip rest", "repeat" and "when did I last do this?" are read by our own code, so 105B isn't needed.
+    const control = readControl(transcript) ?? readAsk(transcript);
     if (control) {
       return c.json({
         id: id.data,
@@ -248,11 +281,14 @@ app.post("/v1/commands", async (c) => {
     // "remove the rest" in Hindi as undo, which would have removed the last set.
     const lost = understood.question !== null || !understood.actions.some((a) => a.type === "log_sets");
     const help = lost && mentionsRest(transcript);
+    // Nothing to save, but it may be a question our rules don't know.
+    const stuck = understood.question === "off_topic" || understood.question === "unclear";
+    const asked = stuck && !help && !understood.hint && soundsLikeQuestion(transcript) ? await readFreeQuestion(transcript, sarvam) : null;
     return c.json({
       id: id.data,
       transcript,
       lang,
-      ...(help ? { actions: [], question: "unclear", hint: "rest" } : understood),
+      ...(asked ? { actions: [], question: null, control: asked } : help ? { actions: [], question: "unclear", hint: "rest" } : understood),
       timings_ms: { stt: heardAt - startedAt, llm: Date.now() - heardAt },
     } satisfies CommandResult);
   } catch (error) {
@@ -279,7 +315,7 @@ app.post("/v1/speech", async (c) => {
   const fail = (code: CommandErrorCode) => c.json({ error: { code } } satisfies CommandError, HTTP_STATUS[code]);
   const request = speechSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return fail("bad_request");
-  if (!(await withinLimits(c, "speech"))) return fail("daily_limit");
+  if (!(await withinLimits(c, "speech", speechCredits(request.data.text)))) return fail("daily_limit");
   const { text, lang, voice } = request.data;
   try {
     const audio = await speak(text, lang, voice, { apiKey: sarvamKey(c.env) });
@@ -292,7 +328,7 @@ app.post("/v1/speech", async (c) => {
 });
 
 /**
- * Reads a workout plan from a photo or PDF, sent as a form with `file`. The
+ * Reads a workout plan from a photo, PDF or Word file, sent as a form with `file`. The
  * person checks the result in the app before it's used.
  *
  * Nothing about the file is saved or logged here. Sarvam keeps it for up to 8 days.
@@ -308,13 +344,71 @@ app.post("/v1/plans", async (c) => {
   try {
     // Checked before it's counted, so a wrong file doesn't use up one of the day's plans.
     const checked = await checkPlanFile(file);
-    if (!(await withinLimits(c, "plans"))) return fail("daily_limit");
+    if (!(await withinLimits(c, "plans", planCredits(checked.pages)))) return fail("daily_limit");
     return c.json((await readPlan(checked, { apiKey: sarvamKey(c.env) })) satisfies PlanResult);
   } catch (error) {
     if (!(error instanceof SarvamError)) throw error;
     console.error("plan_failed", { code: error.code, status: error.status });
-    return fail(error.code);
+    return fail(error.code === "not_found" ? "no_plan" : error.code);
   }
 });
+
+/** The two problems only a plan has, as the closest one a photo has. */
+const photoCode = ({ code }: SarvamError): PhotoErrorCode => (code === "no_plan" ? "not_found" : code);
+
+/**
+ * Looks at one photo, sent as a form with `file` and `about`: "meal", "report" or
+ * "machine". The app shows the answer for checking before anything is saved.
+ *
+ * Nothing about the photo is saved or logged here.
+ */
+app.post("/v1/photos", async (c) => {
+  const fail = (code: PhotoErrorCode) => c.json({ error: { code } } satisfies PhotoError, HTTP_STATUS[code]);
+  if (Number(c.req.header("Content-Length") ?? 0) > MAX_PHOTO_BYTES + 10_000) return fail("too_long");
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("file");
+  const about = z.enum(["meal", "report", "machine"]).safeParse(form?.get("about"));
+  if (!(file instanceof File) || !about.success) return fail("bad_request");
+  try {
+    const photo = await readPhoto(file);
+    if (!(await withinLimits(c, "photos", photoCredits()))) return fail("daily_limit");
+    const sarvam = { apiKey: sarvamKey(c.env) };
+    const read = { meal: mealFromPhoto, report: reportFromPhoto, machine: machineFromPhoto }[about.data];
+    return c.json((await read(photo, sarvam)) satisfies MealResult | ReportResult | MachineResult);
+  } catch (error) {
+    if (!(error instanceof SarvamError)) throw error;
+    console.error("photo_failed", { about: about.data, code: error.code, status: error.status });
+    return fail(photoCode(error));
+  }
+});
+
+/**
+ * A meal or a routine in the person's own words: a form with `audio` or `text`, and
+ * `unit` for a routine. Each counts as one voice command.
+ */
+const fromWords = (path: string, read: (said: string, form: FormData, apiKey: string) => Promise<MealResult | RoutineResult>) =>
+  app.post(path, async (c) => {
+    let heard: string | undefined;
+    const fail = (code: PhotoErrorCode) => c.json({ error: { code }, heard } satisfies PhotoError, HTTP_STATUS[code]);
+    const form = await c.req.formData().catch(() => null);
+    const audio = form?.get("audio");
+    const text = form?.get("text");
+    const typed = typeof text === "string" ? text.trim() : "";
+    if (!form || (!(audio instanceof File) && !typed)) return fail("bad_request");
+    if (typed.length > MAX_TEXT_LENGTH || (audio instanceof File && audio.size > MAX_AUDIO_BYTES)) return fail("too_long");
+    if (audio instanceof File && audio.size === 0) return fail("no_speech");
+    if (!(await withinLimits(c, "commands", commandCredits(audio instanceof File ? audio.size : 0)))) return fail("daily_limit");
+    try {
+      const apiKey = sarvamKey(c.env);
+      heard = audio instanceof File ? (await transcribe(audio, { apiKey, language: "unknown", workoutExercises: [] })).text : typed;
+      return c.json(await read(heard, form, apiKey));
+    } catch (error) {
+      if (!(error instanceof SarvamError)) throw error;
+      console.error("words_failed", { path, code: error.code, status: error.status });
+      return fail(photoCode(error));
+    }
+  });
+fromWords("/v1/meals", (said, _, apiKey) => mealFromWords(said, { apiKey }));
+fromWords("/v1/routines", (said, form, apiKey) => routineFromWords(said, form.get("unit") === "lb" ? "lb" : "kg", { apiKey }));
 
 export default app;

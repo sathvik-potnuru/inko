@@ -1,41 +1,45 @@
 /**
- * Goals or a roadmap from a photo or PDF. It has three steps on one page: choose
- * a file, check what Inko read, then see the plan and start any day.
+ * A plan to train with. It has three steps on one page: a board to upload one or
+ * pick a ready-made week, a look through it, then the plan with any day to start.
  */
 import { MAX_PLAN_MB, MAX_PLAN_PAGES } from "@inko/shared";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EquipmentBadge } from "../components/ExerciseDemo";
 import { InjuryBadge } from "../components/InjuryBadge";
 import { closeKeypad } from "../components/Keypad";
 import { ScrollIntoViewContext, SetRows } from "../components/SetRows";
+import { PinBoard, type Pin } from "../components/PinBoard";
+import { PlanFigure, UploadArt } from "../components/PlanPictures";
 import { Text } from "../components/Text";
-import { Button, Chip, Icon, IconButton, usePageStyle, type IconName } from "../components/ui";
+import { Button, Chip, Icon, IconButton, usePageStyle } from "../components/ui";
 import { useKeypadScroll } from "../components/useKeypadScroll";
 import { Cell, Grid } from "../components/web/Grid";
 import { showDialog } from "../components/Dialog";
-import { exerciseById } from "../lib/exercises";
+import { exerciseById, MUSCLE_LABEL } from "../lib/exercises";
 import { goalText, hasGoal } from "../lib/goals";
 import { useLayout } from "../lib/layout";
-import { hasCamera, pickPdf, pickPhotos, PLAN_WIDTH, takePhoto } from "../lib/pickFile";
+import { hasCamera, pickPhotos, pickPlanFile, PLAN_WIDTH, shrinkPhoto, takePhoto, type PlanFile } from "../lib/pickFile";
 import { dayTitle, planFrom, todaysDay, unclearIn, weeksOf, type Plan, type PlanDay, type PlanExercise } from "../lib/plan";
-import { checkPlanFile, sizeText, tooBig } from "../lib/planFile";
+import { checkPlanFile, planFileType, sizeText, tooBig, wrongKind, type PlanFileType } from "../lib/planFile";
+import { isReadyMade, isUntouched, musclesOf, planFromReady, READY_PLANS, type ReadyPlan } from "../lib/readyPlans";
 import { confirm, notify } from "../lib/platform";
 import { readClip } from "../lib/readClip";
 import { useStartPlanDay } from "../lib/useStartWorkout";
+import { canDrop, useFileDrop } from "../lib/useFileDrop";
 import { sendPlan, voiceAvailable, type PlanReply } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, darkMuscles, font, MAX_PAGE, muscleColors, radius, scene, space, themedStyles } from "../theme";
 
 type Problem = Extract<PlanReply, { ok: false }>["code"];
 
 const PROBLEMS: Record<Problem, string> = {
-  bad_file: "Inko couldn't open that file. Use a clear photo, or a PDF without a password.",
+  bad_file: "Inko couldn't open that file. Use a clear photo, or a PDF or Word file without a password.",
   no_plan: "Inko found no exercises in it. Check that the names, sets and reps can be seen clearly.",
   too_long: `That file is too big. Use up to ${MAX_PLAN_PAGES} pages and ${MAX_PLAN_MB} MB.`,
-  daily_limit: "You've used today's uploads. Try again tomorrow, or add your goals by hand.",
+  daily_limit: "The upload limit is reached for now. Try again another day, or add your goals by hand.",
   login_required: "Sign in again in Me, then upload it once more.",
   sarvam_busy: "Reading it took too long. Try again in a minute.",
   offline: "Inko's server couldn't be reached. Check your internet and try again.",
@@ -53,29 +57,93 @@ export default function PlanPage() {
   const draft = useStore((s) => s.planDraft);
   const [replacing, setReplacing] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/train"));
+  const dropDraft = () => useStore.getState().setPlanDraft(null);
+  /** A ready-made plan goes back to the board, so people can look at several. */
+  const back = () => {
+    if (draft && isReadyMade(draft)) return isUntouched(draft) ? dropDraft() : askToDrop(draft);
+    if (!draft && replacing) return setReplacing(false);
+    close();
+  };
   const uploading = !draft && (!plan || replacing);
 
   return (
     <View style={[s.page, pageStyle, { paddingTop: insets.top + space.sm }]}>
       <View style={s.top}>
-        <IconButton name="chevron-back" label="Back" onPress={() => (uploading && replacing ? setReplacing(false) : close())} size={24} color={colors.text} />
+        <IconButton name="chevron-back" label="Back" onPress={back} size={24} color={colors.text} />
         <Text style={[font.heading, { flex: 1 }]} accessibilityRole="header" numberOfLines={1}>
-          {draft ? "Check your plan" : uploading ? "Upload your goals" : plan!.title}
+          {draft ? (isReadyMade(draft) ? draft.title : "Check your plan") : uploading ? "Pick your plan" : plan!.title}
         </Text>
       </View>
-      {draft ? <Check draft={draft} onSaved={() => setReplacing(false)} /> : uploading ? <Upload /> : <Overview plan={plan!} onReplace={() => setReplacing(true)} />}
+      {draft ? <Check draft={draft} onSaved={() => setReplacing(false)} /> : uploading ? <Board /> : <Overview plan={plan!} onReplace={() => setReplacing(true)} />}
     </View>
   );
 }
 
+function askToDrop(draft: Plan) {
+  const lost = isReadyMade(draft) ? "Your changes to it will be lost." : "You'd have to upload the file again.";
+  confirm("Throw this away?", lost, "Throw away", () => useStore.getState().setPlanDraft(null), { cancelLabel: "Keep checking" });
+}
+
 interface Chosen {
   uri: string;
-  type: "jpg" | "pdf";
+  type: PlanFileType;
   name: string;
   size?: number;
 }
 
-function Upload() {
+const DAY_LETTERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** A ready-made week as a poster: one row a day, with the colours of the muscles it trains. */
+function Poster({ plan }: { plan: ReadyPlan }) {
+  return (
+    <View style={s.poster}>
+      <View style={{ gap: 2 }}>
+        <Text style={s.posterTitle}>{plan.title}</Text>
+        <Text style={s.posterText}>{plan.suits}</Text>
+      </View>
+      <View style={{ gap: 6 }}>
+        {plan.days.map((d) => (
+          <View key={d.weekday} style={s.posterDay}>
+            <Text style={s.posterWeekday}>{DAY_LETTERS[d.weekday]}</Text>
+            <Text style={s.posterLabel} numberOfLines={1}>
+              {d.label}
+            </Text>
+            {musclesOf(d).map((m) => (
+              <View key={m} style={[s.posterDot, { backgroundColor: darkMuscles[m] }]} />
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The quickest way in: drop any file Inko reads, or tap to choose one. */
+function UploadCard({ held, onPress }: { held: boolean; onPress: () => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Upload your plan. Photo, PDF or Word file, up to ${MAX_PLAN_PAGES} pages and ${MAX_PLAN_MB} MB`}
+      onPress={onPress}
+      onHoverIn={() => setOver(true)}
+      onHoverOut={() => setOver(false)}
+      style={({ pressed }) => [s.drop, (over || held) && { borderColor: colors.accent }, pressed && { opacity: 0.8 }]}
+    >
+      <UploadArt size={96} over={over || held} />
+      <Text style={font.heading}>{held ? "Drop it here" : "Upload your plan"}</Text>
+      <Text style={[font.body, { textAlign: "center" }]}>
+        {canDrop ? "Drag and drop a file here, or " : "Tap to "}
+        <Text style={s.link}>{canDrop ? "click to choose" : "choose a file"}</Text>
+      </Text>
+      <Text style={[font.small, { textAlign: "center" }]}>
+        Photo, PDF or Word (.docx), up to {MAX_PLAN_PAGES} pages and {MAX_PLAN_MB} MB
+      </Text>
+    </Pressable>
+  );
+}
+
+function Board() {
   const [busy, setBusy] = useState<"checking" | "reading" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const waiting = useRef<AbortController | null>(null);
@@ -93,9 +161,10 @@ function Upload() {
       const file = await readClip(chosen.uri);
       const check = await checkPlanFile(file, chosen.type);
       if (!check.ok) return setProblem(check.problem);
-      const pages = chosen.type === "pdf" ? ` · ${check.pages} ${check.pages === 1 ? "page" : "pages"}` : "";
+      // Word decides where pages end only when it opens the file, so for that it's an estimate.
+      const pages = chosen.type === "jpg" ? "" : ` · ${chosen.type === "docx" ? "about " : ""}${check.pages} ${check.pages === 1 ? "page" : "pages"}`;
       showDialog({
-        title: chosen.type === "pdf" ? "Read this PDF?" : "Read this photo?",
+        title: `Read this ${{ jpg: "photo", pdf: "PDF", docx: "Word file" }[chosen.type]}?`,
         message: `${chosen.name}${pages} · ${sizeText(check.size)}\n\nIt uses one of your uploads for today.`,
         buttons: [{ label: "Read it", tone: "primary", onPress: () => void read(file, chosen.type) }, { label: "Cancel" }],
       });
@@ -124,10 +193,34 @@ function Upload() {
     if (uri === "denied") notify("Camera is off", "Allow the camera for Inko in your phone's settings, or choose a photo instead.");
     return uri && uri !== "denied" ? { uri, type: "jpg", name: "Your photo" } : null;
   };
-  const pdf = async (): Promise<Chosen | null> => {
-    const file = await pickPdf();
-    return file ? { ...file, type: "pdf" } : null;
+  /** Any file, chosen or dropped. Photos are made smaller, like the ones from the library. */
+  const fromFile = async (file: PlanFile | null): Promise<Chosen | null> => {
+    if (!file) return null;
+    const type = planFileType(file.name, file.mimeType);
+    if (!type) {
+      setProblem(wrongKind(file.name));
+      return null;
+    }
+    return type === "jpg" ? { uri: await shrinkPhoto(file.uri, PLAN_WIDTH), type, name: file.name } : { ...file, type };
   };
+  const held = useFileDrop((file) => void choose(() => fromFile(file)), voiceAvailable && !busy);
+
+  // The message is at the top, and the pin that was tapped may be far below it.
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (problem) page.current?.scrollTo({ y: 0, animated: true });
+  }, [problem]);
+
+  const posters: Pin[] = READY_PLANS.map((plan) => ({
+    id: plan.id,
+    tone: "picture",
+    picture: { height: 150, draw: (_, h, over) => <PlanFigure exerciseId={plan.figure} height={h} over={over} /> },
+    press: {
+      label: `${plan.title}, ${plan.days.length} days a week. ${plan.suits}`,
+      onPress: () => useStore.getState().setPlanDraft(planFromReady(plan)),
+    },
+    view: <Poster plan={plan} />,
+  }));
 
   if (busy) {
     return (
@@ -144,8 +237,7 @@ function Upload() {
     );
   }
   return (
-    <ScrollView contentContainerStyle={s.upload}>
-      <Text style={font.body}>Today's goals or a roadmap of many weeks, printed or handwritten, in English or an Indian language. You check everything before it's used.</Text>
+    <ScrollView ref={page} contentContainerStyle={s.boards}>
       {problem ? (
         <View style={s.problem} accessibilityLiveRegion="polite">
           <Icon name="alert-circle-outline" size={20} color={colors.danger} />
@@ -154,24 +246,45 @@ function Upload() {
       ) : null}
       {voiceAvailable ? (
         <View style={{ gap: space.md }}>
-          {hasCamera ? <Choice icon="camera-outline" label="Take a photo" onPress={() => void choose(camera)} primary /> : null}
-          <Choice icon="image-outline" label="Choose a photo" onPress={() => void choose(photo)} primary={!hasCamera} />
-          <Choice icon="document-text-outline" label="Choose a PDF" onPress={() => void choose(pdf)} />
+          <View style={{ gap: 2 }}>
+            <Text style={s.day} accessibilityRole="header">
+              Upload yours
+            </Text>
+            <Text style={font.small}>Inko reads it and sets the day's goals. You check everything first.</Text>
+          </View>
+          <UploadCard held={held} onPress={() => void choose(async () => fromFile(await pickPlanFile()))} />
+          {hasCamera ? (
+            <View style={s.photoButtons}>
+              <Button icon="camera-outline" label="Take a photo" onPress={() => void choose(camera)} />
+              <Button icon="image-outline" label="Choose a photo" onPress={() => void choose(photo)} />
+            </View>
+          ) : null}
+          <Text style={font.small}>
+            The file is sent to Sarvam AI to be read, and Sarvam keeps it for up to 8 days. Inko doesn't keep the file, so leave out
+            pages with personal or medical details.
+          </Text>
         </View>
-      ) : (
-        <Text style={font.small}>Reading files needs Inko's server, which isn't set up in this version.</Text>
-      )}
-      <Text style={font.small}>
-        PDFs can have up to {MAX_PLAN_PAGES} pages and {MAX_PLAN_MB} MB. The file is sent to Sarvam AI to be read, and Sarvam keeps it for up to 8 days. Inko doesn't keep the file, so leave out pages with
-        personal or medical details.
-      </Text>
+      ) : null}
+      <View style={{ gap: space.md }}>
+        <View style={{ gap: 2 }}>
+          <Text style={s.day} accessibilityRole="header">
+            {voiceAvailable ? "Or pick a ready-made week" : "Pick a ready-made week"}
+          </Text>
+          <Text style={font.small}>Change any exercise, set or rep before you start. General plans, not personal coaching.</Text>
+        </View>
+        <PinBoard scrolls most={3} pins={posters} />
+        <View style={s.key}>
+          {Object.entries(MUSCLE_LABEL).map(([m, label]) => (
+            <View key={m} style={s.keyItem}>
+              <View style={[s.posterDot, { backgroundColor: muscleColors[m] }]} />
+              <Text style={font.small}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
     </ScrollView>
   );
 }
-
-const Choice = ({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) => (
-  <Button icon={icon} label={label} onPress={onPress} variant={primary ? "primary" : "secondary"} />
-);
 
 /** Choosing one day out of many. Weeks get their own row, so a long roadmap stays short. */
 function DayPicker({ plan, day, onDay, mark }: { plan: Plan; day: PlanDay; onDay: (id: string) => void; mark?: (day: PlanDay) => string }) {
@@ -208,6 +321,7 @@ function Check({ draft, onSaved }: { draft: Plan; onSaved: () => void }) {
   const keypad = useKeypadScroll(48);
   const [dayId, setDayId] = useState(() => (todaysDay(draft, []) ?? { day: draft.days[0]! }).day.id);
   const day = draft.days.find((d) => d.id === dayId) ?? draft.days[0]!;
+  const readyMade = isReadyMade(draft);
   const unclear = draft.days.reduce((n, d) => n + unclearIn(d), 0);
   const ready = day.exercises.length - unclearIn(day);
   const anyReady = draft.days.some((d) => d.exercises.length > unclearIn(d));
@@ -240,7 +354,7 @@ function Check({ draft, onSaved }: { draft: Plan; onSaved: () => void }) {
     >
       <ScrollIntoViewContext.Provider value={keypad.scrollIntoView}>
         <Text style={font.small}>
-          Compare it with your page. Tap a number to change it.
+          {readyMade ? "Tap a number to change it. Add your weights now, or as you train." : "Compare it with your page. Tap a number to change it."}
           {unclear > 0 ? ` ${unclear} ${unclear === 1 ? "line needs" : "lines need"} an exercise.` : ""}
         </Text>
         <DayPicker plan={draft} day={day} onDay={setDayId} mark={(d) => (unclearIn(d) > 0 ? ` · ${unclearIn(d)} to check` : "")} />
@@ -291,7 +405,7 @@ function Check({ draft, onSaved }: { draft: Plan; onSaved: () => void }) {
           <Button
             label="Don't use it"
             variant="ghost"
-            onPress={() => confirm("Throw this away?", "You'd have to upload the file again.", "Throw away", () => useStore.getState().setPlanDraft(null), { cancelLabel: "Keep checking" })}
+            onPress={() => askToDrop(draft)}
           />
         </View>
       </ScrollIntoViewContext.Provider>
@@ -341,7 +455,7 @@ function Overview({ plan, onReplace }: { plan: Plan; onReplace: () => void }) {
       </View>
       <Button label={activeId && day.workoutId === activeId ? "Resume" : "Start with these goals"} icon="play" variant="primary" onPress={() => start(day.id)} />
       <View style={s.tools}>
-        <Button small label="Upload a new one" icon="cloud-upload-outline" onPress={onReplace} />
+        <Button small label="Change plan" icon="albums-outline" onPress={onReplace} />
         <Button
           small
           variant="ghost"
@@ -357,6 +471,28 @@ const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   upload: { width: "100%", maxWidth: 560, padding: space.lg, gap: space.xl, paddingBottom: 80 },
+  boards: { width: "100%", maxWidth: MAX_PAGE, padding: space.lg, gap: space.xxl, paddingBottom: 80 },
+  drop: {
+    alignItems: "center",
+    gap: 6,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.textMuted,
+    backgroundColor: colors.card,
+  },
+  photoButtons: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+  link: { color: colors.accent, fontWeight: "700" },
+  poster: { padding: space.lg, paddingTop: space.sm, gap: space.md },
+  posterTitle: { color: scene.text, fontSize: 20, lineHeight: 26, fontWeight: "800" },
+  posterText: { color: scene.muted, fontSize: 13, lineHeight: 18 },
+  posterDay: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 22 },
+  posterWeekday: { width: 32, color: scene.muted, fontSize: 12 },
+  posterLabel: { flex: 1, color: scene.text, fontSize: 13, fontWeight: "600" },
+  posterDot: { width: 8, height: 8, borderRadius: 4 },
+  key: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+  keyItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   reading: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, padding: space.xl },
   problem: { flexDirection: "row", gap: space.md, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

@@ -2,7 +2,7 @@ import type { Action, LogSets, SetGroup } from "@inko/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Workout, WorkoutSet } from "../src/lib/types";
 import { replyLanguage } from "../src/lib/voiceText";
-import { applyVoice, undoVoice, voiceContext, type VoiceEntry } from "../src/lib/voice";
+import { applyVoice, repeatLast, undoVoice, voiceContext, type VoiceEntry } from "../src/lib/voice";
 
 // expo-crypto needs a phone, so tests use simple ids.
 let nextId = 0;
@@ -253,13 +253,76 @@ it("still tells the server about the last set after the rest, or on the next exe
   expect(rows(set2.workout)).toEqual([[60, 8, true], [12, 8, true], [null, 8, false]]);
 });
 
-it("says goals and summaries aren't ready instead of ignoring them", () => {
-  for (const action of [
-    { type: "set_goal", kind: "week_days", exercise_id: null, target: 4 },
-    { type: "get_summary", period: "today" },
-  ] satisfies Action[]) {
-    expect(applyVoice(push(), [], [action], SETTINGS)).toMatchObject({ ok: false });
-  }
+describe("goals by voice", () => {
+  const week: Action = { type: "set_goal", kind: "week_days", exercise_id: null, target: 5 };
+  const squats = (target: number, exercise_id = "back_squat"): Action => ({ type: "set_goal", kind: "day_sets", exercise_id, target });
+
+  it("changes the weekly goal, and undo brings the old one back", () => {
+    const result = applyVoice(push(), [], [week], { ...SETTINGS, weeklyGoal: 4 });
+    expect(result).toMatchObject({ ok: true, weeklyGoal: 5, message: "Your goal is now 5 days a week." });
+    if (!result.ok) return;
+    expect(undoVoice(result.workout, result.history)).toMatchObject({ ok: true, weeklyGoal: 4, canUndo: false });
+  });
+
+  it("makes room for the sets, and undo takes them away again", () => {
+    const added = ok(push(), [], squats(5));
+    expect(rows(added.workout, 1)).toEqual(Array(5).fill([null, null, false]));
+    expect(undoVoice(added.workout, added.history)).toMatchObject({ workout: push() });
+    expect(rows(ok(push(), [], squats(5, "flat_barbell_bench")).workout)).toHaveLength(5);
+    const fewer = ok(push(), [], squats(2, "flat_barbell_bench"));
+    expect(rows(fewer.workout)).toHaveLength(2);
+    expect(undoVoice(fewer.workout, fewer.history)).toMatchObject({ workout: push() });
+  });
+
+  it("never removes a finished set", () => {
+    const done = push([set("a", { done: true }), set("b", { done: true }), set("c")]);
+    expect(applyVoice(done, [], [squats(1, "flat_barbell_bench")], SETTINGS)).toMatchObject({ ok: false });
+    expect(rows(ok(done, [], squats(3, "flat_barbell_bench")).workout)).toHaveLength(3);
+  });
+
+  it("isn't what a later correction changes", () => {
+    const logged = ok(push(), [], said([group({ reps: 8, weight_kg: 60 })]));
+    const goal = ok(logged.workout, logged.history, squats(5));
+    expect(voiceContext(goal.workout, goal.history).last_command).toEqual({ exercise_id: "flat_barbell_bench", sets_added: 1 });
+    expect(rows(ok(goal.workout, goal.history, fix({ reps: 10 })).workout)[0]).toEqual([60, 10, true]);
+  });
+});
+
+describe("repeat", () => {
+  const again = (w: Workout, h: VoiceEntry[] = [], open: string | null = "flat_barbell_bench") => repeatLast(w, h, open, SETTINGS);
+
+  it("logs the last finished set again, and undo removes it", () => {
+    const one = push([set("a", { weightKg: 60, reps: 8, done: true }), set("b", { reps: 10 })]);
+    const two = again(one);
+    expect(two).toMatchObject({ ok: true, message: "Flat barbell bench, 60 kg × 8. Set 2.", restSeconds: 30 });
+    if (!two.ok) return;
+    expect(rows(two.workout)).toEqual([[60, 8, true], [60, 8, true]]);
+    expect(undoVoice(two.workout, two.history)).toMatchObject({ workout: one });
+    const three = again(two.workout, two.history);
+    expect(three.ok && rows(three.workout)).toHaveLength(3);
+  });
+
+  it("means the exercise just finished after the page turned", () => {
+    const logged = ok(push([set("a")]), [], said([group({ reps: 8, weight_kg: 60 })]));
+    const both = { ...logged.workout, exercises: [...logged.workout.exercises, { id: "dip", exerciseId: "dip", restSeconds: 30, notes: "", sets: [set("d")] }] };
+    const next = again(both, logged.history, "dip");
+    expect(next.ok && rows(next.workout, 0)).toHaveLength(2);
+    // By touch there is no voice history.
+    const tapped = again(both, [], "dip");
+    expect(tapped.ok && rows(tapped.workout, 0)).toHaveLength(2);
+  });
+
+  it("works for a time and for the person's own exercise, which the server never hears about", () => {
+    const w = push([set("a", { reps: null, seconds: 60, done: true })]);
+    const mine = { ...w, exercises: [{ ...w.exercises[0]!, exerciseId: "custom_1" }] };
+    const result = again(mine, [], "custom_1");
+    expect(result.message).toContain("60s");
+    expect(result.ok && voiceContext(result.workout, result.history).last_command).toBeNull();
+  });
+
+  it("says so when nothing is done yet", () => {
+    expect(again(push())).toMatchObject({ ok: false, message: "There's no finished set to repeat yet." });
+  });
 });
 
 describe("reply language", () => {
@@ -271,6 +334,11 @@ describe("reply language", () => {
     expect(replyLanguage("en-IN", "Bench 60 kilo, 8 reps")).toBe("en");
     expect(replyLanguage("ta-IN", "Bench 60 kilo")).toBe("en");
     expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("mr");
+    // Marathi and Hindi share letters, so Marathi goes on until Sarvam hears Hindi.
+    expect(replyLanguage(null, "10 reps झाले", "mr")).toBe("mr");
+    expect(replyLanguage("hi-IN", "10 reps हुए", "mr")).toBe("hi");
+    expect(replyLanguage("hi-IN", "৮ reps হয়েছে।")).toBe("bn");
+    expect(replyLanguage("od-IN", "8 reps ହେଲା")).toBe("or");
   });
 
   // What Saaras really wrote and detected for spoken clips on 26 Dec.

@@ -2,7 +2,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { Avatar, FeedEnd, MemberWorkout, Problem, ShareSwitch, useSpaceFeed } from "../../components/SpaceParts";
+import { Avatar, Board, FeedEnd, MemberWorkout, Problem, ShareSwitch, useBoard, useSpaceFeed } from "../../components/SpaceParts";
 import { Text } from "../../components/Text";
 import { Button, IconButton, Screen } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
@@ -21,6 +21,11 @@ export default function SpacePage() {
   useFocusEffect(useCallback(() => void loadSpaces(), []));
   const it = list?.find((x) => x.id === id);
   const feed = useSpaceFeed(id, !!it);
+  const board = useBoard(id, !!it);
+  const reload = () => {
+    feed.reload();
+    board.reload();
+  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/community"));
   const run = async (task: () => Promise<unknown>, then?: () => void) => {
@@ -72,6 +77,12 @@ export default function SpacePage() {
     <Screen header={header}>
       <Grid>
         <Cell wide={7} medium={12}>
+          {it.members.length > 1 && board.rows?.length ? (
+            <Section title="This week" fill={false} style={{ gap: space.xs }}>
+              <Board rows={board.rows} />
+              <Text style={font.small}>Days trained against each person's own goal. It starts again on Monday, and counts only workouts shared here.</Text>
+            </Section>
+          ) : null}
           <Section title="Workouts" bare fill={false}>
             {feed.items?.map((w) => <MemberWorkout key={w.workout_id} workout={w} />)}
             {feed.items?.length === 0 && !feed.problem ? (
@@ -113,7 +124,7 @@ export default function SpacePage() {
                     name="close"
                     label={`Remove ${m.name || "this person"}`}
                     onPress={() =>
-                      !busy && confirm(`Remove ${m.name || "this person"}?`, "You stop seeing each other's workouts here. The invite code changes, so they can't use the old one.", "Remove", () => void run(() => removeMember(it.id, m.id), feed.reload))
+                      !busy && confirm(`Remove ${m.name || "this person"}?`, "You stop seeing each other's workouts here. The invite code changes, so they can't use the old one.", "Remove", () => void run(() => removeMember(it.id, m.id), reload))
                     }
                   />
                 ) : null}
@@ -121,7 +132,7 @@ export default function SpacePage() {
             ))}
           </Section>
           <Section title="Sharing" fill={false} style={{ gap: space.md }}>
-            <ShareSwitch on={it.sharing} disabled={busy} onChange={(on) => void run(() => setSharing(it.id, on), feed.reload)} />
+            <ShareSwitch on={it.sharing} disabled={busy} onChange={(on) => void run(() => setSharing(it.id, on), reload)} />
             {guest ? <Text style={font.small}>You're a guest. Create an account in Me to keep your place here if you change phones.</Text> : null}
           </Section>
           <Button

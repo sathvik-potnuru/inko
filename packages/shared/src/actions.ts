@@ -5,6 +5,8 @@
  * saving them has to be written only once.
  */
 
+import type { MuscleGroup } from "./exercises";
+
 export interface SetGroup {
   /** "4 sets of 10" is one group with sets 4. "10, 8, 6" is three groups. */
   sets: number;
@@ -68,4 +70,18 @@ export type Control =
   | { type: "rest"; do: "change"; seconds: number }
   /** null means the exercise's usual rest. */
   | { type: "rest"; do: "start"; seconds: number | null }
-  | { type: "go"; to: "next" | "previous" };
+  | { type: "go"; to: "next" | "previous" }
+  /** "Same again": log the last finished set once more. */
+  | { type: "repeat" }
+  /** A question about past workouts. The app answers it from the phone. */
+  | {
+      type: "ask";
+      about: "last" | "best" | "count";
+      /** An exercise's id, "open" for the one on the screen, or null for whole workouts. */
+      exercise: string | null;
+      muscle: MuscleGroup | null;
+      period: HistoryPeriod;
+    };
+
+/** A number is a month, 1 to 12: the latest one that has begun. */
+export type HistoryPeriod = "any" | "today" | "week" | "last_week" | "month" | "last_month" | "year" | number;

@@ -5,10 +5,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { goalFrom } from "../db/repo";
 import type { StoreData } from "../store";
+import { DAY_COLUMNS, dayFromRow, joinDays, noTableYet, type DayRow } from "./dayLog";
 import { parseCustomExercises, type CustomExercise } from "./exercises";
 import { newId } from "./id";
 import { sampleRoutines } from "./sampleRoutines";
-import type { PlannedSet, Profile, Routine, SetType, SyncOp, Unit, Workout } from "./types";
+import type { DayLog, PlannedSet, Profile, Routine, SetType, SyncOp, Unit, Workout } from "./types";
 
 export interface CloudData {
   /** Null if this account never finished the welcome screen. */
@@ -18,6 +19,8 @@ export interface CloudData {
   workouts: Workout[];
   /** Missing if the account has none. */
   customExercises?: CustomExercise[];
+  /** Body and food. Missing if the account has none. */
+  days?: DayLog[];
 }
 
 /** Supabase sends at most 1,000 rows at a time, so we ask page by page. */
@@ -88,7 +91,7 @@ async function everyRow<T>(page: (from: number, to: number) => Page): Promise<T[
  * @throws if anything couldn't be downloaded
  */
 export async function download(db: SupabaseClient): Promise<CloudData> {
-  const [profile, workouts, routines] = await Promise.all([
+  const [profile, workouts, routines, days] = await Promise.all([
     db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds, custom_exercises").maybeSingle(),
     // Sorted by id too, or two workouts with the same time could swap between pages.
     everyRow<WorkoutRow>((from, to) =>
@@ -109,6 +112,10 @@ export async function download(db: SupabaseClient): Promise<CloudData> {
         .order("id")
         .range(from, to),
     ),
+    everyRow<DayRow>(async (from, to) => {
+      const page = await db.from("day_logs").select(`day, ${DAY_COLUMNS.join(", ")}`).order("day", { ascending: false }).range(from, to);
+      return noTableYet(page.error) ? { data: [], error: null } : page;
+    }),
   ]);
   if (profile.error) throw new Error(profile.error.message);
   const p = profile.data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number; custom_exercises?: unknown } | null;
@@ -116,6 +123,7 @@ export async function download(db: SupabaseClient): Promise<CloudData> {
   return {
     profile: p && { name: p.display_name, weeklyGoal: p.weekly_goal, unit: p.unit, defaultRestSeconds: p.default_rest_seconds },
     customExercises: parseCustomExercises(p?.custom_exercises),
+    days: days.map(dayFromRow),
     workouts: workouts.map((w) => ({
       id: w.id,
       routineId: w.routine_id,
@@ -219,6 +227,9 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
   const going = new Set(phone.active?.exercises.map((e) => e.exerciseId));
   const addedExercises = phone.customExercises.filter((e) => (addPhone || going.has(e.id)) && !inCloud.some((c) => c.id === e.id));
 
+  const body = joinDays(cloud.days ?? [], addPhone ? phone.days : []);
+  syncQueue.push(...body.changed.map((id) => ({ kind: "day" as const, id })));
+
   if ((!cloud.profile && phone.profile.name) || addedExercises.length > 0) syncQueue.push({ kind: "profile" });
 
   return {
@@ -237,6 +248,8 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
     voice: phone.voice,
     doubleCheck: phone.doubleCheck,
     accountEmail,
+    days: body.days,
+    proteinGoal: phone.proteinGoal,
     // Never uploaded, so the phone's list is the only one.
     injuries: phone.injuries,
     posts: phone.posts.flatMap((p) => {

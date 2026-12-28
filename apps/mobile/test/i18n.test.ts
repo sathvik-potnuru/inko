@@ -7,10 +7,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { GREETINGS } from "../src/lib/greetings";
+import { GREETINGS, wordsIn } from "../src/lib/greetings";
 import { VOICE_TEXT, type ReplyLang } from "../src/lib/voiceText";
 
-// Hindi's full stop "।" is also used in Bengali, Punjabi and Odia, so it counts for none.
+// Without the full stop "।", which Bengali, Punjabi and Odia share with Hindi.
 const DEVANAGARI = /[\u0900-\u0963\u0966-\u097F]/;
 const SCRIPT: Record<Exclude<ReplyLang, "en">, RegExp> = {
   hi: DEVANAGARI,
@@ -101,7 +101,24 @@ it("never gives Inko a gender in Hindi, because people choose the voice", () => 
   expect(linesWith(GENDERED)).toEqual([]);
 });
 
-it("never gives Inko a gender in Marathi, Gujarati or Punjabi either", () => {
+it("never gives Inko a gender in Marathi or Punjabi either", () => {
+  const gendered = /(?:कर|ठेव|सांग|ऐक)(?:तो|ते)(?![\p{L}\p{M}]| रह)|[ਦਰ][ਾੀ] ਹਾਂ|ਾਂਗ[ਾੀ]/u;
+  for (const said of ["ट्रॅक करतो", "ਕਰਦੀ ਹਾਂ", "ਯਾਦ ਰੱਖਾਂਗਾ"]) expect(said).toMatch(gendered);
+  expect(linesWith(gendered)).toEqual([]);
+});
+
+/** Words shown whatever the language is must be English. A Hindi "Great work!" was once shown to everyone. */
+it("shows no Indian script outside the files that choose by language", () => {
+  const byLanguage = /lib\/(voiceText|moreVoiceText|signInText|resetText|greetings|voice|injuries)\.ts:/;
+  expect(linesWith(/[\u0900-\u0D7F]/).filter((line) => !byLanguage.test(line))).toEqual([]);
+});
+
+it("praises in the chosen language, and in English before one is chosen", () => {
+  expect(new Set(GREETINGS.map((g) => g.praise)).size).toBe(GREETINGS.length);
+  expect([wordsIn(null).praise, wordsIn("hi").praise]).toEqual(["Great work!", "बढ़िया!"]);
+});
+
+it("never gives Inko a gender in Marathi, Gujarati or Punjabi replies", () => {
   // "I do" and "I will", said by a man or a woman. Bengali, Odia and the southern languages have no such forms.
   const gendered = { mr: /(?<![\p{L}\p{M}])मी .*(?:तो|ते)(?![\p{L}\p{M}])/u, gu: /(?<![\p{L}\p{M}])હું .*(?:તો|તી)(?![\p{L}\p{M}])/u, pa: /[ਦਰ][ਾੀ] ਹਾਂ|ਾਂਗ[ਾੀ]/u };
   for (const lang of ["mr", "gu", "pa"] as const) {

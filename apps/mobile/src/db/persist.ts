@@ -7,13 +7,14 @@
  */
 import { openDatabaseAsync } from "expo-sqlite";
 import { AppState } from "react-native";
+import { clean } from "../lib/dayLog";
 import { parseCustomExercises } from "../lib/exercises";
 import { parseInjuries } from "../lib/injuries";
 import { sweepPhotos } from "../lib/photos";
 import { parsePlan } from "../lib/plan";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
-import type { Post, Routine, Workout } from "../lib/types";
+import type { DayLog, Post, Routine, Workout } from "../lib/types";
 import { useStore, type Store, type StoreData } from "../store";
 import * as repo from "./repo";
 
@@ -82,6 +83,9 @@ function persistChanges(db: repo.Db): () => void {
       diff<Post>(db, s.posts, prev.posts, (d, p) => repo.savePost(d, p), repo.deletePost);
       if (s.posts.length < prev.posts.length) write(db, async () => removeOldPhotos());
     }
+
+    if (s.days !== prev.days) diff<DayLog>(db, s.days, prev.days, (d, x) => repo.saveDay(d, x), repo.deleteDay);
+    if (s.proteinGoal !== prev.proteinGoal) write(db, (d) => repo.saveState(d, "protein_goal", s.proteinGoal === null ? null : String(s.proteinGoal)));
 
     if (s.active !== prev.active) {
       if (s.active) {
@@ -169,6 +173,8 @@ export function boot(): Promise<void> {
       workouts: data.workouts,
       active: data.active,
       posts: data.posts,
+      days: data.days,
+      proteinGoal: clean("proteinG", Number(data.state.protein_goal) || null),
       plan: parsePlan(data.state.plan),
       planDraft: parsePlan(data.state.plan_draft),
       syncQueue: data.syncQueue,

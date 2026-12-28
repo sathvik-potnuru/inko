@@ -19,16 +19,16 @@ export type { ReplyLang };
 const ENGLISH =
   /\b(?:i|i'm|i've|my|it|it's|was|were|that|this|did|does|have|had|for|at|with|and|then|please|want|remove|delete|make|should|not|how|what)\b/i;
 
-/** Letters that only one of our languages uses. Hindi and Marathi share theirs. */
-const SCRIPTS: [RegExp, ReplyLang][] = [
-  [/[\u0C00-\u0C7F]/, "te"],
-  [/[\u0B80-\u0BFF]/, "ta"],
-  [/[\u0C80-\u0CFF]/, "kn"],
-  [/[\u0D00-\u0D7F]/, "ml"],
-  [/[\u0980-\u09FF]/, "bn"],
-  [/[\u0A80-\u0AFF]/, "gu"],
-  [/[\u0A00-\u0A7F]/, "pa"],
-  [/[\u0B00-\u0B7F]/, "or"],
+/** Alphabets that belong to one language. Devanagari is left out: Hindi and Marathi share it. */
+const ALPHABETS: readonly [ReplyLang, RegExp][] = [
+  ["te", /[\u0C00-\u0C7F]/],
+  ["ta", /[\u0B80-\u0BFF]/],
+  ["kn", /[\u0C80-\u0CFF]/],
+  ["ml", /[\u0D00-\u0D7F]/],
+  ["bn", /[\u0980-\u09FF]/],
+  ["gu", /[\u0A80-\u0AFF]/],
+  ["pa", /[\u0A00-\u0A7F]/],
+  ["or", /[\u0B00-\u0B7F]/],
 ];
 
 /**
@@ -40,7 +40,9 @@ const SCRIPTS: [RegExp, ReplyLang][] = [
  * middle of a workout.
  *
  * The script is checked first, because Sarvam can name another language when
- * someone mixes in a lot of English.
+ * someone mixes in a lot of English. For the same reason, a sentence with only
+ * English letters never switches to the eight newer languages: Sarvam once called
+ * "Bench 60 kg" Tamil.
  *
  * Hindi and Telugu also count when only Sarvam says so. The others need their own
  * letters: Saaras once called a plain "Bench 60 kg" Tamil, and Inko shouldn't switch
@@ -51,13 +53,12 @@ const SCRIPTS: [RegExp, ReplyLang][] = [
  * @param before the language of the last reply, or null if there was none
  */
 export function replyLanguage(detected: string | null, transcript: string, before: ReplyLang | null = null): ReplyLang {
-  const own = SCRIPTS.find(([letters]) => letters.test(transcript));
-  if (own) return own[1];
+  const alphabet = ALPHABETS.find(([, letters]) => letters.test(transcript));
+  if (alphabet) return alphabet[0];
   if (detected === "te-IN") return "te";
-  if (/[\u0900-\u097F]/.test(transcript)) {
-    // Only Sarvam can tell these two apart. If it doesn't, a Marathi talk stays Marathi.
-    if (detected === "mr-IN") return "mr";
-    return detected !== "hi-IN" && before === "mr" ? "mr" : "hi";
+  // Without the full stop "।", which other languages use too.
+  if (/[\u0900-\u0963\u0966-\u097F]/.test(transcript)) {
+    return detected === "mr-IN" || (detected !== "hi-IN" && before === "mr") ? "mr" : "hi";
   }
   if (detected === "hi-IN") return "hi";
   const onlyLatin = !/[^\p{Script=Latin}\p{Script=Common}]/u.test(transcript);
@@ -68,6 +69,7 @@ export function replyLanguage(detected: string | null, transcript: string, befor
 export const canReplyIn = (lang: string | null): lang is ReplyLang => (REPLY_LANGUAGES as readonly (string | null)[]).includes(lang);
 
 const sets = (n: number) => `${n} set${n === 1 ? "" : "s"}`;
+const exercises = (n: number) => `${n} exercise${n === 1 ? "" : "s"}`;
 
 const en = {
   thinking: "Got it, one moment…",
@@ -85,6 +87,7 @@ const en = {
   firstExercise: "This is the first exercise.",
   injuryNoted: (areas: string) => `Noted: ${areas} injury. I'll warn you about exercises that load it. Remove it in Me when it's better.`,
   injuryCaution: (name: string, areas: string) => `Careful: ${name} can load your ${areas}.`,
+  nextExercise: (name: string) => `Next: ${name}.`,
   handsFreeOff: "Hands-free is off.",
   tooNoisy: "I keep mishearing, so hands-free is off. Tap the mic to speak.",
   areas: {
@@ -99,8 +102,19 @@ const en = {
   } satisfies Record<BodyArea, string>,
   putBack: "Changed back",
   removed: "Removed",
-  goalsLater: "Goals by voice come later. Set your weekly goal in Me.",
-  summaryLater: "Spoken summaries come later. Tap Finish to see this workout's summary.",
+  goalWeek: (n: number) => `Your goal is now ${n} ${n === 1 ? "day" : "days"} a week.`,
+  goalSets: (name: string, n: number) => `${name}: today's goal is ${sets(n)}.`,
+  goalDone: (name: string, n: number) => `${name}: ${sets(n)} already done.`,
+  nothingToRepeat: "There's no finished set to repeat yet.",
+  summaryWeek: (days: number, goal: number) => `${days} of ${goal} days this week.`,
+  summaryToday: (n: number, m: number) => `${sets(n)} in ${exercises(m)} today.`,
+  summaryNone: "No workouts yet. Your first set starts it.",
+  summaryRecord: (name: string) => `New record on ${name}!`,
+  summaryMore: (percent: number) => `${percent}% more volume than by this time last week.`,
+  summaryRested: (muscle: string, n: number) => `You haven't trained ${muscle} in ${n} days.`,
+  daysAgo: (n: number) => n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`,
+  times: (n: number) => `${n} ${n === 1 ? "time" : "times"}.`,
+  nothingFound: "I can't find that in your workouts.",
   oneChange: "One change at a time, please.",
   timed: (name: string) => `${name} is timed, so enter its seconds by hand for now.`,
   tooManyLogged: (name: string, done: number, wanted: number) => `${name}: ${done} already logged. Undo the extra ones to make it ${wanted}.`,
@@ -114,7 +128,7 @@ const en = {
   problems: {
     bad_request: "That recording couldn't be read. Try again.",
     login_required: "Inko couldn't check your login. Your clip is kept. Try again, or look in Me.",
-    daily_limit: "Today's voice limit is reached. Enter the set by hand.",
+    daily_limit: "Voice has reached its limit for now. Enter the set by hand.",
     no_speech: "I didn't hear anything. Say it again.",
     too_long: "Too long. Say one set at a time.",
     not_understood: "I didn't get that. Say it another way.",
@@ -150,6 +164,7 @@ const hi: VoiceText = {
   firstExercise: "यह पहली exercise है।",
   injuryNoted: (areas) => `याद रहेगा: ${areas} में चोट है। जिस exercise से उस पर ज़ोर पड़े, उसकी चेतावनी मिलेगी। ठीक होने पर Me में हटा देना।`,
   injuryCaution: (name, areas) => `ध्यान से: ${name} से ${areas} पर ज़ोर पड़ सकता है।`,
+  nextExercise: (name) => `अब ${name} की बारी।`,
   handsFreeOff: "Hands-free बंद कर दिया।",
   tooNoisy: "ठीक से सुनाई नहीं दे रहा, इसलिए hands-free बंद किया। बोलने के लिए mic दबाओ।",
   areas: {
@@ -164,8 +179,19 @@ const hi: VoiceText = {
   },
   putBack: "पहले जैसा कर दिया",
   removed: "हटा दिया",
-  goalsLater: "Goal अभी बोलकर नहीं बदल सकते। Me में जाकर बदलो।",
-  summaryLater: "Summary अभी बोलकर नहीं मिलती। देखने के लिए Finish दबाओ।",
+  goalWeek: (n) => `Goal अब हफ्ते में ${n} दिन है।`,
+  goalSets: (name, n) => `${name}: आज का goal ${sets(n)}।`,
+  goalDone: (name, n) => `${name}: ${sets(n)} पहले ही हो चुके हैं।`,
+  nothingToRepeat: "दोहराने के लिए अभी कोई set नहीं है।",
+  summaryWeek: (days, goal) => `इस हफ्ते ${goal} में से ${days} दिन।`,
+  summaryToday: (n, m) => `आज ${sets(n)}, ${exercises(m)}।`,
+  summaryNone: "अभी कोई workout नहीं है। पहला set यहीं से शुरू होता है।",
+  summaryRecord: (name) => `${name} में नया record!`,
+  summaryMore: (percent) => `पिछले हफ्ते इस समय से ${percent}% ज़्यादा volume।`,
+  summaryRested: (muscle, n) => `${muscle} को ${n} दिन हो गए।`,
+  daysAgo: (n) => n === 0 ? "आज" : n === 1 ? "कल" : `${n} दिन पहले`,
+  times: (n) => `${n} बार।`,
+  nothingFound: "तुम्हारे workouts में यह नहीं मिला।",
   oneChange: "एक बार में एक ही बदलाव बोलो।",
   timed: (name) => `${name} में समय गिना जाता है। अभी seconds हाथ से भरो।`,
   tooManyLogged: (name, done, wanted) => `${name}: ${sets(done)} पहले से हैं। ${wanted} करने के लिए बाकी हटाओ।`,
@@ -179,7 +205,7 @@ const hi: VoiceText = {
   problems: {
     bad_request: "Recording नहीं खुली। फिर से बोलो।",
     login_required: "तुम्हारा login नहीं हुआ। Recording रखी है। फिर से कोशिश करो, या Me में देखो।",
-    daily_limit: "आज की voice limit पूरी हो गई। Set हाथ से भरो।",
+    daily_limit: "अभी के लिए voice limit पूरी हो गई। Set हाथ से भरो।",
     no_speech: "सुनाई नहीं दिया। फिर से बोलो।",
     too_long: "बहुत लंबा था। एक बार में एक set बोलो।",
     not_understood: "समझ नहीं आया। दूसरे तरीके से बोलो।",
@@ -211,6 +237,7 @@ const te: VoiceText = {
   firstExercise: "ఇదే మొదటి exercise.",
   injuryNoted: (areas) => `గుర్తుంచుకుంటా: ${areas} injury. దాని మీద భారం పడే exercise ఉంటే చెప్తా. తగ్గాక Me లో తీసెయ్యి.`,
   injuryCaution: (name, areas) => `జాగ్రత్త: ${name} వల్ల ${areas} మీద భారం పడొచ్చు.`,
+  nextExercise: (name) => `ఇప్పుడు ${name}.`,
   handsFreeOff: "Hands-free ఆపేశాను.",
   tooNoisy: "సరిగ్గా వినిపించట్లేదు, అందుకే hands-free ఆపేశాను. మాట్లాడటానికి mic నొక్కు.",
   areas: {
@@ -225,8 +252,19 @@ const te: VoiceText = {
   },
   putBack: "ముందులా మార్చాను",
   removed: "తీసేశాను",
-  goalsLater: "Goal ని ఇంకా మాటతో మార్చలేవు. Me లో మార్చు.",
-  summaryLater: "Summary ఇంకా మాటతో రాదు. చూడటానికి Finish నొక్కు.",
+  goalWeek: (n) => `Goal ఇప్పుడు వారానికి ${n} రోజులు.`,
+  goalSets: (name, n) => `${name}: ఈరోజు goal ${sets(n)}.`,
+  goalDone: (name, n) => `${name}: ${sets(n)} ముందే అయ్యాయి.`,
+  nothingToRepeat: "మళ్ళీ రాయడానికి ఇంకా set ఏదీ లేదు.",
+  summaryWeek: (days, goal) => `ఈ వారం ${goal} లో ${days} రోజులు.`,
+  summaryToday: (n, m) => `ఈరోజు ${sets(n)}, ${exercises(m)}.`,
+  summaryNone: "ఇంకా workout ఏదీ లేదు. మొదటి set తో మొదలవుతుంది.",
+  summaryRecord: (name) => `${name} లో కొత్త record!`,
+  summaryMore: (percent) => `గత వారం ఇదే సమయం కంటే ${percent}% ఎక్కువ volume.`,
+  summaryRested: (muscle, n) => `${muscle} చేసి ${n} రోజులు అయింది.`,
+  daysAgo: (n) => n === 0 ? "ఈరోజు" : n === 1 ? "నిన్న" : `${n} రోజుల క్రితం`,
+  times: (n) => `${n} సార్లు.`,
+  nothingFound: "నీ workouts లో ఇది దొరకలేదు.",
   oneChange: "ఒకసారి ఒక మార్పు మాత్రమే చెప్పు.",
   timed: (name) => `${name} కి సమయం లెక్క. ప్రస్తుతానికి seconds చేత్తో నింపు.`,
   tooManyLogged: (name, done, wanted) => `${name}: ${sets(done)} ముందే ఉన్నాయి. ${wanted} చేయాలంటే మిగతావి తీసెయ్యి.`,
@@ -240,7 +278,7 @@ const te: VoiceText = {
   problems: {
     bad_request: "Recording తెరుచుకోలేదు. మళ్ళీ చెప్పు.",
     login_required: "నీ login అవ్వలేదు. Recording ఉంచాను. మళ్ళీ ప్రయత్నించు, లేదా Me లో చూడు.",
-    daily_limit: "ఈరోజు voice limit అయిపోయింది. Set చేత్తో నింపు.",
+    daily_limit: "ప్రస్తుతానికి voice limit అయిపోయింది. Set చేత్తో నింపు.",
     no_speech: "వినిపించలేదు. మళ్ళీ చెప్పు.",
     too_long: "చాలా పొడవుగా ఉంది. ఒకసారి ఒక set చెప్పు.",
     not_understood: "అర్థం కాలేదు. ఇంకోలా చెప్పు.",

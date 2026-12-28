@@ -12,7 +12,7 @@ import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 
 export default function Warmup() {
-  const { routineId, planDayId, listen } = useLocalSearchParams<{ routineId?: string; planDayId?: string; listen?: string }>();
+  const { routineId, planDayId, listen, skipInjured } = useLocalSearchParams<{ routineId?: string; planDayId?: string; listen?: string; skipInjured?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const pageStyle = usePageStyle();
@@ -25,7 +25,7 @@ export default function Warmup() {
   const [done, setDone] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const current = moves[at];
-  const start = () => open({ routineId: routine?.id, planDayId: planDay?.id, listen: listen === "hands_free" ? listen : undefined, replace: true });
+  const start = () => open({ routineId: routine?.id, planDayId: planDay?.id, listen: listen === "hands_free" ? listen : undefined, skipInjured: skipInjured === "1" ? "1" : undefined, replace: true });
 
   const next = () => {
     if (!current) return;

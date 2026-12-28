@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
+vi.mock("../src/lib/photos", () => ({ photoUri: (p: string) => p }));
 vi.mock("../src/lib/supabase", () => ({ supabase: { rpc }, ensureLogin: async () => ({ userId: "me", token: "t" }), SignedOut: class extends Error {} }));
 vi.mock("../src/lib/sync", () => ({ flush: async () => {} }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Share: {} }));

@@ -1,24 +1,23 @@
 /**
- * Fills the screen with one page and turns to another on a vertical swipe.
- *
- * When a page is taller than the screen it scrolls as usual, and a swipe turns
- * the page only if it began at the end it moves towards. A short page always
- * turns. Everything a swipe does also has a button, for people who can't swipe.
+ * Fills the screen with one page and turns to another on a sideways swipe, so
+ * it never gets in the way of scrolling up and down. Everything a swipe does
+ * also has a button, for people who can't swipe.
  */
-import { useEffect, useMemo, useRef, type ReactElement, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { Animated, Platform, ScrollView, View, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReducedMotion } from "../lib/platform";
 
 /** Far enough that a tap or a wobble never turns the page. */
-const SWIPE_PX = 70;
+const SWIPE_PX = 60;
 const TURN_MS = 180;
+const EDGE_PX = 20;
 
 export function SwipePages({
   pageKey,
   children,
-  onSwipeUp,
-  onSwipeDown,
+  onNext,
+  onPrevious,
   scrollRef,
   onScroll,
   paddingBottom,
@@ -27,40 +26,29 @@ export function SwipePages({
   /** Changes when another page is shown. */
   pageKey: string;
   children: ReactNode;
-  onSwipeUp?: () => void;
-  onSwipeDown?: () => void;
+  /** Swiping to the left. */
+  onNext?: () => void;
+  onPrevious?: () => void;
   scrollRef: Ref<ScrollViewInstance>;
   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   paddingBottom: number;
   /** Off while the keypad is open. */
   enabled?: boolean;
 }) {
-  const offset = useRef(0);
-  const viewHeight = useRef(0);
-  const contentHeight = useRef(0);
-  const from = useRef({ top: true, bottom: true });
-  const turn = useRef({ onSwipeUp, onSwipeDown });
-  turn.current = { onSwipeUp, onSwipeDown };
+  const turn = useRef({ onNext, onPrevious });
+  turn.current = { onNext, onPrevious };
 
-  const { begin, end } = useMemo(
-    () => ({
-      begin: () => {
-        from.current = { top: offset.current <= 1, bottom: offset.current + viewHeight.current >= contentHeight.current - 1 };
-      },
-      end: (x: number, y: number) => {
-        if (Math.abs(x) > Math.abs(y)) return;
-        if (y < -SWIPE_PX && from.current.bottom) turn.current.onSwipeUp?.();
-        if (y > SWIPE_PX && from.current.top) turn.current.onSwipeDown?.();
-      },
-    }),
-    [],
-  );
+  const end = useCallback((x: number, y: number) => {
+    // A slanted drag is someone scrolling.
+    if (Math.abs(x) < SWIPE_PX || Math.abs(x) < Math.abs(y) * 1.5) return;
+    if (x < 0) turn.current.onNext?.();
+    else turn.current.onPrevious?.();
+  }, []);
 
   const calm = useReducedMotion();
   const shown = useRef(new Animated.Value(1)).current;
   const first = useRef(true);
   useEffect(() => {
-    offset.current = 0;
     if (first.current || calm !== false) {
       first.current = false;
       return;
@@ -70,18 +58,13 @@ export function SwipePages({
   }, [pageKey, calm, shown]);
 
   return (
-    <SwipeArea enabled={enabled} begin={begin} end={end}>
+    <SwipeArea enabled={enabled} end={end}>
       <ScrollView
         // A new page starts at its top.
         key={pageKey}
         ref={scrollRef}
         style={{ flex: 1 }}
-        onLayout={(e) => (viewHeight.current = e.nativeEvent.layout.height)}
-        onContentSizeChange={(_w, h) => (contentHeight.current = h)}
-        onScroll={(e) => {
-          offset.current = e.nativeEvent.contentOffset.y;
-          onScroll(e);
-        }}
+        onScroll={onScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{ flexGrow: 1, paddingBottom }}
         keyboardShouldPersistTaps="handled"
@@ -96,39 +79,36 @@ export function SwipePages({
 interface SwipeAreaProps {
   children: ReactElement;
   enabled: boolean;
-  begin: () => void;
   /** How far the finger moved, right and down. */
   end: (x: number, y: number) => void;
 }
 
-function NativeSwipeArea({ children, enabled, begin, end }: SwipeAreaProps) {
+function NativeSwipeArea({ children, enabled, end }: SwipeAreaProps) {
   const gesture = useMemo(() => {
     const pan = Gesture.Pan()
       .enabled(enabled)
       .runOnJS(true)
-      .activeOffsetY([-15, 15])
-      .failOffsetX([-30, 30])
-      .onBegin(begin)
+      .activeOffsetX([-20, 20])
+      .failOffsetY([-15, 15])
       .onEnd((e) => end(e.translationX, e.translationY));
     return Gesture.Simultaneous(pan, Gesture.Native());
-  }, [enabled, begin, end]);
+  }, [enabled, end]);
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
 /**
- * The browser takes a vertical drag for scrolling and cancels the gesture
- * library's one. Plain touch events keep coming while it scrolls. Mouse events
- * are for trying the app on a computer.
+ * The browser takes a drag for scrolling and cancels the gesture library's one.
+ * Plain touch events keep coming. Mouse events are for trying the app on a
+ * computer. A swipe from the very edge is the phone's own "back".
  */
-function WebSwipeArea({ children, enabled, begin, end }: SwipeAreaProps) {
+function WebSwipeArea({ children, enabled, end }: SwipeAreaProps) {
   const ref = useRef<HostInstance>(null);
   useEffect(() => {
     const node = ref.current as unknown as HTMLElement | null;
     if (!node || !enabled) return;
     let start: { x: number; y: number } | null = null;
     const down = (x: number, y: number) => {
-      start = { x, y };
-      begin();
+      start = x < EDGE_PX || x > window.innerWidth - EDGE_PX ? null : { x, y };
     };
     const up = (x: number, y: number) => {
       if (start) end(x - start.x, y - start.y);
@@ -157,7 +137,7 @@ function WebSwipeArea({ children, enabled, begin, end }: SwipeAreaProps) {
       node.removeEventListener("mousedown", mouseDown);
       window.removeEventListener("mouseup", mouseUp);
     };
-  }, [enabled, begin, end]);
+  }, [enabled, end]);
   return (
     <View ref={ref} style={{ flex: 1 }}>
       {children}

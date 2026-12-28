@@ -82,7 +82,7 @@ For example, in a gym at −32 the line is −22:
 | Mic closed while Inko thinks or talks | Only one clip is handled at a time |
 | 29 seconds at most | One clip can't go on forever, and Sarvam refuses clips over 30 seconds |
 | 4 useless clips in a row | Hands-free turns itself off |
-| 60 commands a day for each person | Our server refuses more before calling Sarvam |
+| 25 commands a day for each person | Our server refuses more before calling Sarvam |
 
 If noise does get through, it usually isn't saved. It may have no words, or not be about
 a set, and a number nobody said is never saved.

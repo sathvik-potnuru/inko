@@ -1,10 +1,10 @@
 /**
- * The workout in progress, one exercise at a time. Swipe up for the exercise
- * before, down for the next one or to add one. The arrow shrinks it to a bar.
+ * The workout in progress, one exercise at a time. The names at the top, Next, or
+ * a sideways swipe change it. The arrow shrinks the workout to a bar.
  */
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { Text, TextInput } from "../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { closeKeypad, useKeypadOpen } from "../components/Keypad";
@@ -13,6 +13,7 @@ import { SwipePages } from "../components/SwipePages";
 import { useKeypadScroll } from "../components/useKeypadScroll";
 import { EquipmentBadge, ExerciseDemo } from "../components/ExerciseDemo";
 import { ExerciseTrend } from "../components/ExerciseTrend";
+import { GlanceView } from "../components/GlanceView";
 import { MIN_SCENE, WorkoutScene } from "../components/WorkoutScene";
 import { VoiceBar } from "../components/VoiceBar";
 import { Button, Empty, Icon, IconButton } from "../components/ui";
@@ -84,6 +85,14 @@ export default function WorkoutScreen() {
   const keypadOpen = useKeypadOpen();
   /** How tall the exercise's page is, without the keypad. */
   const [room, setRoom] = useState(0);
+  /** Hands-free shows the exercise large, unless the person asked for the sets. */
+  const [handsFree, setHandsFree] = useState(false);
+  const [wantsSets, setWantsSets] = useState(false);
+  const large = handsFree && !wantsSets;
+  const onHandsFree = useCallback((on: boolean) => {
+    setHandsFree(on);
+    setWantsSets(false);
+  }, []);
   const layout = useLayout();
   /** On a laptop the sets are on the left, and everything else is beside them. */
   const split = layout === "wide";
@@ -150,6 +159,7 @@ export default function WorkoutScreen() {
     });
 
   const { exercises } = active;
+  const allSets = { done: workoutSetCount(active), all: exercises.reduce((n, e) => n + e.sets.length, 0) };
   const index = page === ADD ? exercises.length : exercises.findIndex((e) => e.id === page);
   const current = exercises[index] ?? null;
   const above = exercises[index - 1];
@@ -199,19 +209,21 @@ export default function WorkoutScreen() {
       {/* Voice keeps its place here in both arrangements, so resizing never turns it off. */}
       <View style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
         <View style={{ flex: 1 }}>
-          {split ? null : <PageLink icon="chevron-up" exercise={above} onPress={goUp} />}
+          {split || exercises.length === 0 ? null : <ExerciseTabs exercises={exercises} page={page} onGo={go} />}
           <View style={{ flex: 1 }} onLayout={(e) => !keypadOpen && setRoom(e.nativeEvent.layout.height)}>
             <SwipePages
               pageKey={page}
-              onSwipeUp={goUp}
-              onSwipeDown={goDown}
+              onNext={goDown}
+              onPrevious={goUp}
               scrollRef={keypad.ref}
               onScroll={keypad.onScroll}
               paddingBottom={keypad.paddingBottom}
               enabled={!keypadOpen && !split}
             >
               <ScrollIntoViewContext.Provider value={keypad.scrollIntoView}>
-                {current ? (
+                {current && large ? (
+                  <GlanceView key={current.id} exercise={current} room={room} sets={allSets} onShowSets={() => setWantsSets(true)} />
+                ) : current ? (
                   <ExercisePage
                     key={current.id}
                     exercise={current}
@@ -219,7 +231,8 @@ export default function WorkoutScreen() {
                     total={exercises.length}
                     split={split}
                     room={room}
-                    sets={{ done: workoutSetCount(active), all: exercises.reduce((n, e) => n + e.sets.length, 0) }}
+                    sets={allSets}
+                    onLarge={handsFree ? () => setWantsSets(false) : undefined}
                   />
                 ) : (
                   <AddPage workout={active} onFinish={finish} onDiscard={discard} />
@@ -236,9 +249,9 @@ export default function WorkoutScreen() {
               {current ? <ExerciseTrend exerciseId={current.exerciseId} /> : null}
             </ScrollView>
           ) : current ? (
-            <PageLink icon="chevron-down" exercise={below} fallback="Add exercise" onPress={goDown} />
+            <Turner next={below} onNext={goDown} onPrevious={goUp} />
           ) : null}
-          <Dock current={current} onGo={goByVoice} />
+          <Dock current={current} onGo={goByVoice} onHandsFree={onHandsFree} />
         </View>
       </View>
     </View>
@@ -276,33 +289,80 @@ function ExerciseList({ exercises, page, onGo }: { exercises: WorkoutExercise[];
   );
 }
 
-/** The neighbour above or below. Does the same as the swipe. */
-function PageLink({
-  icon,
-  exercise,
-  fallback,
-  onPress,
-}: {
-  icon: "chevron-up" | "chevron-down";
-  exercise?: WorkoutExercise;
-  fallback?: string;
-  onPress?: () => void;
-}) {
-  if (!onPress) return <View style={{ height: space.md }} />;
-  const done = exercise?.sets.filter((x) => x.done).length ?? 0;
-  const count = !exercise
-    ? ""
-    : done
-      ? ` · ${done} of ${exercise.sets.length} done`
-      : ` · ${exercise.sets.length} ${exercise.sets.length === 1 ? "set" : "sets"}`;
-  const text = exercise ? `${exerciseById(exercise.exerciseId).name}${count}` : (fallback ?? "");
+/** Every exercise in the workout, in a row to tap. The open one is filled in and stays in view. */
+function ExerciseTabs({ exercises, page, onGo }: { exercises: WorkoutExercise[]; page: string; onGo: (id: string) => void }) {
+  const row = useRef<ScrollViewInstance>(null);
+  const places = useRef(new Map<string, number>());
+  const show = () => {
+    const x = places.current.get(page);
+    // A little of the one before stays visible, so it's clear there is more.
+    if (x !== undefined) row.current?.scrollTo({ x: Math.max(0, x - 48), animated: true });
+  };
+  useEffect(show, [page]);
+  const tab = (id: string, label: string, icon: "checkmark" | "add" | null, count?: string) => {
+    const on = id === page;
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="tab"
+        aria-selected={on}
+        accessibilityLabel={count ? `${label}, ${count} sets done` : label}
+        onPress={() => onGo(id)}
+        onLayout={(e) => {
+          places.current.set(id, e.nativeEvent.layout.x);
+          if (on) show();
+        }}
+        style={({ pressed }) => [s.tab, on && { backgroundColor: colors.accent }, pressed && { opacity: 0.7 }]}
+      >
+        {icon ? <Icon name={icon} size={16} color={on ? colors.onAccent : icon === "add" ? colors.accent : colors.success} /> : null}
+        <Text style={[s.tabText, on && { color: colors.onAccent }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {count && !icon ? <Text style={[s.tabCount, on && { color: colors.onAccent }]}>{count}</Text> : null}
+      </Pressable>
+    );
+  };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Go to ${text}`} onPress={onPress} style={({ pressed }) => [s.link, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={16} color={colors.textMuted} />
-      <Text style={s.linkText} numberOfLines={1}>
-        {text}
-      </Text>
-    </Pressable>
+    <ScrollView
+      ref={row}
+      horizontal
+      accessibilityRole="tablist"
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={s.tabs}
+      keyboardShouldPersistTaps="handled"
+    >
+      {exercises.map((e) => {
+        const done = e.sets.filter((x) => x.done).length;
+        return tab(e.id, exerciseById(e.exerciseId).name, done > 0 && done === e.sets.length ? "checkmark" : null, `${done}/${e.sets.length}`);
+      })}
+      {tab(ADD, "Add", "add")}
+    </ScrollView>
+  );
+}
+
+/** Previous and next, where the thumb is. They do the same as swiping sideways. */
+function Turner({ next, onNext, onPrevious }: { next?: WorkoutExercise; onNext?: () => void; onPrevious?: () => void }) {
+  const name = next ? exerciseById(next.exerciseId).name : null;
+  return (
+    <View style={s.turner}>
+      {onPrevious ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous exercise" onPress={onPrevious} style={({ pressed }) => [s.turn, { width: 56 }, pressed && { opacity: 0.6 }]}>
+          <Icon name="chevron-back" size={20} color={colors.text} />
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name ? `Next exercise, ${name}` : "Add exercise"}
+        onPress={onNext}
+        style={({ pressed }) => [s.turn, { flex: 1 }, pressed && { opacity: 0.6 }]}
+      >
+        <Text style={s.turnText} numberOfLines={1}>
+          {name ? `Next: ${name}` : "Add exercise"}
+        </Text>
+        <Icon name={name ? "chevron-forward" : "add"} size={20} color={colors.text} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -315,9 +375,11 @@ interface ExercisePageProps {
   room: number;
   /** Sets in the whole workout. */
   sets: { done: number; all: number };
+  /** Goes back to the large view. Only while hands-free is on. */
+  onLarge?: () => void;
 }
 
-function ExercisePage({ exercise, index, total, split, room, sets }: ExercisePageProps) {
+function ExercisePage({ exercise, index, total, split, room, sets, onLarge }: ExercisePageProps) {
   // The scene takes only what the sets leave. It used to push the later sets below the
   // edge to stay large, and people thought the exercise had a single set.
   const [used, setUsed] = useState(0);
@@ -364,15 +426,8 @@ function ExercisePage({ exercise, index, total, split, room, sets }: ExercisePag
             </Text>
             <Text style={font.small}>{[MUSCLE_LABEL[info.muscleGroup], equipment && EQUIPMENT_LABEL[equipment]].filter(Boolean).join(" · ")}</Text>
           </Pressable>
+          {onLarge ? <IconButton name="expand-outline" label="Large view" onPress={onLarge} size={22} /> : null}
           <IconButton name="ellipsis-horizontal" label={`Options for ${info.name}`} onPress={() => setMenuOpen(!menuOpen)} size={22} />
-          <View style={[s.dots, split && { display: "none" }]} accessibilityLabel={`Exercise ${index + 1} of ${total}`}>
-            {total <= 8 ? Array.from({ length: total }, (_, i) => <View key={i} style={[s.dot, i === index && s.dotOn]} />) : null}
-            {total > 8 ? (
-              <Text style={s.dotText}>
-                {index + 1}/{total}
-              </Text>
-            ) : null}
-          </View>
         </View>
 
         {hurts.length > 0 ? (
@@ -527,7 +582,7 @@ function AddPage({ workout, onFinish, onDiscard }: { workout: Workout; onFinish:
 }
 
 /** Rest timer on the left, voice on the right. */
-function Dock({ current, onGo }: { current: WorkoutExercise | null; onGo: (to: "next" | "previous") => string | null }) {
+function Dock({ current, onGo, onHandsFree }: { current: WorkoutExercise | null; onGo: (to: "next" | "previous") => string | null; onHandsFree: (on: boolean) => void }) {
   const workouts = useStore((s) => s.workouts);
   const unit = useStore((s) => s.profile.unit);
   const resting = useStore((s) => s.rest !== null);
@@ -542,7 +597,7 @@ function Dock({ current, onGo }: { current: WorkoutExercise | null; onGo: (to: "
   }, [listen, router]);
   const timer = resting ? <RestTimer /> : undefined;
   if (!voiceAvailable) return timer ?? null;
-  return <VoiceBar openExerciseId={current?.exerciseId ?? null} onGo={onGo} example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} />;
+  return <VoiceBar openExerciseId={current?.exerciseId ?? null} onGo={onGo} example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} onHandsFree={onHandsFree} />;
 }
 
 /** Counts down the rest between sets. Buzzes when it's time for the next set. Skip, or tap the time, to end it early. */
@@ -598,16 +653,17 @@ const s = themedStyles(() => ({
   topSide: { width: 84, alignItems: "flex-start" },
   name: { color: colors.text, fontSize: 17, fontWeight: "700", textAlign: "center", paddingVertical: 0 },
   clock: { color: colors.textMuted, fontSize: 13, textAlign: "center", fontVariant: ["tabular-nums"] },
-  link: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: space.xl },
-  linkText: { flexShrink: 1, color: colors.textMuted, fontSize: 13, fontWeight: "600" },
+  tabs: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  tab: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.card },
+  tabText: { maxWidth: 180, color: colors.text, fontSize: 14, fontWeight: "600" },
+  tabCount: { color: colors.textMuted, fontSize: 13, fontVariant: ["tabular-nums"] },
+  turner: { flexDirection: "row", gap: space.sm, paddingVertical: space.sm },
+  turn: { height: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.card },
+  turnText: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "700" },
   body: { flexGrow: 1, gap: space.lg, paddingHorizontal: space.lg, paddingTop: space.sm },
   sets: { gap: space.lg },
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
   exName: { color: colors.text, fontSize: 28, lineHeight: 36, fontWeight: "800", letterSpacing: -0.6 },
-  dots: { alignItems: "center", gap: 5, paddingTop: 6, minWidth: 26 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
-  dotOn: { height: 16, backgroundColor: colors.accent },
-  dotText: { color: colors.textMuted, fontSize: 12, fontVariant: ["tabular-nums"] },
   careful: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -space.sm },
   carefulText: { flex: 1, color: colors.warmup, fontSize: 13, fontWeight: "600" },
   menu: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

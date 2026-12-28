@@ -74,6 +74,12 @@ Supabase **SQL Editor**, in this order: `20261227000000_set_goals.sql`,
 `20261227010000_custom_exercises.sql`, `20261227020000_spaces.sql`. Without them the new app can't
 save profiles, so nothing after that syncs. They add to the tables and don't delete anyone's data.
 
+**Before merging `google-sign-in`**, run `20261227040000_delete_account.sql`. Without it, nobody can
+delete their account.
+
+**Before turning Google on in Supabase**, run `20261227030000_google_accounts.sql`, then follow
+[Turn on Google sign-in](TURN_ON_GOOGLE.md). Turning Google off hides the button again.
+
 Both upload the code **on your computer** to the live site, whichever branch you're on.
 Once automatic deployment is set up, use them only if GitHub Actions is down.
 

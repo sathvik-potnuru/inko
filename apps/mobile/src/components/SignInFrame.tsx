@@ -11,10 +11,11 @@ import { GREETINGS } from "../lib/greetings";
 import { useLayout } from "../lib/layout";
 import { askForMic } from "../lib/micPermission";
 import { useReducedMotion } from "../lib/platform";
-import { SIGN_IN_TEXT, type Lang } from "../lib/signInText";
+import { SIGN_IN_TEXT } from "../lib/signInText";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, scene, space, themedStyles } from "../theme";
+import { LanguageList } from "./LanguageList";
 import { Text } from "./Text";
 import { Icon, IconButton } from "./ui";
 
@@ -77,46 +78,6 @@ export function Greeting({ onPicture = false }: { onPicture?: boolean }) {
     <View style={s.greeting}>
       <Text style={[s.hello, onPicture && { color: scene.text }]}>{hello}</Text>
       <Text style={[s.lead, onPicture && { color: scene.muted }]}>{lead}</Text>
-    </View>
-  );
-}
-
-function LanguageList({ onClose }: { onClose: () => void }) {
-  const picked = useStore((st) => st.language) ?? "en";
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  const pick = (language: Lang) => {
-    useStore.setState({ language });
-    onClose();
-  };
-  return (
-    <View style={s.over}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} accessibilityLabel="Close languages" />
-      <View style={s.list}>
-        <Text style={[font.heading, { paddingHorizontal: space.md, paddingVertical: space.sm }]}>Language</Text>
-        <ScrollView>
-          {GREETINGS.map((g) => (
-            <Pressable
-              key={g.lang}
-              accessibilityRole="radio"
-              accessibilityLabel={g.english}
-              aria-checked={g.lang === picked}
-              onPress={() => pick(g.lang)}
-              style={({ pressed }) => [s.language, (pressed || g.lang === picked) && { backgroundColor: colors.cardRaised }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={s.languageName}>{g.name}</Text>
-                <Text style={font.small}>{g.lang === "en" ? "" : g.english}</Text>
-              </View>
-              {g.lang === picked ? <Icon name="checkmark" size={20} color={colors.accent} /> : null}
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
     </View>
   );
 }
@@ -254,19 +215,6 @@ const s = themedStyles(() => ({
   },
   languageOnDark: { backgroundColor: scene.glass, borderColor: scene.line },
   languageButtonText: { color: colors.text, fontSize: 15, lineHeight: 24, fontWeight: "600" },
-  over: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, alignItems: "center", justifyContent: "center", padding: space.xl },
-  list: {
-    width: "100%",
-    maxWidth: 360,
-    maxHeight: "86%",
-    padding: space.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  language: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.sm },
-  languageName: { color: colors.text, fontSize: 17, lineHeight: 26, fontWeight: "600" },
   name: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   letters: { color: scene.text, fontWeight: "800" },
   dot: { position: "absolute", backgroundColor: scene.ball },
