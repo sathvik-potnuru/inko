@@ -8,6 +8,7 @@
 import { openDatabaseAsync } from "expo-sqlite";
 import { AppState } from "react-native";
 import { clean } from "../lib/dayLog";
+import { isDemo } from "../lib/demoMode";
 import { parseCustomExercises } from "../lib/exercises";
 import { parseInjuries } from "../lib/injuries";
 import { sweepPhotos } from "../lib/photos";
@@ -15,7 +16,7 @@ import { parsePlan } from "../lib/plan";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
 import type { DayLog, Post, Routine, Workout } from "../lib/types";
-import { useStore, type Store, type StoreData } from "../store";
+import { INITIAL, useStore, type Store, type StoreData } from "../store";
 import * as repo from "./repo";
 
 let chain: Promise<void> = Promise.resolve();
@@ -69,7 +70,8 @@ function persistChanges(db: repo.Db): () => void {
   };
 
   const unsubscribe = useStore.subscribe((s: Store, prev: Store) => {
-    if (replacing) {
+    // The demo's data must never reach the phone's database, where the person's own is.
+    if (replacing || isDemo()) {
       if (activeTimer) clearTimeout(activeTimer);
       activeTimer = null;
       pendingActive = null;
@@ -160,39 +162,57 @@ export async function replaceAll(data: StoreData): Promise<void> {
   removeOldPhotos();
 }
 
+/** Reads the phone's database and puts it in the store. */
+async function loadStore(db: repo.Db) {
+  const data = await repo.loadAll(db);
+  useStore.setState({
+    profile: data.profile ?? INITIAL.profile,
+    routines: data.routines,
+    workouts: data.workouts,
+    active: data.active,
+    posts: data.posts,
+    days: data.days,
+    proteinGoal: clean("proteinG", Number(data.state.protein_goal) || null),
+    plan: parsePlan(data.state.plan),
+    planDraft: parsePlan(data.state.plan_draft),
+    syncQueue: data.syncQueue,
+    cloudSeen: data.state.cloud_seen ? JSON.parse(data.state.cloud_seen) : {},
+    accountEmail: data.state.account_email ?? null,
+    injuries: parseInjuries(data.state.injuries),
+    customExercises: parseCustomExercises(data.state.custom_exercises),
+    theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
+    language: isLang(data.state.language) ? data.state.language : null,
+    handsFree: data.state.hands_free === "1",
+    speakReplies: data.state.speak_replies !== "off",
+    voice: data.state.voice === "female" ? "female" : "male",
+    doubleCheck: data.state.double_check !== "off",
+    rest: data.state.rest ? JSON.parse(data.state.rest) : null,
+    routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
+  });
+  return data;
+}
+
+/**
+ * Puts the phone's own data back after the demo. Call it while the demo is still
+ * on, so this isn't seen as a change to save.
+ */
+export async function reload(): Promise<void> {
+  if (!opened) throw new Error("The phone's database isn't open");
+  await chain;
+  await loadStore(opened);
+}
+
 let booted: Promise<void> | null = null;
 
-/** Opens the database, loads it into the store and starts saving changes. Safe to call twice. */
+/**
+ * Opens the database, loads it into the store and starts saving changes. Safe to
+ * call twice. The website's demo never calls it (lib/demo.ts).
+ */
 export function boot(): Promise<void> {
   booted ??= (async () => {
     const db = await openDatabaseAsync("inko.db");
     await repo.migrate(db);
-    const data = await repo.loadAll(db);
-
-    useStore.setState({
-      profile: data.profile ?? useStore.getState().profile,
-      routines: data.routines,
-      workouts: data.workouts,
-      active: data.active,
-      posts: data.posts,
-      days: data.days,
-      proteinGoal: clean("proteinG", Number(data.state.protein_goal) || null),
-      plan: parsePlan(data.state.plan),
-      planDraft: parsePlan(data.state.plan_draft),
-      syncQueue: data.syncQueue,
-      cloudSeen: data.state.cloud_seen ? JSON.parse(data.state.cloud_seen) : {},
-      accountEmail: data.state.account_email ?? null,
-      injuries: parseInjuries(data.state.injuries),
-      customExercises: parseCustomExercises(data.state.custom_exercises),
-      theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
-      language: isLang(data.state.language) ? data.state.language : null,
-      handsFree: data.state.hands_free === "1",
-      speakReplies: data.state.speak_replies !== "off",
-      voice: data.state.voice === "female" ? "female" : "male",
-      doubleCheck: data.state.double_check !== "off",
-      rest: data.state.rest ? JSON.parse(data.state.rest) : null,
-      routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
-    });
+    const data = await loadStore(db);
     persistChanges(db);
     opened = db;
     removeOldPhotos();

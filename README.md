@@ -4,6 +4,12 @@ Inko: a voice-first gym tracker and buddy that speaks your language.
 
 Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 
+## Try it without an account
+
+Open **https://inko-gym.pages.dev/demo**. It's a made-up person's gym with 8 weeks of
+workouts, and a guide with five things to try, such as saying "Bench 65 kilo, 8 reps".
+Nothing you do there is saved. Exit takes you to the welcome page to start your own.
+
 ## Status
 
 **App:** the touch version runs on web and is made for Android too. It covers
@@ -110,7 +116,7 @@ Adding a doc? See [how we organise them](docs/README.md).
 
 | Section | What's inside |
 |---|---|
-| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md), the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) and the [plan for confirming emails](docs/plan/CONFIRM_EMAIL.md) |
+| [Plan](docs/plan/INKO_PLAN.md) | Overview, stages and costs, plus the [detailed build plan](docs/plan/INKO_BUILD_PLAN.md), the [login and deployment plan](docs/plan/LOGIN_AND_DEPLOY.md) the [plan for confirming emails](docs/plan/CONFIRM_EMAIL.md) and the [plan for a demo mode](docs/plan/DEMO_MODE.md) |
 | [How we put Inko online](docs/guides/HOW_WE_DEPLOYED.md) | What we set up on Supabase and Cloudflare, and how to update it |
 | [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) | The steps for the live site, in order |
 | [Design](docs/design/DESIGN.md) | App screens and flowcharts |

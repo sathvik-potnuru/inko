@@ -9,6 +9,7 @@ import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
 import { formatRest } from "../../lib/format";
 import { deleteMyAccount, logOut } from "../../lib/account";
+import { useDemo } from "../../lib/demoMode";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
@@ -81,6 +82,8 @@ export default function Me() {
   const voice = useStore((s) => s.voice);
   const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
+  /** Account and data are about the real person, so the demo doesn't show them. */
+  const demo = useDemo((st) => st.on);
   const updateProfile = useStore((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
   // Signing in or logging out changes whose name this is while the screen stays open.
@@ -290,7 +293,7 @@ export default function Me() {
         </PinCard>
       ),
     },
-    status.state !== "off" && {
+    status.state !== "off" && !demo && {
       id: "account",
       wideOnPhone: true,
       view: (
@@ -317,7 +320,7 @@ export default function Me() {
         </PinCard>
       ),
     },
-    {
+    !demo && {
       id: "data",
       wideOnPhone: true,
       view: (

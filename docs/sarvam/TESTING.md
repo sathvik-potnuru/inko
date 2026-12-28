@@ -97,6 +97,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | An iPhone couldn't reach the servers on the Mac | The Mac's firewall was blocking `node` and `workerd`. We allowed both while testing |
 | An app left open during an update would go silent, because it doesn't send a voice | The server uses the male voice when none is sent |
 | `inko-web.pages.dev` belongs to another website | Our Cloudflare project is called `inko-gym`. The deploy command now uses that name and always updates the live link |
+| New people saw empty charts and couldn't tell what Inko does | **Try the demo**, before sign-in: 8 weeks of sample workouts and a guide. It's kept apart from real data (`test/demo.test.ts`) |
+| The demo's first sample data had 122 records in 30 days, because every weight went up every week | Only the big lifts go up, and slowly. A test keeps the records of a month below 45 |
+| "Hook timed out" in a database test (`board.sql.test.ts`), with nothing wrong in it | The computer was running six checks at once. Run the app's tests in two halves: `npx vitest run --shard=1/2` and `2/2` |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 | A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
 | Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
@@ -172,6 +175,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Rest and page commands with real voices.** We tested them with typed words only. Saaras may
   write a Hindi or Telugu word in a way our list doesn't have. Then the sentence goes to 105B,
   and Inko says it didn't understand.
+- **The demo by voice and on a phone.** The guide's nine sentences (English, Hindi, Telugu) were
+  all understood when typed to the real server. We haven't spoken them in the demo, or opened it in
+  the installed app. Its rules there are covered by tests.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

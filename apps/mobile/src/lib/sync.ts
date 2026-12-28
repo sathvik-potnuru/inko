@@ -11,6 +11,7 @@
 import { AppState } from "react-native";
 import { useStore } from "../store";
 import { dayColumns, noTableYet } from "./dayLog";
+import { isDemo } from "./demoMode";
 import { joinExercises, parseCustomExercises } from "./exercises";
 import { pull } from "./pull";
 import { deleteAllPhotos, deletePost, PostRefused, savePost } from "./posts";
@@ -146,7 +147,7 @@ async function send(op: SyncOp, userId: string): Promise<void> {
 
 /** Looks if this phone's account has to sign in again. A guest never has to. */
 export async function checkLogin(): Promise<void> {
-  if (!supabase || !useStore.getState().accountEmail) return;
+  if (!supabase || isDemo() || !useStore.getState().accountEmail) return;
   try {
     await ensureLogin();
   } catch (e) {
@@ -163,9 +164,10 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Sends everything in the queue, oldest first. Safe to call often: a second call waits for the first. */
 export async function flush(): Promise<void> {
-  if (!supabase || paused) return;
+  // A thing in the queue that the store doesn't have is deleted online, so the demo must never send.
+  if (!supabase || paused || isDemo()) return;
   while (pulling) await pulling;
-  if (paused) return;
+  if (paused || isDemo()) return;
   running ??= sendQueue().finally(() => (running = null));
   await running;
   // Changes made while sending wait for the next round.
@@ -184,7 +186,7 @@ export async function sync(): Promise<void> {
   // Whoever is already downloading is doing it for us too.
   if (pulling) return pulling;
   while (running) await running;
-  if (!supabase || paused || pulling || !someoneIsHere() || !useStore.getState().accountEmail) return;
+  if (!supabase || paused || isDemo() || pulling || !someoneIsHere() || !useStore.getState().accountEmail) return;
   pulling = getChanges(supabase).finally(() => (pulling = null));
   await pulling;
 }

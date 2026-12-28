@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { ActivityIndicator, Animated, AppState, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
+import { markSteps } from "../lib/demoMode";
 import { exerciseById } from "../lib/exercises";
 import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
@@ -223,6 +224,7 @@ export function VoiceBar({
       const store = useStore.getState();
       if (store.active?.id !== workoutId) return;
       if (control.type === "ask") {
+        markSteps(["ask"]);
         tell(answer(control, store.workouts, store.active, openNow.current, store.profile.unit, text), transcript, spoken);
         return;
       }
@@ -267,6 +269,7 @@ export function VoiceBar({
     if (active?.id !== workoutId) return;
     const [only] = actions;
     if (actions.length === 1 && only?.type === "get_summary") {
+      markSteps(["ask"]);
       tell({ ok: true, message: summary(only.period, useStore.getState().workouts, active, profile.weeklyGoal, text) }, transcript, spoken);
       return;
     }
