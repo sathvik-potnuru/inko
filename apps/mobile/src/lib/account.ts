@@ -2,23 +2,23 @@
  * Creating an account, signing in and logging out. Supabase checks passwords and
  * stores them hashed. Our code passes them on, and never saves or logs them.
  */
-import { isAuthApiError, isAuthRetryableFetchError, isAuthWeakPasswordError } from "@supabase/supabase-js";
+import { isAuthApiError, isAuthRetryableFetchError, isAuthWeakPasswordError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { replaceAll } from "../db/persist";
 import { INITIAL, useStore } from "../store";
-import { download, joinData } from "./download";
+import { download, joinData, type CloudData } from "./download";
 import { forgetSpaces, leaveSpacesAsGuest } from "./spaces";
 import { sampleRoutines } from "./sampleRoutines";
 import { MIN_PASSWORD, SIGN_IN_TEXT, type SignInProblem } from "./signInText";
 import { supabase, temporaryClient } from "./supabase";
-import { deleteCloudCopy, flush, uploadAll, withSyncPaused } from "./sync";
+import { deleteCloudAccount, flush, uploadAll, withSyncPaused } from "./sync";
 
 export type AccountResult = { ok: true } | { ok: false; message: string; /** Set when it can be shown in other languages. */ problem?: SignInProblem };
 
 const failed = (message: string): AccountResult => ({ ok: false, message });
-const problem = (code: SignInProblem): AccountResult => ({ ok: false, message: SIGN_IN_TEXT.en.problems[code], problem: code });
+export const problem = (code: SignInProblem): AccountResult => ({ ok: false, message: SIGN_IN_TEXT.en.problems[code], problem: code });
 
 /** Turns Supabase's error into something a person can act on. */
-function explain(error: unknown): AccountResult {
+export function explain(error: unknown): AccountResult {
   if (isAuthRetryableFetchError(error)) return problem("offline");
   if (isAuthWeakPasswordError(error)) return problem("tooEasy");
   if (isAuthApiError(error)) {
@@ -101,27 +101,44 @@ export async function signIn(email: string, password: string, addPhone: boolean)
       if (error) return explain(error);
       const cloud = await download(temporary).catch(() => null);
       if (!cloud) return problem("notDownloaded");
-
-      const before = useStore.getState();
-      const { data: old } = await client.auth.getSession();
-      const moved = await client.auth.setSession(data.session);
-      if (moved.error) return explain(moved.error);
-      try {
-        await replaceAll(joinData(cloud, before, addPhone, email));
-      } catch {
-        // The phone kept its old data, so give it back its old login too.
-        if (old.session) await client.auth.setSession(old.session);
-        else await client.auth.signOut({ scope: "local" });
-        return problem("notSaved");
-      }
-      forgetSpaces();
-      // Nobody can get back into the guest, so it shouldn't stay in anyone's space.
-      if (old.session?.user.is_anonymous) await leaveSpacesAsGuest(temporary, old.session);
-      return { ok: true };
+      return await moveIn(client, temporary, data.session, cloud, addPhone, email);
     } catch (error) {
       return explain(error);
     }
   });
+}
+
+/**
+ * Gives this phone to an account whose data is already downloaded: first its
+ * login, then its data. If the data can't be saved, the old login comes back.
+ * Call it with syncing paused.
+ *
+ * @param temporary the client that signed in to the account
+ */
+export async function moveIn(
+  client: SupabaseClient,
+  temporary: SupabaseClient,
+  session: Session,
+  cloud: CloudData,
+  addPhone: boolean,
+  email: string,
+): Promise<AccountResult> {
+  const before = useStore.getState();
+  const { data: old } = await client.auth.getSession();
+  const moved = await client.auth.setSession(session);
+  if (moved.error) return explain(moved.error);
+  try {
+    await replaceAll(joinData(cloud, before, addPhone, email));
+  } catch {
+    // The phone kept its old data, so give it back its old login too.
+    if (old.session) await client.auth.setSession(old.session);
+    else await client.auth.signOut({ scope: "local" });
+    return problem("notSaved");
+  }
+  forgetSpaces();
+  // Nobody can get back into the guest, so it shouldn't stay in anyone's space.
+  if (old.session?.user.is_anonymous) await leaveSpacesAsGuest(temporary, old.session);
+  return { ok: true };
 }
 
 /**
@@ -171,11 +188,11 @@ export async function logOut(evenIfUnsaved = false): Promise<"done" | "unsaved">
 }
 
 /**
- * Deletes everything from Supabase and then from this phone. If Supabase can't
- * be reached, nothing is deleted, so nobody thinks their copy is gone when it
- * isn't.
+ * Deletes the account and everything in it from Supabase, and then from this
+ * phone. If Supabase can't be reached, nothing is deleted, so nobody thinks
+ * their account is gone when it isn't.
  */
-export async function deleteMyData(): Promise<AccountResult> {
+export async function deleteMyAccount(): Promise<AccountResult> {
   const client = supabase;
   if (!client) {
     useStore.getState().resetAll();
@@ -184,17 +201,17 @@ export async function deleteMyData(): Promise<AccountResult> {
   return withSyncPaused(async () => {
     try {
       const { data, error } = await client.auth.getSession();
-      if (error) return isAuthRetryableFetchError(error) ? problem("offline") : failed("Sign in again first, so your saved copy can be deleted too.");
-      if (data.session) await deleteCloudCopy(data.session.user.id);
-      else if (useStore.getState().accountEmail) return failed("Sign in again first, so your saved copy can be deleted too.");
+      if (error) return isAuthRetryableFetchError(error) ? problem("offline") : failed("Sign in again first, so your account can be deleted too.");
+      if (data.session) await deleteCloudAccount(data.session.user.id);
+      else if (useStore.getState().accountEmail) return failed("Sign in again first, so your account can be deleted too.");
     } catch {
-      return failed("Your saved copy couldn't be deleted. This phone still has your workouts. Check your internet and try again.");
+      return failed("Your account couldn't be deleted, and your workouts are still here. Check your internet and try again.");
     }
     try {
       await forgetPerson();
       return { ok: true };
     } catch {
-      return failed("Your saved copy was deleted, but this phone couldn't be cleared. Try again.");
+      return failed("Your account was deleted, but this phone couldn't be cleared. Try again.");
     }
   });
 }

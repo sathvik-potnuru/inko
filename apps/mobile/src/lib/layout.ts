@@ -2,6 +2,9 @@
 import { Platform, useWindowDimensions } from "react-native";
 
 /** "app" is the installed app. The others are the website, by the width of the window. */
+/** The bar at the top of the website. */
+export const TOP_BAR = 64;
+
 export type Layout = "app" | "narrow" | "medium" | "wide";
 
 /** Shows the phone app's layout in a browser, to try it without a phone. */
@@ -18,7 +21,7 @@ export function useLayout(): Layout {
 }
 
 /** Pages with their own frame, without the website's menu and top bar. */
-const SIGN_IN = ["/welcome", "/account"];
+const SIGN_IN = ["/welcome", "/account", "/google", "/reset"];
 export const hasMenu = (layout: Layout, path: string) => layout !== "app" && !SIGN_IN.includes(path);
 
 /** Pages with their own buttons at the bottom, and a way back at the top. */

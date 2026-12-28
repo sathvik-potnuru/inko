@@ -1,7 +1,6 @@
 import { EXERCISES, type Action, type CommandContext } from "@inko/shared";
 import { z } from "zod";
 import { KG_PER_LB } from "../actions/check";
-import { exercisesNamed } from "../actions/names";
 import { postToSarvam, type SarvamOptions } from "./client";
 
 /**
@@ -51,14 +50,9 @@ function waitsForReps(actions: Action[]): boolean {
   return actions.every((action) => action.type === "log_sets" && action.groups.every((group) => group.reps === null));
 }
 
-/**
- * What the app would save, in plain words. Our tests used exactly these, so test again after changing them.
- *
- * @param onScreen true if the sentence names no exercise, so a set is for the one on the screen.
- *   Prism can't check a name nobody said, and doubted right entries when it saw one.
- */
-function inWords(action: Action, last: string, onScreen = false, unit: "kg" | "lb" = "kg"): string {
-  // In the unit the person uses, so "135, 8 reps" in pounds matches "135 lb", not "61.23 kg".
+/** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
+function inWords(action: Action, last: string, unit: CommandContext["unit"]): string {
+  // In their own unit, or 61.23 kg would look wrong to Prism when they said 135 pounds.
   const weight = (kg: number) => (unit === "lb" ? `${Math.round((kg / KG_PER_LB) * 10) / 10} lb` : `${kg} kg`);
   switch (action.type) {
     case "log_sets": {
@@ -69,7 +63,7 @@ function inWords(action: Action, last: string, onScreen = false, unit: "kg" | "l
           reps === null ? "reps not said" : `${reps} reps${sets > 1 ? " each" : ""}`,
         ].join(", "),
       );
-      const name = onScreen ? "the exercise on the screen" : exercise(action.exercise_id).name;
+      const { name } = exercise(action.exercise_id);
       return `${action.mode === "add" ? `Add new, already done: ${name}:` : `Set today's total for ${name} to:`} ${groups.join("; then ")}`;
     }
     case "fix_last": {
@@ -109,8 +103,8 @@ export async function soundsRight(
 ): Promise<boolean> {
   if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
-  const onScreen = Boolean(context.open_exercise) && exercisesNamed(sentence).length === 0;
-  const entry = actions.map((action) => inWords(action, last, onScreen, context.unit)).join(". AND ");
+  const open = context.open_exercise;
+  const entry = actions.map((action) => inWords(action, last, context.unit)).join(". AND ");
   try {
     const response = await postToSarvam(
       "/v2/systemone",
@@ -120,6 +114,9 @@ export async function soundsRight(
           speaker_said: inEnglishWords(sentence),
           earlier_entry: context.last_command ? `${context.last_command.sets_added} set(s) of ${last}` : "none",
           app_just_asked_for: context.inko_just_asked ?? "nothing",
+          // Without this it doubts a set with no exercise name in it. When it's the same as
+          // the earlier entry, Prism knows it already, and saying it twice made one score too low.
+          ...(open && open !== "custom" && open !== context.last_command?.exercise_id ? { exercise_open_on_screen: exercise(open).name } : {}),
         },
         questions: {
           meant: { type: "noul", instructions: `A gym app wants to save this: "${entry}". Is that exactly what the speaker meant?` },

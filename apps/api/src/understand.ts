@@ -1,10 +1,16 @@
 import type { CommandContext } from "@inko/shared";
-import { checkActions, looksLikeNewSet, saysAnother, type CheckResult } from "./actions/check";
+import { asksForAnother, checkActions, looksLikeNewSet, type CheckResult } from "./actions/check";
 import { couldMean, exercisesNamed, withListedNames } from "./actions/names";
 import { numbersSaid } from "./actions/numbers";
+import { tidy } from "./actions/tidy";
 import type { RawAction } from "./actions/tools";
+import { withoutSetNumber } from "./actions/units";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
 import { soundsRight } from "./sarvam/prism";
+import { asksToRemove, askWrongExercise, mayBeWrongExercise, type WrongExercise } from "./sarvam/wrongExercise";
+
+/** What to save, or one question. `hint` says when the question is about the last exercise. */
+export type Understood = CheckResult & { hint?: "exercise" };
 
 export interface UnderstandOptions extends Omit<ChooseOptions, "context"> {
   /** Asks Prism for a second opinion. People can turn this off in the app. */
@@ -21,36 +27,54 @@ export interface UnderstandOptions extends Omit<ChooseOptions, "context"> {
  * only be a new set. We do this instead of adding another instruction, because
  * an extra instruction made other sentences worse in our tests.
  *
- * "10 more reps" then has no exercise, so our code puts the last one back.
+ * "10 more reps" then has no exercise, so our code uses the one open on the screen,
+ * or the last one.
  *
- * 105B is told which exercise is open on the screen, and uses it for a set that
- * names none.
+ * A sentence that may say the last exercise was wrong goes to `askWrongExercise` first.
  *
  * With `doubleCheck`, Prism then looks at the result. If it doubts it, Inko asks.
  *
- * @param sentence what the person said or typed
- * @param context what the app already knows
+ * @param spoken what the person said or typed
+ * @param known what the app already knows
  * @returns actions that are safe to save, or one question
  * @throws {SarvamError} if Sarvam can't be reached or gives no usable answer
  */
 export async function understand(
-  sentence: string,
-  context: CommandContext,
+  spoken: string,
+  known: CommandContext,
   { doubleCheck = false, onScore, ...options }: UnderstandOptions,
-): Promise<CheckResult> {
-  sentence = withoutSetNumber(sentence, context);
+): Promise<Understood> {
+  const last = known.last_command?.exercise_id ?? null;
+  // The app opens the next exercise once one is finished. "One more set" still means
+  // the finished one, unless they have already started the open one.
+  const started = known.today.some((e) => e.exercise_id === known.open_exercise);
+  const context = last !== null && !started && asksForAnother(spoken) ? { ...known, open_exercise: last } : known;
+  const open = context.open_exercise ?? last;
+  const about = exercisesNamed(spoken)[0] ?? open;
+  const sentence = withoutSetNumber(spoken, context.today.find((e) => e.exercise_id === about)?.sets ?? 0);
   const forModel = withListedNames(sentence);
-  const tidy = (actions: RawAction[]) =>
-    withUnit(withNamedExercise(withSaidRoles(withoutEmptyRepeats(actions.map(joinSplitSets).map(withoutEmptyGroups)), sentence), sentence), sentence, context.unit);
-  let raw = tidy(await chooseActions(forModel, { ...options, context }));
-  const last = context.last_command?.exercise_id ?? null;
+  const asksExercise = context.inko_just_asked === "exercise";
+  // 105B's main prompt knows only missing numbers.
+  const forPrompt = asksExercise ? { ...context, inko_just_asked: null } : context;
+  let actions: Promise<RawAction[]> | null = null;
+  if (last !== null && mayBeWrongExercise(sentence, asksExercise)) {
+    // With numbers it's often "no, 10 reps", and "no, remove it" needs the usual answer too.
+    // Asking both at once keeps that as quick as before.
+    if (numbersSaid(sentence).length > 0 || asksToRemove(sentence)) {
+      actions = chooseActions(forModel, { ...options, context: forPrompt });
+      actions.catch(() => {}); // Read below, or not needed.
+    }
+    const wrong = await askWrongExercise(forModel, last, context, options);
+    const moved = wrong && (await moveExercise(wrong, sentence, last, context, { doubleCheck, onScore, ...options }));
+    if (moved) return moved;
+  }
+  let raw = tidy(await (actions ?? chooseActions(forModel, { ...options, context: forPrompt })), sentence);
   // While Inko waits for the reps, "bench 8 reps" really is about the last set.
-  const waitingFor = context.inko_just_asked ? last : null;
-  const again = last !== null && waitingFor === null ? asCorrection(raw, sentence, last) : null;
-  if (again) raw = again;
-  else if (looksLikeNewSet(raw, sentence, waitingFor, last)) {
-    const sameExercise = meansLastExercise(raw, sentence, last) ? last : null;
-    raw = tidy(await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } }));
+  const waitingFor = forPrompt.inko_just_asked ? last : null;
+  raw = raw.length === 1 ? raw.map((action) => asAnswer(action, sentence, waitingFor)) : raw;
+  if (looksLikeNewSet(raw, sentence, waitingFor, last)) {
+    const sameExercise = meansExercise(raw, sentence, [last, open]) && open !== "custom" ? open : null;
+    raw = tidy(await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } }), sentence);
     if (looksLikeNewSet(raw, sentence, null, last)) return { actions: [], question: "unclear" };
     if (sameExercise) {
       raw = raw.map((action) =>
@@ -58,200 +82,70 @@ export async function understand(
       );
     }
   }
-  const result = checkActions(raw, sentence, last);
+  // Two cases where 105B picks an exercise nobody meant. We can't log the person's own
+  // exercises yet, so with one open it takes the last one. And "that machine" is not
+  // the one on the screen.
+  if ((context.open_exercise === "custom" || ELSEWHERE.test(sentence)) && raw.some((a) => a.type === "log_sets") && meansExercise(raw, sentence, [last, open])) {
+    return { actions: [], question: "which_exercise" };
+  }
+  const result = checkActions(raw, sentence, last, { asked: forPrompt.inko_just_asked, unit: context.unit });
   if (!doubleCheck || result.question !== null) return result;
   const { apiKey, fetchFn } = options;
   const meant = await soundsRight(sentence, result.actions, context, { apiKey, fetchFn }, onScore);
   return meant ? result : { actions: [], question: "unclear" };
 }
 
+/** Asks for the right exercise. The app then moves the set, so its numbers needn't be said again. */
+const WHICH_EXERCISE: Understood = { actions: [], question: "which_exercise", hint: "exercise" };
+
 /**
- * True if the sentence names no exercise and 105B took it to be about the last
- * one. If 105B heard another exercise, or a vague one ("that machine"), Inko must
+ * Turns "the exercise was wrong" into a change to the last entry, or a question.
+ *
+ * @param wrong what 105B understood
+ * @returns null if it names the exercise that is saved already, as in "no, bench was 70
+ *   kilo". That is about the number, so it is read as usual
+ */
+async function moveExercise(
+  { exercise_id: right, ...numbers }: WrongExercise,
+  sentence: string,
+  last: string,
+  context: CommandContext,
+  { doubleCheck, onScore, apiKey, fetchFn }: UnderstandOptions,
+): Promise<Understood | null> {
+  if (right === last && numbersSaid(sentence).length > 0) return null;
+  // If they said a name we know, 105B's pick must be able to mean it.
+  const named = exercisesNamed(sentence);
+  if (right === null || right === last || (named.length > 0 && !named.some((id) => couldMean(id, right)))) return WHICH_EXERCISE;
+  const result = checkActions([{ type: "fix_last", which: "all", exercise_id: right, sets: null, ...numbers }], sentence, last, { unit: context.unit });
+  if (!doubleCheck || result.question !== null) return result;
+  return (await soundsRight(sentence, result.actions, context, { apiKey, fetchFn }, onScore)) ? result : WHICH_EXERCISE;
+}
+
+/**
+ * While Inko waits for a number, one set of that exercise is the answer. 105B sometimes
+ * reads "Lat pulldown 10 reps" as a new set, which would leave the first one unfinished.
+ *
+ * @param waitingFor the exercise that lacks a number, or null
+ */
+function asAnswer(action: RawAction, sentence: string, waitingFor: string | null): RawAction {
+  if (waitingFor === null || action.type !== "log_sets" || action.exercise_id !== waitingFor || asksForAnother(sentence)) return action;
+  const [group] = action.groups;
+  if (action.groups.length !== 1 || action.mode !== "add" || group!.sets !== 1) return action;
+  const { reps, weight, unit } = group!;
+  return { type: "fix_last", which: "all", exercise_id: null, sets: null, reps, weight, unit };
+}
+
+/** Points at another machine without naming it. */
+const ELSEWHERE = /(?<![\p{L}\p{M}])(?:that|other|woh?|vo|us|वो|वह|उस|ఆ|అది|அந்த|ಆ)\s+(?:machine|exercise|मशीन|మెషిన్|మిషన్|மெஷின்|ಮೆಷಿನ್)/iu;
+
+/**
+ * True if the sentence names no exercise and 105B took it to be about one of
+ * these: the last one or the one on the screen. If 105B heard another exercise, or a vague one ("that machine"), Inko must
  * ask instead of assuming.
  */
-function meansLastExercise(raw: RawAction[], sentence: string, last: string | null): boolean {
+function meansExercise(raw: RawAction[], sentence: string, ids: (string | null)[]): boolean {
   return (
     exercisesNamed(sentence).length === 0 &&
-    raw.every((action) => !("exercise_id" in action) || action.exercise_id === null || action.exercise_id === last)
+    raw.every((action) => !("exercise_id" in action) || action.exercise_id === null || ids.includes(action.exercise_id))
   );
-}
-
-/**
- * Drops a log_sets call with no numbers at all when another call in the same
- * sentence logs numbers for that exercise. 105B sometimes adds one after "10 reps,
- * 20 kilo", and the app would then add an empty set and ask for its reps.
- */
-function withoutEmptyRepeats(raw: RawAction[]): RawAction[] {
-  const empty = (action: RawAction) =>
-    action.type === "log_sets" && action.groups.every((g) => g.sets === 1 && g.reps === null && g.weight === null);
-  return raw.filter(
-    (action) =>
-      !empty(action) ||
-      !raw.some((other) => other !== action && !empty(other) && other.type === "log_sets" && action.type === "log_sets" && other.exercise_id === action.exercise_id),
-  );
-}
-
-type LogSets = Extract<RawAction, { type: "log_sets" }>;
-
-/**
- * Tidies the sets 105B read from one sentence.
- *
- * It joins a set split in two at a comma. "13 kilos, 15 reps" once came back as
- * 13 kg with no reps, then 15 reps with no weight. A weight on its own followed
- * by reps on their own is always one set, so they become one group.
- *
- * It also carries a weight forward. "60 kilo, 10, 8, 6" came back with 60 kg on
- * the first set only, and the other two would have been saved with no weight.
- */
-function joinSplitSets(action: RawAction): RawAction {
-  if (action.type !== "log_sets") return action;
-  const groups: LogSets["groups"] = [];
-  for (const group of action.groups) {
-    const before = groups.at(-1);
-    const weightThenReps = before?.reps === null && before.weight !== null && group.weight === null && group.reps !== null;
-    const repsThenWeight = before?.weight === null && before.reps !== null && group.reps === null && group.weight !== null;
-    if (before && before.sets === 1 && group.sets === 1 && (weightThenReps || repsThenWeight)) {
-      groups[groups.length - 1] = { sets: 1, reps: before.reps ?? group.reps, weight: before.weight ?? group.weight, unit: before.unit ?? group.unit };
-    } else if (before && before.weight !== null && group.weight === null && group.reps !== null) {
-      // "60 kilo, 10, 8, 6": the weight is said once and holds for the sets after it.
-      groups.push({ ...group, weight: before.weight, unit: before.unit });
-    } else groups.push(group);
-  }
-  return { ...action, groups };
-}
-
-// A number with its unit right after it: "15 kilos", "35 reps", "barah kilo". The
-// number is one word, digits or a number word, which numbersSaid reads.
-const WEIGHT_SAID = /([\p{L}\p{M}\d.]+)\s*(kgs?|kilos?|kilograms?|किलो|lbs?|pounds?)(?![\p{L}\p{M}])/giu;
-const REPS_SAID = /([\p{L}\p{M}\d]+)\s*(reps?|repetitions?|रेप्स|रेप|baar|times)(?![\p{L}\p{M}])/giu;
-
-/** The number in one word, or null if it isn't one. */
-function numberIn(word: string): number | null {
-  const found = numbersSaid(word);
-  return found.length === 1 ? found[0]! : null;
-}
-
-/**
- * Puts each number where the speaker said it goes, for one plain set or a
- * correction of one.
- *
- * With high reps, 105B swapped "15 kilos, 35 reps" into 35 kg × 15, or made two
- * sets of it. Prism caught it, so Inko asked again and again. When the sentence
- * has just one weight and one reps count, each with its unit next to it, and no
- * other number, our code knows the set without guessing. "Twenty five kilo" has
- * two words, so its "five" doesn't match the 25 that was said, and 105B decides.
- */
-function withSaidRoles(raw: RawAction[], sentence: string): RawAction[] {
-  const [only] = raw;
-  if (raw.length !== 1 || (only?.type !== "log_sets" && only?.type !== "fix_last")) return raw;
-  const weights = [...sentence.matchAll(WEIGHT_SAID)];
-  const reps = [...sentence.matchAll(REPS_SAID)];
-  if (weights.length !== 1 || reps.length !== 1) return raw;
-  const weight = numberIn(weights[0]![1]!);
-  const count = numberIn(reps[0]![1]!);
-  const said = numbersSaid(sentence).sort((a, b) => a - b);
-  if (weight === null || count === null || said.length !== 2 || said.join() !== [weight, count].sort((a, b) => a - b).join()) return raw;
-  const unit = /^(lbs?|pounds?)$/i.test(weights[0]![2]!) ? "lb" : "kg";
-  if (only.type === "fix_last") return [{ ...only, reps: count, weight, unit }];
-  return [{ ...only, groups: [{ sets: 1, reps: count, weight, unit }] }];
-}
-
-/**
- * Uses the exercise the sentence names, when it names exactly one.
- *
- * 105B once logged "Dumbbell curls, 12 kilos, 12 reps" as barbell curl. Prism
- * caught it, so Inko kept asking. Our matcher reads the longest name it finds,
- * so "dumbbell curl" wins over "curl". A short name that could mean 105B's pick
- * is left alone: after incline bench, people just say "bench".
- */
-function withNamedExercise(raw: RawAction[], sentence: string): RawAction[] {
-  const named = [...new Set(exercisesNamed(sentence))];
-  const logs = raw.filter((action) => action.type === "log_sets");
-  if (named.length !== 1 || logs.length !== 1 || raw.length !== 1) return raw;
-  const id = named[0]!;
-  const log = logs[0]!;
-  if (log.exercise_id === id || (log.exercise_id !== "unclear" && couldMean(id, log.exercise_id))) return raw;
-  return [{ ...log, exercise_id: id }];
-}
-
-/**
- * Reads one set said during the rest as a correction of the last one.
- *
- * The app sends the last entry only while the rest timer runs with that exercise
- * open (or while Inko waits for the reps, which isn't handled here). Then saying
- * the weight and reps again fixes that set: "15 kilo, 35 reps". Once the rest is
- * over the app leaves it out, so the same words are a new set.
- *
- * Naming an exercise, even the same one ("Squat 70 kilo"), or asking for another
- * set ("ek aur"), is still new: that's how people start the next set. A change
- * 105B already made (fix_last) is left to looksLikeNewSet.
- *
- * @returns the correction, or null if the sentence isn't one
- */
-function asCorrection(raw: RawAction[], sentence: string, last: string): RawAction[] | null {
-  if (saysAnother(sentence) || exercisesNamed(sentence).length > 0) return null;
-  const [only] = raw;
-  if (!only || raw.length !== 1 || only.type !== "log_sets" || only.groups.length !== 1) return null;
-  const group = only.groups[0]!;
-  if (group.sets !== 1 || (group.reps === null && group.weight === null)) return null;
-  if (only.exercise_id !== last && only.exercise_id !== "unclear") return null;
-  return [{ type: "fix_last", which: "last_set", exercise_id: null, sets: null, reps: group.reps, weight: group.weight, unit: group.unit }];
-}
-
-// A unit that was said, in any of the ways Saaras writes it.
-const UNIT_SAID = /(?<![\p{L}\p{M}])(?:kgs?|kilos?|kilograms?|किलो|కిలో\p{L}*|lbs?|pounds?|पाउंड|పౌండ్\p{L}*)(?![\p{L}\p{M}])/iu;
-
-/**
- * Gives a weight said with no unit the person's own unit. Someone who uses
- * pounds and says "135, 8 reps" means 135 lb, but 105B reads a bare weight as
- * kilos. Only when no unit was said at all: "135 kilo" stays kilos.
- */
-function withUnit(raw: RawAction[], sentence: string, unit: "kg" | "lb" | undefined): RawAction[] {
-  if (!unit || UNIT_SAID.test(sentence)) return raw;
-  return raw.map((action) => {
-    if (action.type === "log_sets") {
-      return { ...action, groups: action.groups.map((g) => (g.weight === null ? g : { ...g, unit })) };
-    }
-    return action.type === "fix_last" && action.weight !== null ? { ...action, unit } : action;
-  });
-}
-
-const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-const SET_NUMBER = new RegExp(
-  `(?<![\\p{L}\\p{M}])(?:set\\s+(?:number\\s+|no\\.?\\s*)?(\\d+)|(\\d+)(?:st|nd|rd|th)\\s+set|(${ORDINALS.join("|")})\\s+set)(?![\\p{L}\\p{M}])`,
-  "giu",
-);
-
-/**
- * Takes out a set's number, as in "12 kilos, 8 reps, set 2". 105B read the 2 as
- * two sets, and our numbers check read it as a weight or reps that weren't
- * placed. It's only removed when it's the number of the next set of the
- * exercise, so "3 set 10 reps" stays as it is.
- */
-function withoutSetNumber(sentence: string, context: CommandContext): string {
-  const named = exercisesNamed(sentence);
-  const exercise = named.length === 1 ? named[0] : (context.open_exercise ?? context.last_command?.exercise_id ?? null);
-  if (!exercise) return sentence;
-  const next = (context.today.find((t) => t.exercise_id === exercise)?.sets ?? 0) + 1;
-  const without = sentence.replace(SET_NUMBER, (whole, digits?: string, digitsTh?: string, word?: string) => {
-    const n = word ? ORDINALS.indexOf(word.toLowerCase()) + 1 : Number(digits ?? digitsTh);
-    return n === next ? "" : whole;
-  });
-  // Tidies the commas left behind: "12 kilos, 8 reps, " becomes "12 kilos, 8 reps".
-  return without === sentence ? sentence : without.replace(/\s*,\s*(?=,|$)/g, "").replace(/^\s*,\s*/, "").replace(/\s{2,}/g, " ").trim();
-}
-
-/**
- * Drops sets 105B added with nothing new in them. "3 sets of 10, 12 kilo" came
- * back as 3 × 12 kg × 10, then a set with no reps and the same weight or none,
- * and Inko asked "How many?". A set with a new weight and no reps stays, because
- * Inko should ask for its reps: "12 kilo 10 reps, then 15 kilo".
- */
-function withoutEmptyGroups(action: RawAction): RawAction {
-  if (action.type !== "log_sets" || !action.groups.some((g) => g.reps !== null)) return action;
-  const groups = action.groups.filter(
-    (g, i) => g.reps !== null || (g.weight !== null && !action.groups.slice(0, i).some((before) => before.weight === g.weight)),
-  );
-  return { ...action, groups };
 }

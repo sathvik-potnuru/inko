@@ -9,9 +9,9 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatClock } from "../../lib/format";
-import { hasBottomBar, hasMenu, useLayout } from "../../lib/layout";
+import { hasBottomBar, hasMenu, useLayout, TOP_BAR } from "../../lib/layout";
 import { useNow } from "../../lib/platform";
-import { daysThisWeek, weekDays, weekStreak } from "../../lib/stats";
+import { daysThisWeek, streakHint, weekDays, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
 import { colors, font, isDark, radius, space, themedStyles } from "../../theme";
 import { EquipmentIcon } from "../EquipmentIcon";
@@ -71,6 +71,8 @@ function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
   const workouts = useStore((st) => st.workouts);
   const goal = useStore((st) => st.profile.weeklyGoal);
   const streak = weekStreak(workouts, goal);
+  const days = daysThisWeek(workouts);
+  const hint = streakHint(streak, days, goal);
   return (
     <View role="navigation" style={[s.side, small && s.sideSmall]}>
       <View style={[s.logo, small && { paddingHorizontal: 0 }]} accessible accessibilityRole="image" accessibilityLabel="inko">
@@ -86,10 +88,11 @@ function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
       <View style={{ flex: 1 }} />
       {small ? null : (
         <View style={s.streak}>
-          <Text style={s.streakTitle}>{streak > 0 ? `${streak}-week streak` : "This week"}</Text>
+          <Text style={s.streakTitle}>{streak}-week streak</Text>
           <Text style={font.small}>
-            {daysThisWeek(workouts)} of {goal} days
+            {days} of {goal} days this week
           </Text>
+          {hint ? <Text style={font.small}>{hint}</Text> : null}
           <View style={s.week}>
             {weekDays(workouts).map((d) => (
               <View
@@ -274,7 +277,7 @@ const s = themedStyles(() => ({
   /** Above the page, so the search results aren't covered. */
   top: {
     zIndex: 20,
-    minHeight: 64,
+    minHeight: TOP_BAR,
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,

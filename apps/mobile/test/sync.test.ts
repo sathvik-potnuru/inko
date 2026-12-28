@@ -12,7 +12,9 @@ vi.mock("react-native", () => ({ AppState: { addEventListener: () => ({ remove()
 type Answer = { error: { message: string; code?: string } | null };
 const rpc = vi.hoisted(() => vi.fn<(name: string, args: { p: { id: string; name: string } }) => Promise<Answer>>());
 const ensureLogin = vi.hoisted(() => vi.fn());
-vi.mock("../src/lib/supabase", () => ({ supabase: { rpc }, ensureLogin, SignedOut: class SignedOut extends Error {} }));
+const from = vi.hoisted(() => vi.fn());
+vi.mock("../src/lib/photos", () => ({ photoUri: (p: string) => p }));
+vi.mock("../src/lib/supabase", () => ({ supabase: { rpc, from }, ensureLogin, SignedOut: class SignedOut extends Error {} }));
 
 const routine = (id: string, name: string): Routine => ({ id, name, notes: "", createdAt: "2026-12-26T10:00:00.000Z", exercises: [] });
 const sent = () => rpc.mock.calls.map(([, { p }]) => p.name);
@@ -55,6 +57,29 @@ describe("syncing", () => {
     await flush();
     expect(sent()).toEqual(["A"]);
     expect(waiting()).toEqual(["a", "b"]);
+  });
+
+  it("sends a day's numbers, deletes an emptied day, and doesn't block the rest if the table is missing", async () => {
+    let error: Answer["error"] = null;
+    const upsert = vi.fn(async (_row: object) => ({ error }));
+    const eq = vi.fn();
+    const deleting: any = { eq: (...args: unknown[]) => (eq(...args), deleting), then: (done: (a: Answer) => void) => done({ error }) };
+    from.mockImplementation(() => ({ upsert, delete: () => deleting }));
+
+    useStore.getState().logDay("2026-12-28", { weightKg: 64.5 });
+    await flush();
+    expect(upsert.mock.calls[0]![0]).toMatchObject({ user_id: "me", day: "2026-12-28", weight_kg: 64.5, protein_g: null });
+    useStore.getState().logDay("2026-12-28", { weightKg: null });
+    await flush();
+    expect(eq.mock.calls).toEqual([["user_id", "me"], ["day", "2026-12-28"]]);
+    expect(waiting()).toEqual([]);
+
+    error = { message: "no table", code: "PGRST205" };
+    useStore.getState().logDay("2026-12-28", { waterMl: 250 });
+    useStore.getState().addRoutines([routine("a", "A")]);
+    await flush();
+    expect(sent()).toEqual(["A"]);
+    expect(waiting()).toEqual(["2026-12-28"]);
   });
 
   it("doesn't make a guest before the welcome screen is done", async () => {

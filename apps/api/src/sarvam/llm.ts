@@ -1,7 +1,7 @@
-import { EXERCISES, type CommandContext } from "@inko/shared";
+import type { CommandContext } from "@inko/shared";
 import { z } from "zod";
 import { numbersSaid } from "../actions/numbers";
-import { readToolCall, TOOLS, type RawAction } from "../actions/tools";
+import { readToolCall, TOOLS, VOICE_EXERCISES, type RawAction } from "../actions/tools";
 import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
 
 /**
@@ -9,7 +9,7 @@ import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
  * Docs: https://docs.sarvam.ai/api-reference/chat/chat-completions-v2
  */
 
-const exerciseList = EXERCISES.map(
+const exerciseList = VOICE_EXERCISES.map(
   (e) => `${e.id}: ${[e.name, ...e.aliases].join(", ")}`,
 ).join("\n");
 
@@ -27,7 +27,7 @@ Rules:
 - numbers_said lists the numbers in the sentence, already converted from words. Take numbers from there.
 - Each log_sets call is for one exercise. Two exercises need two calls, each with its own numbers. "Curl 10 kilo 12 reps, phir dips 15 reps" is a call for curl with one group (10 kg, 12 reps) and a call for dips with one group (15 reps). Never add groups the speaker did not mention.
 - "sirf", "total", "ab tak", "only" or the same idea in another language: mode is day_total. Otherwise mode is add.
-- If the speaker does not name an exercise, use open_exercise: it is open on the speaker's screen. If open_exercise is null, use the one in last_command. If there is none, use "unclear".
+- If the speaker does not name an exercise, use the one in last_command. If there is none, use "unclear".
 - If inko_just_asked is set, read the sentence as the answer first and use fix_last.
 - fix_last is only for the entry in last_command, when the sentence itself has just the change and no new set: "nahi, 10 reps the", "galat", "change". Use which "all". Use "last_set" only if the speaker names one set.
 - "hata do", "undo", "remove", "delete": undo_last.
@@ -40,16 +40,13 @@ Rules:
 Exercises:
 ${exerciseList}`;
 
-function withoutToday({ today: _, ...rest }: CommandContext): Omit<CommandContext, "today"> {
-  return rest;
-}
-
 export const EMPTY_CONTEXT: CommandContext = {
   today: [],
   goals: [],
   last_command: null,
   inko_just_asked: null,
   open_exercise: null,
+  unit: "kg",
 };
 
 /** What one request to 105B used. It holds no words, so it is safe to log. */
@@ -68,7 +65,7 @@ export interface ChooseOptions extends SarvamOptions {
   model?: "sarvam-105b" | "sarvam-105b-conversations";
 }
 
-const responseSchema = z.object({
+export const responseSchema = z.object({
   choices: z
     .array(
       z.object({
@@ -92,7 +89,7 @@ const usageSchema = z.object({
 });
 
 /** Read apart from the answer, so a change in Sarvam's counts can't break a command. */
-function readUsage(body: unknown): TokenUsage | null {
+export function readUsage(body: unknown): TokenUsage | null {
   const usage = usageSchema.safeParse(body).data?.usage;
   if (!usage) return null;
   return {
@@ -116,15 +113,19 @@ export async function chooseActions(
   sentence: string,
   { context = EMPTY_CONTEXT, model = "sarvam-105b", onUsage, ...options }: ChooseOptions,
 ): Promise<RawAction[]> {
+  // Our code uses the unit. The model only gets what helps it choose. `today` stays: without
+  // it, sentences that correct themselves ("3 sets, I mean 4 sets") went wrong in our tests.
+  const { unit: _unit, open_exercise: open, ...forModel } = context;
+  // Said here and not in the instructions, because there it made sentences without an
+  // open exercise worse in our tests.
+  const onScreen = open !== null && open !== "custom" ? `The exercise open on their screen is ${open}. If the speaker names no exercise, use it instead of the one in last_command.\n` : "";
   const messages = [
     { role: "system", content: INSTRUCTIONS },
     {
       role: "user",
       // Our own code reads number words such as "saath" (60) more reliably than
       // the model does, so we give it the result.
-      // `today` isn't sent: no rule needs it, and with other exercises in it, 105B
-      // sometimes logged sets for them from a sentence that named none.
-      content: `${JSON.stringify({ ...withoutToday(context), numbers_said: [...numbersSaid(sentence)] })}\n<speech>${sentence}</speech>`,
+      content: `${JSON.stringify({ ...forModel, numbers_said: [...numbersSaid(sentence)] })}\n${onScreen}<speech>${sentence}</speech>`,
     },
   ];
 

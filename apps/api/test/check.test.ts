@@ -163,7 +163,7 @@ describe("checkActions", () => {
 
   it("asks when the model adds a set nobody mentioned", () => {
     const groups = [{ sets: 1, reps: 8, weight: 60, unit: "kg" }, { sets: 1, reps: 8, weight: null, unit: null }];
-    expect(checked(log({}, { groups }), "bench 60 kilo 8 reps")).toBe("how_many");
+    expect(checked(log({}, { groups }), "bench 60 pe 8 reps")).toBe("how_many");
   });
 
   it("asks when one exercise gets a set that belongs to another", () => {
@@ -238,7 +238,7 @@ describe("a new set must not replace the last one", () => {
     },
   );
 
-  it.each(["65 kilo tha", "10 reps aur 70 kilo", "Nahi, ek aur rep tha", "anymore 70"])("does not hear another set in: %s", (sentence) =>
+  it.each(["65 kilo tha", "it was 70 kilo", "10 reps the", "last set 10 reps", "make it 70", "కాదు, 70 kilo", "ಅಲ್ಲ, 70 kilo", "Nahi, ek aur rep tha"])("does not hear another set in: %s", (sentence) =>
     expect(looksLikeNewSet([change], sentence)).toBe(false),
   );
 
@@ -257,6 +257,12 @@ describe("a new set must not replace the last one", () => {
   ] as const)("tells a new set that corrects itself from a correction: %s (last: %s)", (sentence, last, isNew) =>
     expect(looksLikeNewSet([change], sentence, null, last)).toBe(isNew),
   );
+
+  it.each(["12 kilos, 8 reps", "12 kilos, 8 reps.", "8 reps", "70 kilo", "12 किलो, 8 reps"])("takes numbers alone as the next set: %s", (sentence) => {
+    expect(looksLikeNewSet([change], sentence)).toBe(true);
+    // Unless Inko asked for them.
+    expect(looksLikeNewSet([change], sentence, "flat_barbell_bench")).toBe(false);
+  });
 
   it("tells an answer from a set of another exercise while Inko waits", () => {
     const waiting = "flat_barbell_bench";

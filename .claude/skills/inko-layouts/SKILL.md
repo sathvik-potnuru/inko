@@ -74,11 +74,12 @@ centred. Under 768 px it becomes the app version.
 - The choice changes the greeting, the explanations and problems on these three pages, and
   Inko's spoken replies. Buttons, field labels, gym words and exercise names stay in English.
 - Save it on the phone, next to `theme`. Me gets the same list later (not built yet).
-- **Spoken replies exist only in English, Hindi and Telugu today.** Each further language needs
-  all of `VOICE_TEXT` (`src/lib/voiceText.ts`), a Bulbul voice that really exists
+- **Spoken replies exist in all 11 languages.** Any further language needs all of `VOICE_TEXT`
+  (`src/lib/voiceText.ts`, `src/lib/moreVoiceText.ts`), a Bulbul voice that really exists
   (`apps/api/src/sarvam/bulbul.ts`), a code in `REPLY_LANGUAGES`, and its script in
-  `test/i18n.test.ts`. Until then the list says "Inko talks back in English" under it.
-- A native speaker checks each language before release.
+  `test/i18n.test.ts`.
+- A native speaker checks each language before release. Not done yet for the eight added on
+  28 Dec 2026: Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia.
 
 ### Hands-free
 
@@ -101,9 +102,9 @@ centred. Under 768 px it becomes the app version.
 - **Home**: stays bare. Inko's opening, Start, hands-free, the week, routines. The gym floor
   does **not** go here: Home was already too busy once.
 - **Train**: the gym floor is the header, about a third of the screen (section 5). Then today's
-  goals from the uploaded plan, or one row to upload a photo or PDF. Routines
+  goals from the uploaded plan, or one card with a small drawing to get a plan. Routines
   below as plain rows, then the exercise library.
-- **Plan**: choose a file, check what was read (one card per line, with the page's own words), then the days as chips.
+- **Plan**: one dashed card to drop or choose a file, with one simple line drawing, then a pinboard that scrolls (`PinBoard scrolls`) with ready-made weeks as posters, each a button with its own figure that moves when pointed at. Then check it (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
 - **Progress**: one large chart first, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
@@ -135,9 +136,9 @@ centred. Under 768 px it becomes the app version.
 3. A ring with the workout's sets done ("3/8") is on the scene. The exercise name and muscle are between
    the scene and the sets. Hands-free and the mic are at the bottom.
 
-- The more sets, the shorter the scene, so the current set is always visible. With the keypad open the
+- The more sets, the shorter the scene (never under 110 px), so all the sets are visible when they fit. With the keypad open the
   page scrolls to the number being typed.
-- Swiping up and down between exercises stays (decision 31), with something to tap as well.
+- Exercises are changed by the row of names, the Next button or a sideways swipe (decision 31). Up and down only scrolls.
 - Custom exercises have no figure: show their equipment large in the same light.
 
 **Dashboard**: left column (7 of 12) has the scene and the sets. Right column (5 of 12) has the
@@ -168,7 +169,7 @@ light or dark, account. Each page keeps its own title below it.
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
-  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. Four columns on wide (three when tight), two below.
+  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. On wide that line is the bottom of the window: pictures take most of the extra height, and controls sit in the middle of theirs. Me uses the full width, and on screens larger than a laptop the whole board is enlarged (`zoomFor`), up to 1.5 times. Four columns on wide (three when tight), two below.
   On wide it must fit a 1366 × 768 window without scrolling: titles sit beside their icons, tall cards go first, and the exercise picture shows only on taller windows.
   One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an ivory plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
   exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.
@@ -185,7 +186,7 @@ Each step ends working and tested, and is shown to the person before the next.
 3. Workout scene, app then web.
 4. Gym floor on Train.
 5. Home, Progress, Train and Me on the dashboard.
-6. Spoken replies in the other eight languages.
+6. Spoken replies in the other eight languages (done, not yet checked by native speakers).
 
 Update `CONTEXT.md` as each lands: 15 (web layout) with step 1, 21 (languages) with steps 2 and 6,
 22 and 31 with step 3.

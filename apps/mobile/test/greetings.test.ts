@@ -30,8 +30,8 @@ it("writes each greeting only in its own script", () => {
 });
 
 it("writes the sign-in pages in each language's own script", () => {
-  // Names of labels and buttons, which stay in English.
-  const english = /Inko|workouts?|routines|accounts?|email|password|guest|sign in/gi;
+  // Brands, and names of labels and buttons, which stay in English.
+  const english = /Inko|Google|workouts?|routines|accounts?|email|password|guest|sign in/gi;
   for (const { lang } of GREETINGS.slice(1)) {
     const { problems, ...rest } = SIGN_IN_TEXT[lang];
     for (const [key, text] of Object.entries({ ...rest, ...problems })) {

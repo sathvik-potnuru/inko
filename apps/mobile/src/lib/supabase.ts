@@ -31,6 +31,38 @@ export function temporaryClient(): SupabaseClient | null {
   return connect({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "inko-signing-in" });
 }
 
+/**
+ * The client for signing in with Google, on the website. The person leaves for
+ * Google's page and comes back, so it has to remember its half of the exchange
+ * until then. This tab's own storage does that, and is empty once the tab closes.
+ * Like the one above, it leaves this phone's login alone.
+ */
+export function googleClient(): SupabaseClient | null {
+  if (Platform.OS !== "web") return null;
+  return connect({ storage: sessionStorage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, flowType: "pkce", storageKey: GOOGLE_STORAGE });
+}
+
+const GOOGLE_STORAGE = "inko-google";
+
+/** Forgets what the Google client kept. The login itself has been moved by then, so it must not be ended. */
+export function forgetGoogleClient(): void {
+  for (const name of Object.keys(sessionStorage)) if (name.startsWith(GOOGLE_STORAGE)) sessionStorage.removeItem(name);
+}
+
+let googleOn: Promise<boolean> | null = null;
+
+/** Whether this Supabase project has Google turned on. If we can't find out, the button isn't shown. */
+export function googleAvailable(): Promise<boolean> {
+  if (Platform.OS !== "web" || !url || !key) return Promise.resolve(false);
+  googleOn ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+    .then(async (response) => response.ok && (await response.json())?.external?.google === true)
+    .catch(() => {
+      googleOn = null; // Offline now, so ask again next time.
+      return false;
+    });
+  return googleOn;
+}
+
 /** This phone's account needs its password again, for example after its login was ended on the server. */
 export class SignedOut extends Error {
   constructor() {

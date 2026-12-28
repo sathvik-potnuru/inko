@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { exerciseById, exerciseKind, MUSCLE_GROUPS, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatVolume } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
-import { allPRs, daysThisWeek, setsPerMuscle, trainedDays, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
+import { allPRs, daysThisWeek, setsPerMuscle, streakHint, trainedDays, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
 import type { Workout } from "../../lib/types";
 import { useSpeakSet, useStartWorkout } from "../../lib/useStartWorkout";
 import { voiceAvailable } from "../../lib/voiceApi";
@@ -67,8 +67,8 @@ export function HomePage() {
           <Section title="Weekly goal" style={s.center}>
             <Ring value={data.done} max={goal} size={148} stroke={14} label={`${data.done}/${goal}`} />
             <Text style={[font.small, { textAlign: "center" }]}>
-              {left > 0 ? `${left} more ${left === 1 ? "day" : "days"} to go` : "Goal reached"}
-              {data.streak > 0 ? ` · ${data.streak}-week streak` : ""}
+              {streakHint(data.streak, data.done, goal) ??
+                `${left > 0 ? `${left} more ${left === 1 ? "day" : "days"} to go` : "Goal reached"} · ${data.streak}-week streak`}
             </Text>
           </Section>
         </Cell>

@@ -466,6 +466,17 @@ export const MOVES: Readonly<Record<string, Move>> = {
     { shoulderY: 38, hipY: 77, hand: [20, 80], foot: [12, 134], sway: 16 },
     { load: "dumbbell" },
   ),
+  // The body stays in place and the legs swap, like on the belt.
+  treadmill: side(
+    { hip: [92, 73], lean: 8, arm: [-38, 40], foot: [114, 124], foot2: [62, 118] },
+    { hip: [92, 73], lean: 8, arm: [34, 112], foot: [62, 118], foot2: [114, 124] },
+    { pads: [[34, 134, 146, 134]], posts: [[142, 132, 152, 52], [152, 54, 130, 60]] },
+  ),
+  cycling: side(
+    { hip: [82, 72], lean: 30, hand: [136, 56], foot: [104, 122], foot2: [106, 100] },
+    { hip: [82, 72], lean: 30, hand: [136, 56], foot: [106, 100], foot2: [104, 122] },
+    { pads: [[68, 81, 92, 81]], posts: [[80, 84, 100, 114], [100, 114, 140, 112], [140, 112, 136, 58], [100, 114, 72, 137], [140, 112, 156, 137], [56, 137, 88, 137], [142, 137, 170, 137]] },
+  ),
 };
 
 /** What to look at in the movement, in a few words. */
@@ -591,6 +602,8 @@ export const CUES: Readonly<Record<string, string>> = {
   cable_wood_chop: "Pull down across your body, turn your chest",
   pallof_press: "Press out and don't let the cable turn you",
   dumbbell_side_bend: "Lean to one side, then stand straight",
+  treadmill: "Stand tall, land softly, let your arms swing",
+  cycling: "Saddle at hip height, keep a soft bend in your knee",
 };
 
 export interface Joints {

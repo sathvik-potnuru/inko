@@ -7,9 +7,10 @@ import { Ring } from "../../components/charts";
 import { PostWorkout } from "../../components/PostWorkout";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
+import { wordsIn } from "../../lib/greetings";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
-import { formatDate, formatDuration, formatNumber, formatVolume, toDisplayWeight } from "../../lib/format";
+import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
 import { confirm, notify } from "../../lib/platform";
 import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
@@ -19,7 +20,7 @@ import { colors, font, muscleColors, radius, space, themedStyles } from "../../t
 
 function setText(s: WorkoutSet, exerciseId: string, unit: Unit): string {
   const kind = exerciseKind(exerciseId);
-  if (kind === "duration") return `${s.seconds ?? 0}s`;
+  if (kind === "duration") return formatSeconds(s.seconds ?? 0);
   if (kind === "reps") return `${s.reps ?? 0} reps`;
   return `${formatNumber(toDisplayWeight(s.weightKg ?? 0, unit))} ${unit} × ${s.reps ?? 0}`;
 }
@@ -32,6 +33,7 @@ export default function WorkoutDetail() {
   const insets = useSafeAreaInsets();
   const workouts = useStore((s) => s.workouts);
   const unit = useStore((s) => s.profile.unit);
+  const language = useStore((s) => s.language);
   const workout = workouts.find((w) => w.id === id);
   const close = () => (summary || !router.canGoBack() ? router.replace("/") : router.back());
 
@@ -66,7 +68,7 @@ export default function WorkoutDetail() {
         {summary ? (
           <View style={s.hero}>
             <Icon name="trophy" size={40} color={colors.accent} />
-            <Text style={font.title}>बढ़िया! Workout #{count}</Text>
+            <Text style={font.title}>{`${wordsIn(language).praise} Workout #${count}`}</Text>
             <Text style={font.small}>{workout.name}</Text>
           </View>
         ) : (

@@ -3,10 +3,11 @@
  * app never talks to Sarvam itself: that needs a secret key, and anyone can
  * read a key out of an app.
  */
-import type { CommandContext, CommandError, CommandErrorCode, CommandResult, PlanError, PlanErrorCode, PlanResult, SpeechRequest } from "@inko/shared";
+import type { CommandContext, CommandError, CommandErrorCode, CommandResult, MachineResult, MealResult, PhotoAbout, PhotoError, PhotoErrorCode, PlanError, PlanErrorCode, PlanResult, ReportResult, RoutineResult, SpeechRequest } from "@inko/shared";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { newId } from "./id";
+import type { PlanFileType } from "./planFile";
 import { readClip } from "./readClip";
 import { ensureLogin, renewToken, SignedOut } from "./supabase";
 
@@ -109,12 +110,12 @@ export type PlanReply = { ok: true; result: PlanResult } | { ok: false; code: Pl
 const PLAN_TIMEOUT_MS = 110_000;
 
 /**
- * Sends a photo or PDF of a workout plan and waits until it's read.
+ * Sends a photo, PDF or Word file of a workout plan and waits until it's read.
  *
  * @param file already checked by checkPlanFile, because each page costs credits
  * @param cancel stops waiting when the person leaves
  */
-export async function sendPlan(file: Blob, type: "jpg" | "pdf", cancel: AbortSignal): Promise<PlanReply> {
+export async function sendPlan(file: Blob, type: PlanFileType, cancel: AbortSignal): Promise<PlanReply> {
   const stop = new AbortController();
   const abort = () => stop.abort();
   const timer = setTimeout(abort, PLAN_TIMEOUT_MS);
@@ -131,6 +132,55 @@ export async function sendPlan(file: Blob, type: "jpg" | "pdf", cancel: AbortSig
     clearTimeout(timer);
     cancel.removeEventListener("abort", abort);
   }
+}
+
+export type ScanReply<T> = { ok: true; result: T } | { ok: false; code: PhotoErrorCode | "offline"; heard?: string };
+/** A little longer than the server waits for Sarvam. */
+const SCAN_TIMEOUT_MS = 50_000;
+
+async function scan<T extends object>(path: string, form: FormData, cancel: AbortSignal): Promise<ScanReply<T>> {
+  const stop = new AbortController();
+  const abort = () => stop.abort();
+  const timer = setTimeout(abort, SCAN_TIMEOUT_MS);
+  cancel.addEventListener("abort", abort);
+  try {
+    const response = await post(path, form, stop.signal);
+    const body = (await response.json()) as T | PhotoError;
+    return "error" in body ? { ok: false, code: body.error.code, heard: body.heard } : { ok: true, result: body as T };
+  } catch (error) {
+    return { ok: false, code: error instanceof SignedOut ? "login_required" : "offline" };
+  } finally {
+    clearTimeout(timer);
+    cancel.removeEventListener("abort", abort);
+  }
+}
+
+interface PhotoResults {
+  meal: MealResult;
+  report: ReportResult;
+  machine: MachineResult;
+}
+/** Sends one photo, already made smaller, and waits for what's in it. */
+export async function sendPhoto<A extends PhotoAbout>(about: A, uri: string, cancel: AbortSignal): Promise<ScanReply<PhotoResults[A]>> {
+  const form = new FormData();
+  form.append("about", about);
+  form.append("file", await readClip(uri), "photo.jpg");
+  return scan(`/v1/photos`, form, cancel);
+}
+
+/** What someone said or typed: a recording's address, or text. */
+export type Words = { clip: string } | { text: string };
+async function wordsForm(words: Words): Promise<FormData> {
+  const form = new FormData();
+  if ("text" in words) form.append("text", words.text);
+  else form.append("audio", await readClip(words.clip), Platform.OS === "web" ? "clip" : "clip.m4a");
+  return form;
+}
+export const sendMeal = async (words: Words, cancel: AbortSignal): Promise<ScanReply<MealResult>> => scan("/v1/meals", await wordsForm(words), cancel);
+export async function sendRoutine(words: Words, unit: "kg" | "lb", cancel: AbortSignal): Promise<ScanReply<RoutineResult>> {
+  const form = await wordsForm(words);
+  form.append("unit", unit);
+  return scan("/v1/routines", form, cancel);
 }
 
 /**

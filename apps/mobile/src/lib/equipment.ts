@@ -16,7 +16,9 @@ export type Equipment =
   | "machine"
   | "smith"
   | "kettlebell"
-  | "ab_wheel";
+  | "ab_wheel"
+  | "treadmill"
+  | "bike";
 
 export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   barbell: "Barbell",
@@ -34,6 +36,8 @@ export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   smith: "Smith machine",
   kettlebell: "Kettlebell",
   ab_wheel: "Ab wheel",
+  treadmill: "Treadmill",
+  bike: "Exercise bike",
 };
 
 /** The usual equipment. Some exercises can be done with others too. */
@@ -85,6 +89,8 @@ const USES: Record<Equipment, readonly string[]> = {
   smith: ["smith_bench", "smith_incline_bench", "smith_squat"],
   kettlebell: ["kettlebell_swing"],
   ab_wheel: ["ab_wheel"],
+  treadmill: ["treadmill"],
+  bike: ["cycling"],
 };
 
 const BY_EXERCISE = new Map(Object.entries(USES).flatMap(([kind, ids]) => ids.map((id) => [id, kind as Equipment] as const)));

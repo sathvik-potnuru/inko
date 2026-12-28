@@ -28,6 +28,7 @@ export function Screen({
   header: customHeader,
   scroll = true,
   bottomSpace = 140,
+  wholeWidth,
 }: {
   children: ReactNode;
   title?: string;
@@ -36,6 +37,8 @@ export function Screen({
   header?: ReactNode;
   scroll?: boolean;
   bottomSpace?: number;
+  /** On the website, no limit on how wide the page gets. */
+  wholeWidth?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const layout = useLayout();
@@ -58,7 +61,7 @@ export function Screen({
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={web ? [styles.webPage, { padding: sides }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
+      contentContainerStyle={web ? [styles.webPage, { padding: sides }, wholeWidth && { maxWidth: "100%" }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
       keyboardShouldPersistTaps="handled"
     >
       {header}

@@ -64,16 +64,17 @@ const LOADS: Record<BodyArea, readonly string[]> = {
     "bulgarian_split_squat", "hack_squat", "goblet_squat", "sumo_deadlift", "stiff_legged_deadlift", "hip_abduction",
     "hip_adduction", "step_up", "smith_squat", "walking_lunge", "glute_kickback", "cable_pull_through",
     "single_leg_romanian_deadlift", "pistol_squat", "kettlebell_swing", "box_jump", "burpee", "hanging_leg_raise", "sit_up",
+    "treadmill",
   ],
   knee: [
     "bodyweight_squat", "wall_sit", "back_squat", "front_squat", "leg_press", "lunge", "leg_extension", "trap_bar_deadlift",
     "power_clean", "bulgarian_split_squat", "hack_squat", "goblet_squat", "step_up", "smith_squat", "walking_lunge", "nordic_curl",
-    "pistol_squat", "baithak", "box_jump", "burpee", "push_press",
+    "pistol_squat", "baithak", "box_jump", "burpee", "push_press", "treadmill", "cycling",
   ],
   ankle: [
     "bodyweight_squat", "back_squat", "front_squat", "lunge", "calf_raise", "bulgarian_split_squat", "hack_squat", "goblet_squat",
     "step_up", "seated_calf_raise", "smith_squat", "walking_lunge", "single_leg_romanian_deadlift", "pistol_squat", "baithak",
-    "box_jump", "burpee",
+    "box_jump", "burpee", "treadmill",
   ],
 };
 

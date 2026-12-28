@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Text } from "../../components/Text";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { HistoryTable, MuscleBars, PrList, VolumeBars } from "../../components/ProgressParts";
+import { DayCards, HowAmIDoing } from "../../components/DayCards";
 import { MonthCalendar } from "../../components/MonthCalendar";
 import { Empty, Screen, Stat } from "../../components/ui";
 import { WorkoutCard } from "../../components/WorkoutCard";
@@ -35,6 +36,9 @@ export default function Progress() {
     return (
       <Screen title="Progress">
         <Empty icon="stats-chart-outline" title="Your progress shows up here" body="Finish a workout to see your calendar, volume, PRs and history." />
+        <Grid>
+          <DayCards />
+        </Grid>
       </Screen>
     );
   }
@@ -42,6 +46,9 @@ export default function Progress() {
   return (
     <Screen title="Progress">
       <Grid>
+        <Cell wide={12}>
+          <HowAmIDoing />
+        </Cell>
         <Cell wide={6}>
           <View style={s.stats}>
             <Stat label="Workouts" value={String(workouts.length)} />
@@ -61,10 +68,11 @@ export default function Progress() {
           </Section>
         </Cell>
         <Cell wide={4} medium={6}>
-          <Section title="Calendar" right={streak > 0 ? <Text style={font.small}>{streak}-week streak</Text> : undefined}>
+          <Section title="Calendar" right={<Text style={font.small}>{streak}-week streak</Text>}>
             <MonthCalendar trained={data.trained} />
           </Section>
         </Cell>
+        <DayCards />
         <Cell wide={6} medium={6}>
           <Section title="Sets per muscle, last 30 days" style={{ gap: app ? space.sm : space.lg }}>
             <MuscleBars sets={data.muscles} />

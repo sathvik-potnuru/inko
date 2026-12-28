@@ -10,14 +10,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { ActivityIndicator, Animated, AppState, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
+import { exerciseById } from "../lib/exercises";
 import { formatClock } from "../lib/format";
 import { buzz, useNow } from "../lib/platform";
 import { hush, say, unlockSpeaker } from "../lib/speak";
 import { useClipRecorder } from "../lib/useClipRecorder";
 import { injuriesMentioned } from "../lib/injuries";
-import { applyVoice, spokenAreas, undoVoice, voiceCaution, voiceContext, wantsToStop, type VoiceEntry, type VoiceResult } from "../lib/voice";
+import { applyControl } from "../lib/voiceControl";
+import { answer, summary } from "../lib/history";
+import { applyVoice, repeatLast, spokenAreas, undoVoice, voiceCaution, voiceContext, wantsToStop, type VoiceEntry, type VoiceResult } from "../lib/voice";
 import { canReplyIn, replyLanguage, VOICE_TEXT, type ReplyLang } from "../lib/voiceText";
 import { sendClip } from "../lib/voiceApi";
+import { pageAfterChange, setCounts, type SetCounts } from "../lib/workoutPages";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
@@ -53,38 +57,60 @@ interface Note {
 
 /** Long enough to read. Questions and problems stay until the next tap. */
 const GOOD_NOTE_MS = 8000;
+/**
+ * How long an exercise name by itself is still the answer to "which exercise was it?".
+ * Later than this it's more likely a new set, which must not replace the last one.
+ */
+const ANSWER_WITHIN_MS = 60_000;
 
 /**
  * @param example a set to say, shown on the button so people know what to try
+ * @param openExerciseId the exercise on the screen, or null. A set with no exercise name goes to it
  * @param resting the rest timer, shown beside the mic while it runs
+ * @param onGo shows the next or previous exercise, for "next exercise". Returns its name, or null if there is none
  * @param listenNow starts as soon as the screen opens: one recording (Home's mic button) or hands-free
- * @param openRowId the exercise on the screen, so "8 reps, 12 kilo" is for it
+ * @param onHandsFree told whenever hands-free turns on or off, by hand or by itself
  */
 export function VoiceBar({
   example,
+  openExerciseId,
+  onGo,
   listenNow = null,
   resting,
-  openRowId = null,
+  onHandsFree,
 }: {
   example?: string;
+  openExerciseId: string | null;
+  onGo: (to: "next" | "previous") => string | null;
   listenNow?: "once" | "hands_free" | null;
   resting?: ReactNode;
-  openRowId?: string | null;
+  onHandsFree?: (on: boolean) => void;
 }) {
-  /** Read when a clip is sent, which may be after the person swiped to another exercise. */
-  const open = useRef(openRowId);
-  open.current = openRowId;
   const [note, setNote] = useState<Note | null>(null);
   const [thinking, setThinking] = useState(false);
   const [talking, setTalking] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
+  useEffect(() => onHandsFree?.(handsFree), [handsFree, onHandsFree]);
   const misses = useRef(0);
+  /** When Inko asked which exercise it was, or 0. The next sentence may be just a name. */
+  const askedExerciseAt = useRef(0);
   /** True while hands-free, not a tap, is what opens the mic. */
   const byItself = useRef(false);
   const heard = useVoiceHistory((st) => st.lang);
   const chosen = useStore((st) => st.language);
   const lang = canReplyIn(chosen) ? chosen : (heard ?? "en");
   const mounted = useRef(true);
+  /** The page at the moment the clip is sent: people may swipe while they talk. */
+  const openNow = useRef(openExerciseId);
+  openNow.current = openExerciseId;
+  /** The same counts the screen keeps, to know when it turns the page by itself. */
+  const counts = useRef<SetCounts | null>(null);
+  const exercises = useStore((st) => st.active?.exercises);
+  useEffect(() => {
+    counts.current = setCounts(exercises ?? [], counts.current);
+  }, [exercises]);
+  const goNow = useRef(onGo);
+  goNow.current = onGo;
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -125,21 +151,29 @@ export function VoiceBar({
     const store = useStore.getState();
     store.replaceActive(result.workout);
     useVoiceHistory.setState({ entries: result.history });
+    if (result.weeklyGoal !== undefined) store.updateProfile({ weeklyGoal: result.weeklyGoal });
     if (result.restSeconds > 0) store.startRest(result.restSeconds);
     buzz(result.asking ? "warning" : "success");
     const message = [result.message, caution].filter(Boolean).join(" ");
     setNote({ text: message, tone: result.asking || caution ? "ask" : "good", heard, undo: result.canUndo });
   };
 
+  /** Shows and says an answer that changed nothing. */
+  const tell = ({ ok, message, speech = message }: { ok: boolean; message: string; speech?: string }, heard: string, spoken: ReplyLang) => {
+    misses.current = 0;
+    buzz(ok ? "success" : "warning");
+    setNote({ text: message, tone: ok ? "good" : "bad", heard });
+    void speak(speech, spoken);
+  };
+
   const send = async (uri: string, workoutId: string) => {
-    const { active: before, doubleCheck } = useStore.getState();
+    const { active: before, doubleCheck, profile: { unit } } = useStore.getState();
     if (before?.id !== workoutId) return;
     setNote(null);
     setThinking(true);
     const inWorkout = before.exercises.map((e) => e.exerciseId);
-    const { rest } = useStore.getState();
-    const resting = rest !== null && rest.endsAt > Date.now();
-    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, { openRowId: open.current, resting, unit: useStore.getState().profile.unit }), doubleCheck, inWorkout);
+    const askedExercise = Date.now() - askedExerciseAt.current < ANSWER_WITHIN_MS;
+    const reply = await sendClip(uri, voiceContext(before, useVoiceHistory.getState().entries, openNow.current, unit, askedExercise), doubleCheck, inWorkout);
     if (!mounted.current) return;
     setThinking(false);
 
@@ -182,7 +216,45 @@ export function VoiceBar({
       if (!CANNOT_SPEAK.has(reply.code) && !(handsFree && reply.code === "no_speech")) void speak(problem, spoken);
       return;
     }
-    const { transcript, actions, question } = reply.result;
+    const { transcript, actions, question, control, hint } = reply.result;
+    // Someone else's talk in hands-free isn't an answer, so Inko goes on waiting then.
+    if (question !== "off_topic") askedExerciseAt.current = 0;
+    if (control) {
+      const store = useStore.getState();
+      if (store.active?.id !== workoutId) return;
+      if (control.type === "ask") {
+        tell(answer(control, store.workouts, store.active, openNow.current, store.profile.unit, text), transcript, spoken);
+        return;
+      }
+      if (control.type === "repeat") {
+        misses.current = 0;
+        const again = repeatLast(store.active, useVoiceHistory.getState().entries, openNow.current, store.profile, spoken);
+        finish(again, transcript);
+        void speak(again.speech, spoken);
+        return;
+      }
+      const row = store.active.exercises.find((e) => e.exerciseId === openNow.current);
+      const usual = row?.restSeconds || store.profile.defaultRestSeconds;
+      const done = applyControl(control, { ...store, usualSeconds: usual, now: Date.now(), go: (to) => goNow.current(to) }, text);
+      tell(done, transcript, spoken);
+      return;
+    }
+    if (hint === "rest") {
+      // They were talking to Inko, so hands-free doesn't count it as noise.
+      misses.current = 0;
+      buzz("warning");
+      setNote({ text: text.restHelp, tone: "ask", heard: transcript });
+      void speak(text.restHelp, spoken);
+      return;
+    }
+    if (hint === "exercise") {
+      misses.current = 0;
+      askedExerciseAt.current = Date.now();
+      buzz("warning");
+      setNote({ text: text.rightExercise, tone: "ask", heard: transcript, undo: true });
+      void speak(text.rightExercise, spoken);
+      return;
+    }
     if (question) {
       if (missed(spoken)) return;
       buzz("warning");
@@ -193,11 +265,21 @@ export function VoiceBar({
     // Read the workout again: the person may have edited it while waiting.
     const { active, profile } = useStore.getState();
     if (active?.id !== workoutId) return;
+    const [only] = actions;
+    if (actions.length === 1 && only?.type === "get_summary") {
+      tell({ ok: true, message: summary(only.period, useStore.getState().workouts, active, profile.weeklyGoal, text) }, transcript, spoken);
+      return;
+    }
     const result = applyVoice(active, useVoiceHistory.getState().entries, actions, profile, spoken);
     misses.current = 0;
     const caution = result.ok ? voiceCaution(active, result.workout, useStore.getState().injuries, spoken) : null;
+    const seen = counts.current;
     finish(result, transcript, caution);
-    void speak([result.speech, caution].filter(Boolean).join(" "), spoken);
+    // The screen turns to the next exercise by itself, so in hands-free Inko says which one.
+    const page = result.ok && handsFree && seen ? pageAfterChange(seen, result.workout.exercises) : null;
+    const next = result.ok && page !== active.exercises.find((e) => e.exerciseId === openNow.current)?.id ? result.workout.exercises.find((e) => e.id === page && !e.sets.some((x) => x.done)) : undefined;
+    const known = next && active.exercises.some((e) => e.id === next.id);
+    void speak([result.speech, caution, known ? text.nextExercise(exerciseById(next.exerciseId).name) : null].filter(Boolean).join(" "), spoken);
   };
 
   const recorder = useClipRecorder(
@@ -256,8 +338,9 @@ export function VoiceBar({
   /** Silent, because someone who taps Undo is already looking at the screen. */
   const undo = () => {
     hush();
-    const { active } = useStore.getState();
-    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, useStore.getState().profile.unit));
+    askedExerciseAt.current = 0;
+    const { active, profile } = useStore.getState();
+    if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, profile.unit));
   };
 
   const close = () => {

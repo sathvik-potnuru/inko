@@ -80,6 +80,7 @@ export const darkMuscles: Record<string, string> = {
   shoulders: "#E8B04B",
   arms: "#C58AF0",
   core: "#4CC9C0",
+  cardio: "#F07FA8",
 };
 const lightMuscles: Record<string, string> = {
   chest: "#B93A0B",
@@ -88,6 +89,7 @@ const lightMuscles: Record<string, string> = {
   shoulders: "#8A5A00",
   arms: "#7A3BB0",
   core: "#0B6E66",
+  cardio: "#B02A5E",
 };
 
 let current: Scheme = "dark";

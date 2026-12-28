@@ -5,6 +5,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import * as repo from "../src/db/repo";
+import { emptyDay } from "../src/lib/dayLog";
 import type { Routine, Workout } from "../src/lib/types";
 
 function memoryDb(): repo.Db & { raw: DatabaseSync } {
@@ -117,7 +118,7 @@ it("upgrades an older database without losing sets, and keeps goals", async () =
   await repo.migrate(db);
   await repo.saveWorkout(db, workout("old", "2026-12-25T11:00:00.000Z"));
   // Back to how version 1 looked.
-  db.raw.exec(`DROP TABLE posts; ALTER TABLE workouts DROP COLUMN goal_sets; ALTER TABLE workout_sets DROP COLUMN goal_weight_kg;
+  db.raw.exec(`DROP TABLE posts; DROP TABLE day_logs; ALTER TABLE workouts DROP COLUMN goal_sets; ALTER TABLE workout_sets DROP COLUMN goal_weight_kg;
     ALTER TABLE workout_sets DROP COLUMN goal_reps; ALTER TABLE workout_sets DROP COLUMN goal_seconds; PRAGMA user_version = 1`);
   await repo.migrate(db);
   expect((await repo.loadAll(db)).workouts).toEqual([workout("old", "2026-12-25T11:00:00.000Z")]);
@@ -126,6 +127,18 @@ it("upgrades an older database without losing sets, and keeps goals", async () =
   planned.exercises[0]!.sets[1]!.goal = { weightKg: 65, reps: 8, seconds: null };
   await repo.saveWorkout(db, planned);
   expect((await repo.loadAll(db)).workouts.find((w) => w.id === "new")).toEqual(planned);
+});
+
+it("saves, changes and deletes a day's body and food numbers", async () => {
+  const db = memoryDb();
+  await repo.migrate(db);
+  const day = { ...emptyDay("2026-12-28"), weightKg: 64.5, waterMl: 500 };
+  await repo.saveDay(db, emptyDay("2026-12-27"));
+  await repo.saveDay(db, day);
+  await repo.saveDay(db, { ...day, proteinG: 90 });
+  expect((await repo.loadAll(db)).days).toEqual([{ ...day, proteinG: 90 }, emptyDay("2026-12-27")]);
+  await repo.deleteDay(db, "2026-12-28");
+  expect((await repo.loadAll(db)).days.map((d) => d.id)).toEqual(["2026-12-27"]);
 });
 
 it("saves, replaces and deletes posts, and swaps them with the rest of the data", async () => {
@@ -137,4 +150,16 @@ it("saves, replaces and deletes posts, and swaps them with the rest of the data"
   expect((await repo.loadAll(db)).posts.map((p) => p.id)).toEqual(["p2", "p1"]);
   await repo.deletePost(db, "p2");
   expect((await repo.loadAll(db)).posts).toEqual([post]);
+});
+
+it("adds calories to a database that has body and food already", async () => {
+  const db = memoryDb();
+  await repo.migrate(db);
+  await repo.saveDay(db, { ...emptyDay("2026-12-28"), proteinG: 90 });
+  db.raw.exec("ALTER TABLE day_logs DROP COLUMN energy_kcal; PRAGMA user_version = 4");
+  await repo.migrate(db);
+  const day = { ...emptyDay("2026-12-28"), proteinG: 90 };
+  expect((await repo.loadAll(db)).days).toEqual([day]);
+  await repo.saveDay(db, { ...day, energyKcal: 650 });
+  expect((await repo.loadAll(db)).days).toEqual([{ ...day, energyKcal: 650 }]);
 });

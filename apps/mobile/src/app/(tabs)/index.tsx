@@ -6,7 +6,7 @@ import { CommunityFeed } from "../../components/CommunityFeed";
 import { Text } from "../../components/Text";
 import { Button, Card, Icon, Screen, SectionTitle } from "../../components/ui";
 import { exerciseById } from "../../lib/exercises";
-import { daysThisWeek, weekDays } from "../../lib/stats";
+import { daysThisWeek, weekDays, weekStreak } from "../../lib/stats";
 import { useLayout } from "../../lib/layout";
 import { useSpeakSet, useStartWorkout } from "../../lib/useStartWorkout";
 import { voiceAvailable } from "../../lib/voiceApi";
@@ -143,7 +143,8 @@ function HomeFeed() {
 
       <View style={s.week}>
         <Text style={[font.small, { flex: 1 }]}>
-          <Text style={s.weekCount}>{done}</Text> of {profile.weeklyGoal} days
+          <Text style={s.weekCount}>{done}</Text> of {profile.weeklyGoal} days{"\n"}
+          {weekStreak(workouts, profile.weeklyGoal)}-week streak
         </Text>
         {week.map((d) => (
           <View key={d.key} accessible accessibilityLabel={`${d.name}${d.done ? ", trained" : ""}`} style={[s.day, d.today && s.dayToday, d.done && s.dayDone]}>

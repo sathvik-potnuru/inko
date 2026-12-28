@@ -7,13 +7,15 @@
 import type { Voice } from "@inko/shared";
 import { create } from "zustand";
 import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
+import { withDay } from "./lib/dayLog";
 import { hasGoal } from "./lib/goals";
-import type { BodyArea } from "./lib/injuries";
+import { injuriesHit, type BodyArea } from "./lib/injuries";
+import { suggestedNumbers } from "./lib/nextSet";
 import { newId } from "./lib/id";
 import type { Lang } from "./lib/signInText";
 import { readyExercises, type Plan } from "./lib/plan";
 import { previousSets } from "./lib/stats";
-import type { PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
+import type { DayLog, PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
 import type { ThemeChoice } from "./theme";
 
 export interface RestTimer {
@@ -48,8 +50,12 @@ interface Data {
   injuries: BodyArea[];
   /** Exercises the person made. Sent to Supabase with the profile. */
   customExercises: CustomExercise[];
-  /** Workouts shared to the feed, newest first. Only on this phone until friends exist. */
+  /** Workouts posted with photos and words, newest first. Sent to Supabase for the person's spaces. */
   posts: Post[];
+  /** Body and food, newest day first. Sent to Supabase, and never shown to anyone else. */
+  days: DayLog[];
+  /** Grams of protein a day the person wants, or null. Only on this phone. */
+  proteinGoal: number | null;
   /** The roadmap or goals in use, read from a photo or PDF. Only on this phone. */
   plan: Plan | null;
   /** One that was just read and still has to be checked. */
@@ -67,7 +73,8 @@ export type StoreData = Data;
 
 interface Actions {
   // Workouts
-  startWorkout(routineId?: string): void;
+  /** @param skipInjured leaves out the routine's exercises that load an injury */
+  startWorkout(routineId?: string, skipInjured?: boolean): void;
   discardWorkout(): void;
   /** Keeps ticked sets only. Returns the saved workout's id, or null if nothing was ticked. */
   finishWorkout(): string | null;
@@ -106,6 +113,12 @@ interface Actions {
   /** One post per workout: posting again replaces it. */
   addPost(post: Pick<Post, "workoutId" | "caption" | "photos">): void;
   removePost(id: string): void;
+  /** Removes a workout's post by its workout, also one made on another phone. */
+  removePostOf(workoutId: string): void;
+
+  // Body and food
+  /** Changes some of a day's numbers. null removes one. */
+  logDay(day: string, patch: Partial<Omit<DayLog, "id">>): void;
 
   // Plan from a photo or PDF
   setPlanDraft(plan: Plan | null): void;
@@ -145,6 +158,8 @@ export const INITIAL: Data = {
   injuries: [],
   customExercises: [],
   posts: [],
+  days: [],
+  proteinGoal: null,
   plan: null,
   planDraft: null,
   speakReplies: true,
@@ -204,8 +219,9 @@ export const useStore = create<Store>()((set, get) => {
   return {
     ...INITIAL,
 
-    startWorkout(routineId) {
+    startWorkout(routineId, skipInjured = false) {
       if (get().active) return;
+      const { injuries } = get();
       const routine = routineId ? get().routines.find((r) => r.id === routineId) : undefined;
       set({
         rest: null,
@@ -216,7 +232,7 @@ export const useStore = create<Store>()((set, get) => {
           startedAt: new Date().toISOString(),
           endedAt: null,
           notes: "",
-          exercises: (routine?.exercises ?? []).map((re) => ({
+          exercises: (routine?.exercises ?? []).filter((re) => !skipInjured || injuriesHit(re.exerciseId, injuries).length === 0).map((re) => ({
             id: newId(),
             exerciseId: re.exerciseId,
             restSeconds: re.restSeconds,
@@ -328,13 +344,13 @@ export const useStore = create<Store>()((set, get) => {
         return true;
       }
 
-      // Empty boxes take the goal, or last time's numbers, the way the grey hints suggest.
-      const previous = previousSets(get().workouts, exercise.exerciseId)[index];
+      // Empty boxes take the numbers the row shows faintly.
+      const hint = suggestedNumbers(exercise.sets, index, previousSets(get().workouts, exercise.exerciseId));
       const filled: WorkoutSet = {
         ...current,
-        weightKg: current.weightKg ?? current.goal?.weightKg ?? previous?.weightKg ?? null,
-        reps: current.reps ?? current.goal?.reps ?? previous?.reps ?? null,
-        seconds: current.seconds ?? current.goal?.seconds ?? previous?.seconds ?? null,
+        weightKg: current.weightKg ?? hint.weightKg,
+        reps: current.reps ?? hint.reps,
+        seconds: current.seconds ?? hint.seconds,
       };
       if (!hasValue(filled, exercise.exerciseId)) return false;
 
@@ -347,7 +363,8 @@ export const useStore = create<Store>()((set, get) => {
       set((s) => ({
         workouts: s.workouts.filter((w) => w.id !== id),
         posts: s.posts.some((p) => p.workoutId === id) ? s.posts.filter((p) => p.workoutId !== id) : s.posts,
-        syncQueue: queue(s.syncQueue, { kind: "workout", id }),
+        // The post goes with the workout, but its photos are files that have to be deleted too.
+        syncQueue: queue(queue(s.syncQueue, { kind: "workout", id }), { kind: "post", id }),
       }));
     },
 
@@ -454,11 +471,23 @@ export const useStore = create<Store>()((set, get) => {
     addPost(post) {
       set((s) => ({
         posts: [{ ...post, caption: post.caption.trim(), id: newId(), createdAt: new Date().toISOString() }, ...s.posts.filter((p) => p.workoutId !== post.workoutId)],
+        syncQueue: queue(s.syncQueue, { kind: "post", id: post.workoutId }),
       }));
     },
 
     removePost(id) {
-      set((s) => ({ posts: s.posts.filter((p) => p.id !== id) }));
+      set((s) => {
+        const post = s.posts.find((p) => p.id === id);
+        return post ? { posts: s.posts.filter((p) => p !== post), syncQueue: queue(s.syncQueue, { kind: "post", id: post.workoutId }) } : s;
+      });
+    },
+
+    removePostOf(workoutId) {
+      set((s) => ({ posts: s.posts.filter((p) => p.workoutId !== workoutId), syncQueue: queue(s.syncQueue, { kind: "post", id: workoutId }) }));
+    },
+
+    logDay(day, patch) {
+      set((s) => ({ days: withDay(s.days, day, patch), syncQueue: queue(s.syncQueue, { kind: "day", id: day }) }));
     },
 
     setPlanDraft(planDraft) {

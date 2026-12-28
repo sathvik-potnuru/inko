@@ -1,7 +1,8 @@
 import { EXERCISES, type Exercise, type ExerciseKind, type MuscleGroup } from "@inko/shared";
 import type { Equipment } from "./equipment";
+import { findExercises } from "./search";
 
-export const MUSCLE_GROUPS: readonly MuscleGroup[] = ["chest", "back", "legs", "shoulders", "arms", "core"];
+export const MUSCLE_GROUPS: readonly MuscleGroup[] = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio"];
 
 export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   chest: "Chest",
@@ -10,6 +11,7 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   shoulders: "Shoulders",
   arms: "Arms",
   core: "Core",
+  cardio: "Cardio",
 };
 
 /** An exercise the person made. Its id starts with "custom_" and never changes. */
@@ -29,7 +31,7 @@ const KINDS: readonly ExerciseKind[] = ["weight_reps", "reps", "duration"];
 const EQUIPMENT: Record<Equipment, true> = {
   barbell: true, dumbbell: true, ez_bar: true, t_bar: true, cable: true, leg_press: true,
   leg_machine: true, pull_up_bar: true, dip_bars: true, mat: true, ball: true,
-  machine: true, smith: true, kettlebell: true, ab_wheel: true,
+  machine: true, smith: true, kettlebell: true, ab_wheel: true, treadmill: true, bike: true,
 };
 /** Often done with no added weight. */
 const BODYWEIGHT: readonly Equipment[] = ["mat", "pull_up_bar", "dip_bars"];
@@ -59,14 +61,16 @@ export function allExercises(): Exercise[] {
   return [...[...custom.values()].filter((e) => !e.removed), ...EXERCISES];
 }
 
+/** The exercises that fit what was typed, best first (lib/search.ts). An empty search gives them all. */
 export function searchExercises(query: string, muscle: MuscleGroup | null): Exercise[] {
-  const q = query.trim().toLowerCase();
-  return allExercises().filter((e) => {
-    if (muscle && e.muscleGroup !== muscle) return false;
-    if (!q) return true;
-    return e.name.toLowerCase().includes(q) || e.aliases.some((a) => a.toLowerCase().includes(q));
-  });
+  return findExercises(query, allExercises().filter((e) => !muscle || e.muscleGroup === muscle));
 }
+
+/**
+ * Cardio is counted in minutes and a plank in seconds. Both are saved as seconds, so
+ * the database and history don't need to know which one it was.
+ */
+export const inMinutes = (id: string) => exerciseKind(id) === "duration" && exerciseById(id).muscleGroup === "cardio";
 
 /** Why a name can't be used, or null if it's fine. `ownId` is the exercise being edited. */
 export function nameProblem(name: string, ownId?: string): string | null {

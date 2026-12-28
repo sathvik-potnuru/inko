@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { GymFloor } from "../../components/GymFloor";
 import { PlanCard } from "../../components/PlanCard";
+import { TodayCard } from "../../components/TodayCard";
+import { ScanTiles } from "../../components/ScanTiles";
 import { Text } from "../../components/Text";
 import { Button, Chip, Empty, Icon, Screen, SectionTitle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
@@ -11,6 +13,7 @@ import { namesOf, stationsFor } from "../../lib/gymFloor";
 import { useLayout } from "../../lib/layout";
 import { CALISTHENICS_NAME, calisthenicsRoutine } from "../../lib/sampleRoutines";
 import type { Routine } from "../../lib/types";
+import { voiceAvailable } from "../../lib/voiceApi";
 import { useStartWorkout } from "../../lib/useStartWorkout";
 import { useStore } from "../../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
@@ -58,8 +61,10 @@ export default function Train() {
             <Section title="Your gym">
               <Gym routines={routines} pointed={pointed} />
             </Section>
+            {voiceAvailable ? <ScanTiles topics={["machine", "routine"]} /> : null}
           </Cell>
           <Cell wide={5}>
+            <TodayCard />
             <PlanCard />
             <Section title="Routines">
               {routines.length === 0 ? none : null}
@@ -97,7 +102,9 @@ export default function Train() {
   return (
     <Screen title="Train">
       <Gym routines={routines} />
+      <TodayCard />
       <PlanCard />
+      {voiceAvailable ? <ScanTiles topics={["machine", "routine"]} /> : null}
       <SectionTitle right={<Button label="New" icon="add" variant="ghost" small onPress={() => router.push("/routine/new")} />}>
         Pick a routine
       </SectionTitle>

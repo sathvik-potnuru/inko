@@ -1,6 +1,6 @@
 /**
- * Photos and a few words after a workout, posted to the feed. Until friends
- * exist the feed is only on this phone, and it says so.
+ * Photos and a few words after a workout, posted to the feed or shared outside
+ * Inko. People in the spaces where the workout is shared see the post too.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,9 +9,11 @@ import { useLayout } from "../lib/layout";
 import { keepPhoto } from "../lib/photos";
 import { FEED_WIDTH, hasCamera, pickPhotos, takePhoto } from "../lib/pickFile";
 import { buzz, confirm, notify } from "../lib/platform";
+import { spacesAvailable } from "../lib/spaces";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import { PostPhotos } from "./PostPhotos";
+import { SocialShare } from "./SocialShare";
 import { Text, TextInput } from "./Text";
 import { Button, Icon } from "./ui";
 
@@ -34,7 +36,7 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
         {post.caption ? <Text style={font.body}>{post.caption}</Text> : null}
         <View style={s.line}>
           <Icon name="checkmark-circle" size={18} color={colors.success} />
-          <Text style={[font.small, { flex: 1 }]}>In your feed, only on this device for now</Text>
+          <Text style={[font.small, { flex: 1 }]}>Posted to your feed</Text>
         </View>
         <View style={s.buttons}>
           <Button
@@ -46,9 +48,10 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
             small
             variant="ghost"
             label="Remove post"
-            onPress={() => confirm("Remove this post?", "Its photos are deleted from Inko. The workout stays.", "Remove", () => useStore.getState().removePost(post.id))}
+            onPress={() => confirm("Remove this post?", "Its photos are deleted from Inko, also in your spaces. The workout stays.", "Remove", () => useStore.getState().removePost(post.id))}
           />
         </View>
+        <SocialShare workoutId={workoutId} caption={post.caption} photo={post.photos[0] ?? null} />
       </View>
     );
   }
@@ -119,7 +122,8 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
         style={s.caption}
       />
       <Button label="Post to feed" icon="send-outline" disabled={busy} onPress={send} />
-      <Text style={font.tiny}>Your photos and words stay on this device for now, and logging out deletes them. Your spaces show the workout without them.</Text>
+      <SocialShare workoutId={workoutId} caption={caption} photo={photos[0] ?? null} />
+      <Text style={font.tiny}>{spacesAvailable ? "People in the spaces where you share your workouts see your post. Nobody else does." : "Posts stay on this device, because Inko's online account isn't set up."}</Text>
     </View>
   );
 }

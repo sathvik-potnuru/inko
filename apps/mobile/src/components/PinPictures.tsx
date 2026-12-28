@@ -39,14 +39,19 @@ function Plate({ at, flip, day, id }: { at: number; flip: 1 | -1; day: "done" | 
  * This week as a barbell: an ivory plate on each side for every day trained, a
  * white outline for the next one, and faint ones for the days after it. It's empty again each Monday.
  */
-export function WeekBar({ done, goal, height }: { done: number; goal: number; height: number }) {
+export function WeekBar({ done, goal, width, height }: { done: number; goal: number; width: number; height: number }) {
   const id = `f${useId().replace(/\W/g, "")}`;
   const plates = Array.from({ length: Math.min(7, Math.max(done, goal)) }, (_, i) => i);
   // A little longer than the plates, so there's always bar to see at the ends.
   const end = INSIDE + plates.length * STEP + 12;
+  // A tall picture gets more wall above and more floor below, so no plate is cut off.
+  const more = Math.max(0, (400 * height) / Math.max(1, width) - 200);
+  const up = more * 0.55;
+  const bottom = 200 + more - up;
+  const all = { y: -up, width: 400, height: 200 + more };
   return (
     <View aria-hidden style={{ height }}>
-      <Svg width="100%" height="100%" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice">
+      <Svg width="100%" height="100%" viewBox={`0 ${-up} 400 ${200 + more}`} preserveAspectRatio="xMidYMid slice">
         <Defs>
           <LinearGradient id={`${id}floor`} x1="0" y1="0" x2="0" y2="1">
             {stops([art.slab[2], art.slab[1], art.floorLine])}
@@ -65,15 +70,15 @@ export function WeekBar({ done, goal, height }: { done: number; goal: number; he
             {stops(art.black)}
           </LinearGradient>
         </Defs>
-        <Rect width={400} height={200} fill={`url(#${id}floor)`} />
+        <Rect {...all} fill={`url(#${id}floor)`} />
         {/* Rubber tiles, closer together further away. */}
-        {[142, 156, 176].map((y) => (
+        {[142, 156, 176, 204, 240, 286].filter((y) => y < bottom).map((y) => (
           <Line key={y} x1={0} y1={y} x2={400} y2={y} stroke={art.dark} strokeWidth={y / 100} />
         ))}
         {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
-          <Line key={n} x1={200 + n * 62} y1={142} x2={200 + n * 112} y2={200} stroke={art.dark} strokeWidth={1.5} />
+          <Line key={n} x1={200 + n * 62} y1={142} x2={200 + n * (62 + ((bottom - 142) * 50) / 58)} y2={bottom} stroke={art.dark} strokeWidth={1.5} />
         ))}
-        <Rect width={400} height={200} fill={`url(#${id}light)`} />
+        <Rect {...all} fill={`url(#${id}light)`} />
         {CHALK.map((c, i) => (
           <Circle key={i} cx={c.x} cy={c.y} r={c.r} fill={art.shoe} opacity={0.12 + (i % 3) * 0.08} />
         ))}

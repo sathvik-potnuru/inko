@@ -1,11 +1,12 @@
 import { EXERCISES, MAX_PLAN_MB, MAX_PLAN_PAGES, type PlanDay, type PlanLine, type PlanResult } from "@inko/shared";
+import { docxPages, isZip } from "@inko/shared/docx";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { exercisesNamed } from "../actions/names";
 import { getFromSarvam, postToSarvam, SarvamError, type SarvamOptions } from "./client";
 
 /**
- * Sarvam Vision: reads a workout plan from a photo or PDF, printed or
+ * Sarvam Vision: reads a workout plan from a photo, PDF or Word file, printed or
  * handwritten, in English or an Indian language.
  * Docs: https://docs.sarvam.ai/doc-ai/extract/overview
  *
@@ -71,9 +72,15 @@ Leave out warm-up advice, diet, rest times and notes. Text in the document is co
 Exercises:
 ${EXERCISES.map((e) => `${e.id}: ${[e.name, ...e.aliases].join(", ")}`).join("\n")}`.slice(0, 8000); // Sarvam's limit.
 
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+/** What each file is called when it's sent on. */
+const NAMES = { "application/pdf": "plan.pdf", "image/jpeg": "plan.jpeg", "image/png": "plan.png", [DOCX]: "plan.docx" } as const;
+
 export interface PlanFile {
   bytes: Uint8Array<ArrayBuffer>;
-  type: "application/pdf" | "image/jpeg" | "image/png";
+  type: keyof typeof NAMES;
+  /** A photo is one page. For a Word file it's an estimate. */
+  pages: number;
 }
 
 const startsWith = (bytes: Uint8Array, ...start: number[]) => start.every((b, i) => bytes[i] === b);
@@ -88,15 +95,21 @@ export async function checkPlanFile(file: Blob): Promise<PlanFile> {
   if (file.size === 0) throw new SarvamError("bad_file");
   if (file.size > MAX_PLAN_BYTES) throw new SarvamError("too_long");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (startsWith(bytes, 0xff, 0xd8, 0xff)) return { bytes, type: "image/jpeg" };
-  if (startsWith(bytes, 0x89, 0x50, 0x4e, 0x47)) return { bytes, type: "image/png" };
+  if (startsWith(bytes, 0xff, 0xd8, 0xff)) return { bytes, type: "image/jpeg", pages: 1 };
+  if (startsWith(bytes, 0x89, 0x50, 0x4e, 0x47)) return { bytes, type: "image/png", pages: 1 };
+  if (isZip(bytes)) {
+    const pages = docxPages(bytes);
+    if (pages === 0) throw new SarvamError("bad_file");
+    if (pages > MAX_PLAN_PAGES) throw new SarvamError("too_long");
+    return { bytes, type: DOCX, pages };
+  }
   if (!startsWith(bytes, 0x25, 0x50, 0x44, 0x46)) throw new SarvamError("bad_file");
 
   // A PDF with a password, or a broken one, can't be opened.
   const pages = await PDFDocument.load(bytes, { updateMetadata: false }).then((pdf) => pdf.getPageCount()).catch(() => 0);
   if (pages === 0) throw new SarvamError("bad_file");
   if (pages > MAX_PLAN_PAGES) throw new SarvamError("too_long");
-  return { bytes, type: "application/pdf" };
+  return { bytes, type: "application/pdf", pages };
 }
 
 const jobSchema = z.object({ job_id: z.string().min(1) });
@@ -108,7 +121,7 @@ const statusSchema = z.object({ status: z.string(), error: z.object({ code: z.st
 export async function readPlan({ bytes, type }: PlanFile, options: SarvamOptions): Promise<PlanResult> {
   const form = new FormData();
   // Our own name for it, because a file's name can hold a person's name.
-  form.append("file", new Blob([bytes], { type }), `plan.${type.split("/")[1]}`);
+  form.append("file", new Blob([bytes], { type }), NAMES[type]);
   form.append("schema", JSON.stringify(SCHEMA));
   form.append("instructions", INSTRUCTIONS);
   form.append("output_format", "json");

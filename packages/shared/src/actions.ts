@@ -5,6 +5,8 @@
  * saving them has to be written only once.
  */
 
+import type { MuscleGroup } from "./exercises";
+
 export interface SetGroup {
   /** "4 sets of 10" is one group with sets 4. "10, 8, 6" is three groups. */
   sets: number;
@@ -55,3 +57,31 @@ export type Question =
   | "which_exercise"
   | "how_many" // a set count or goal the person didn't clearly say
   | "check_number"; // a number that can't be right, such as 900 kg
+
+/**
+ * A command that changes no set: the rest timer, or which exercise is on the screen.
+ *
+ * It's kept apart from Action on purpose. An app from before this existed ignores it
+ * and says it didn't understand. As an Action, it would have undone the last set.
+ */
+export type Control =
+  | { type: "rest"; do: "skip" }
+  /** Seconds to add. Below zero makes the rest shorter. */
+  | { type: "rest"; do: "change"; seconds: number }
+  /** null means the exercise's usual rest. */
+  | { type: "rest"; do: "start"; seconds: number | null }
+  | { type: "go"; to: "next" | "previous" }
+  /** "Same again": log the last finished set once more. */
+  | { type: "repeat" }
+  /** A question about past workouts. The app answers it from the phone. */
+  | {
+      type: "ask";
+      about: "last" | "best" | "count";
+      /** An exercise's id, "open" for the one on the screen, or null for whole workouts. */
+      exercise: string | null;
+      muscle: MuscleGroup | null;
+      period: HistoryPeriod;
+    };
+
+/** A number is a month, 1 to 12: the latest one that has begun. */
+export type HistoryPeriod = "any" | "today" | "week" | "last_week" | "month" | "last_month" | "year" | number;
