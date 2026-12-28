@@ -14,8 +14,7 @@ import { colors, font, muscleColors, radius, scene, space, themedStyles } from "
 import { Donut, Ring } from "../charts";
 import { ExerciseTrend } from "../ExerciseTrend";
 import { InkoIntro } from "../InkoIntro";
-import { MonthCalendar } from "../MonthCalendar";
-import { PrList, VolumeBars } from "../ProgressParts";
+import { PrList, TrainingCalendar, VolumeBars } from "../ProgressParts";
 import { Text } from "../Text";
 import { Button, Icon, Screen } from "../ui";
 import { Cell, Grid, Section } from "./Grid";
@@ -79,11 +78,11 @@ export function HomePage() {
                 <Donut parts={muscles.map((m) => ({ value: data.muscles[m], color: muscleColors[m]! }))} size={132} />
                 <View style={s.legend}>
                   {muscles.map((m) => (
-                    <View key={m} style={s.legendRow}>
+                    <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${MUSCLE_LABEL[m]}: ${data.muscles[m]} sets`} hitSlop={3} onPress={() => router.push(`/muscle/${m}`)} style={({ pressed }) => [s.legendRow, pressed && { opacity: 0.6 }]}>
                       <View style={[s.dot, { backgroundColor: muscleColors[m] }]} />
                       <Text style={[font.small, { flex: 1, color: colors.text }]}>{MUSCLE_LABEL[m]}</Text>
                       <Text style={font.small}>{data.muscles[m]}</Text>
-                    </View>
+                    </Pressable>
                   ))}
                 </View>
               </>
@@ -140,13 +139,13 @@ export function HomePage() {
         </Cell>
 
         <Cell wide={6} medium={6}>
-          <Section title="Recent PRs" style={{ gap: space.md }}>
+          <Section title="Recent PRs">
             <PrList prs={data.prs} />
           </Section>
         </Cell>
         <Cell wide={6} medium={6}>
           <Section title="Calendar">
-            <MonthCalendar trained={data.trained} />
+            <TrainingCalendar trained={data.trained} />
           </Section>
         </Cell>
       </Grid>

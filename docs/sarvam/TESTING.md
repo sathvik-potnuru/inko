@@ -105,6 +105,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | The demo's guide felt forced, and "Ask how it's going" could never be ticked after Finish. Its tip said to open Progress, but that counted only during a workout, and our test expected exactly that | Small tips that point at the real buttons, each with Skip. Opening Progress from that tip always counts (`test/guide.test.ts`) |
 | On a laptop, a tip about Progress pointed nowhere, because the phone's hidden tabs had the same name | Only the menu that's on screen gives its place |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
+| Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
+| On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
+| A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
 
 ### Login and protecting our Sarvam credits
 
