@@ -1,5 +1,5 @@
 /** Google, or email and password, for creating an account or signing in. Opened from the welcome screen and from Me. */
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { askAboutPhoneWorkouts } from "../components/askAboutPhoneWorkouts";
@@ -9,6 +9,7 @@ import { Text, TextInput } from "../components/Text";
 import { Button, IconButton } from "../components/ui";
 import { checkForm, createAccount, signIn, signInAgain, type AccountResult } from "../lib/account";
 import { canResetPassword } from "../lib/resetPassword";
+import { needsAccountPage } from "../lib/routes";
 import { isProblem, MIN_PASSWORD, PROBLEM_FIELD, type SignInProblem } from "../lib/signInText";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
@@ -22,7 +23,15 @@ const TITLES: Record<Mode, { title: string; button: string }> = {
   again: { title: "Sign in again", button: "Sign in" },
 };
 
+/** Someone who already has an account here goes Home, unless their login ended. */
 export default function Account() {
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  // Decided once, when the page opens. Creating an account changes the answer while the form is still finishing.
+  const [needed] = useState(() => needsAccountPage(useStore.getState().accountEmail, mode));
+  return needed ? <AccountForm /> : <Redirect href="/" />;
+}
+
+function AccountForm() {
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string; /** Why signing in with Google didn't work. */ problem?: string }>();
   const accountEmail = useStore((s) => s.accountEmail);
