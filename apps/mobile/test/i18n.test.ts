@@ -7,9 +7,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { GREETINGS } from "../src/lib/greetings";
 import { VOICE_TEXT, type ReplyLang } from "../src/lib/voiceText";
 
-const SCRIPT = { hi: /[\u0900-\u097F]/, te: /[\u0C00-\u0C7F]/ } as const;
+// Hindi's full stop "।" is also used in Bengali, Punjabi and Odia, so it counts for none.
+const DEVANAGARI = /[\u0900-\u0963\u0966-\u097F]/;
+const SCRIPT: Record<Exclude<ReplyLang, "en">, RegExp> = {
+  hi: DEVANAGARI,
+  mr: DEVANAGARI,
+  te: /[\u0C00-\u0C7F]/,
+  ta: /[\u0B80-\u0BFF]/,
+  kn: /[\u0C80-\u0CFF]/,
+  ml: /[\u0D00-\u0D7F]/,
+  bn: /[\u0980-\u09FF]/,
+  gu: /[\u0A80-\u0AFF]/,
+  pa: /[\u0A00-\u0A7F]/,
+  or: /[\u0B00-\u0B7F]/,
+};
 const LANGS = Object.keys(VOICE_TEXT) as ReplyLang[];
 
 /** Every reply as [name, text]. Replies that take values get an exercise and two numbers. */
@@ -30,8 +44,9 @@ describe("voice replies", () => {
 
   it.each(LANGS)("%s is written in its own script", (lang) => {
     const wrong = replies(VOICE_TEXT[lang]).filter(([, text]) => {
-      const others = Object.entries(SCRIPT).filter(([code]) => code !== lang);
-      return !text.trim() || others.some(([, script]) => script.test(text)) || (lang !== "en" && !SCRIPT[lang].test(text));
+      const own = lang === "en" ? null : SCRIPT[lang];
+      const others = Object.values(SCRIPT).filter((script) => script !== own);
+      return !text.trim() || others.some((script) => script.test(text)) || (own !== null && !own.test(text));
     });
     expect(wrong).toEqual([]);
   });
@@ -43,6 +58,19 @@ describe("voice replies", () => {
     }
     expect(t.tooManyLogged("Dip", 3, 2)).toMatch(/Dip.*3.*2/);
     expect(t.setsDone(3)).toContain("3");
+    expect(t.restLeft(45)).toContain("45");
+    expect(t.spokenWeight("62.5", "kg")).toContain("62.5");
+    expect(t.injuryCaution("Dip", "X")).toMatch(/Dip.*X/);
+  });
+
+  it.each(LANGS)("%s has different words for kilos and pounds", (lang) => {
+    const t = VOICE_TEXT[lang];
+    expect(t.howManyWeight("kg")).not.toBe(t.howManyWeight("lb"));
+    expect(t.spokenWeight("5", "kg")).not.toBe(t.spokenWeight("5", "lb"));
+  });
+
+  it("covers every language on the sign-in pages", () => {
+    expect([...LANGS].sort()).toEqual(GREETINGS.map((g) => g.lang).sort());
   });
 });
 
@@ -71,4 +99,12 @@ const GENDERED = /(?:[तथ][ाी]|रहा|रही) हूँ|[ूऊ]ँ
 it("never gives Inko a gender in Hindi, because people choose the voice", () => {
   for (const said of ["ट्रैक करता हूँ", "समझ रही हूँ", "याद रखूँगा", "जुड़ नहीं पाया"]) expect(said).toMatch(GENDERED);
   expect(linesWith(GENDERED)).toEqual([]);
+});
+
+it("never gives Inko a gender in Marathi, Gujarati or Punjabi either", () => {
+  // "I do" and "I will", said by a man or a woman. Bengali, Odia and the southern languages have no such forms.
+  const gendered = { mr: /(?<![\p{L}\p{M}])मी .*(?:तो|ते)(?![\p{L}\p{M}])/u, gu: /(?<![\p{L}\p{M}])હું .*(?:તો|તી)(?![\p{L}\p{M}])/u, pa: /[ਦਰ][ਾੀ] ਹਾਂ|ਾਂਗ[ਾੀ]/u };
+  for (const lang of ["mr", "gu", "pa"] as const) {
+    expect(replies(VOICE_TEXT[lang]).filter(([, text]) => gendered[lang].test(text))).toEqual([]);
+  }
 });

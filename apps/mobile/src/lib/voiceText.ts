@@ -1,10 +1,11 @@
 /**
  * What Inko says after a voice command, in the language the person just spoke.
  * Gym words (workout, set, reps) and exercise names stay in English in every
- * language. Languages without texts here get English.
+ * language. This file has English, Hindi and Telugu; moreVoiceText.ts has the other eight.
  */
 import { REPLY_LANGUAGES, type CommandErrorCode, type Question, type ReplyLang } from "@inko/shared";
 import type { BodyArea } from "./injuries";
+import { MORE_VOICE_TEXT } from "./moreVoiceText";
 import type { Unit } from "./types";
 
 export type { ReplyLang };
@@ -18,6 +19,18 @@ export type { ReplyLang };
 const ENGLISH =
   /\b(?:i|i'm|i've|my|it|it's|was|were|that|this|did|does|have|had|for|at|with|and|then|please|want|remove|delete|make|should|not|how|what)\b/i;
 
+/** Letters that only one of our languages uses. Hindi and Marathi share theirs. */
+const SCRIPTS: [RegExp, ReplyLang][] = [
+  [/[\u0C00-\u0C7F]/, "te"],
+  [/[\u0B80-\u0BFF]/, "ta"],
+  [/[\u0C80-\u0CFF]/, "kn"],
+  [/[\u0D00-\u0D7F]/, "ml"],
+  [/[\u0980-\u09FF]/, "bn"],
+  [/[\u0A80-\u0AFF]/, "gu"],
+  [/[\u0A00-\u0A7F]/, "pa"],
+  [/[\u0B00-\u0B7F]/, "or"],
+];
+
 /**
  * Picks the reply language.
  *
@@ -29,15 +42,24 @@ const ENGLISH =
  * The script is checked first, because Sarvam can name another language when
  * someone mixes in a lot of English.
  *
+ * Hindi and Telugu also count when only Sarvam says so. The others need their own
+ * letters: Saaras once called a plain "Bench 60 kg" Tamil, and Inko shouldn't switch
+ * for that. People can choose a language too, and then this isn't used.
+ *
  * @param detected Sarvam's code such as "te-IN", or null
  * @param transcript what the person said
  * @param before the language of the last reply, or null if there was none
  */
 export function replyLanguage(detected: string | null, transcript: string, before: ReplyLang | null = null): ReplyLang {
-  if (/[\u0C00-\u0C7F]/.test(transcript) || detected === "te-IN") return "te";
-  const devanagari = /[\u0900-\u097F]/.test(transcript);
-  // Marathi uses the same letters as Hindi.
-  if (detected === "hi-IN" || (detected !== "mr-IN" && devanagari)) return "hi";
+  const own = SCRIPTS.find(([letters]) => letters.test(transcript));
+  if (own) return own[1];
+  if (detected === "te-IN") return "te";
+  if (/[\u0900-\u097F]/.test(transcript)) {
+    // Only Sarvam can tell these two apart. If it doesn't, a Marathi talk stays Marathi.
+    if (detected === "mr-IN") return "mr";
+    return detected !== "hi-IN" && before === "mr" ? "mr" : "hi";
+  }
+  if (detected === "hi-IN") return "hi";
   const onlyLatin = !/[^\p{Script=Latin}\p{Script=Common}]/u.test(transcript);
   return onlyLatin && !ENGLISH.test(transcript) ? (before ?? "en") : "en";
 }
@@ -235,4 +257,4 @@ const te: VoiceText = {
   },
 };
 
-export const VOICE_TEXT: Record<ReplyLang, VoiceText> = { en, hi, te };
+export const VOICE_TEXT: Record<ReplyLang, VoiceText> = { en, hi, te, ...MORE_VOICE_TEXT };

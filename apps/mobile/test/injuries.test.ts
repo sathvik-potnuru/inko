@@ -65,5 +65,8 @@ it("reads a damaged saved list as empty", () => {
 it("knows when to stop listening", () => {
   expect(wantsToStop("Stop listening")).toBe(true);
   expect(wantsToStop("hands-free बंद करो")).toBe(true);
+  for (const said of ["hands-free நிறுத்து", "hands-free ನಿಲ್ಲಿಸು", "hands-free നിർത്തൂ", "ऐकणं बंद कर", "hands-free বন্ধ করো", "સાંભળવાનું બંધ કર", "hands-free ਬੰਦ ਕਰ", "hands-free ବନ୍ଦ କର"]) {
+    expect(wantsToStop(said), said).toBe(true);
+  }
   expect(wantsToStop("Bench 60 kilo, 8 reps")).toBe(false);
 });

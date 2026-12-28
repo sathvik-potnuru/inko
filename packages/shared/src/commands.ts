@@ -75,8 +75,11 @@ export interface CommandResult {
   timings_ms: { stt: number; llm: number };
 }
 
-/** Languages Inko answers in. Anything else gets an English reply. */
-export const REPLY_LANGUAGES = ["en", "hi", "te"] as const;
+/**
+ * Languages Inko answers in, with the codes the app uses for a chosen language. Odia is
+ * "or" here, but "od-IN" for Sarvam (see bulbul.ts and replyLanguage).
+ */
+export const REPLY_LANGUAGES = ["en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or"] as const;
 export type ReplyLang = (typeof REPLY_LANGUAGES)[number];
 
 /** Voices a person can choose for Inko's replies. */

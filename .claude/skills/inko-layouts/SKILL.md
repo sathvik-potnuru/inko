@@ -74,11 +74,12 @@ centred. Under 768 px it becomes the app version.
 - The choice changes the greeting, the explanations and problems on these three pages, and
   Inko's spoken replies. Buttons, field labels, gym words and exercise names stay in English.
 - Save it on the phone, next to `theme`. Me gets the same list later (not built yet).
-- **Spoken replies exist only in English, Hindi and Telugu today.** Each further language needs
-  all of `VOICE_TEXT` (`src/lib/voiceText.ts`), a Bulbul voice that really exists
+- **Spoken replies exist in all 11 languages.** Any further language needs all of `VOICE_TEXT`
+  (`src/lib/voiceText.ts`, `src/lib/moreVoiceText.ts`), a Bulbul voice that really exists
   (`apps/api/src/sarvam/bulbul.ts`), a code in `REPLY_LANGUAGES`, and its script in
-  `test/i18n.test.ts`. Until then the list says "Inko talks back in English" under it.
-- A native speaker checks each language before release.
+  `test/i18n.test.ts`.
+- A native speaker checks each language before release. Not done yet for the eight added on
+  28 Dec 2026: Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia.
 
 ### Hands-free
 
@@ -185,7 +186,7 @@ Each step ends working and tested, and is shown to the person before the next.
 3. Workout scene, app then web.
 4. Gym floor on Train.
 5. Home, Progress, Train and Me on the dashboard.
-6. Spoken replies in the other eight languages.
+6. Spoken replies in the other eight languages (done, not yet checked by native speakers).
 
 Update `CONTEXT.md` as each lands: 15 (web layout) with step 1, 21 (languages) with steps 2 and 6,
 22 and 31 with step 3.

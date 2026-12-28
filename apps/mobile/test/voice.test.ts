@@ -270,7 +270,7 @@ describe("reply language", () => {
     expect(replyLanguage(null, "नहीं, 10 reps")).toBe("hi");
     expect(replyLanguage("en-IN", "Bench 60 kilo, 8 reps")).toBe("en");
     expect(replyLanguage("ta-IN", "Bench 60 kilo")).toBe("en");
-    expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("en");
+    expect(replyLanguage("mr-IN", "बेंच 60 kilo")).toBe("mr");
   });
 
   // What Saaras really wrote and detected for spoken clips on 26 Dec.
@@ -297,9 +297,21 @@ describe("reply language", () => {
     ["hi-IN", "Bench 60 kg 8 reps.", "hi"],
     ["te-IN", "8 reps.", "te"],
     ["te-IN", "Last-ది తీసేయి.", "te"],
-    ["ta-IN", "Bench 60 kilo, 8 reps பண்ணேன்", "en"],
+    ["ta-IN", "Bench 60 kilo, 8 reps பண்ணேன்", "ta"],
+    ["en-IN", "ಇದು ಅಲ್ಲ, incline bench", "kn"],
+    ["ml-IN", "ഇത് അല്ല", "ml"],
+    ["mr-IN", "हे नाही", "mr"],
+    ["bn-IN", "এটা না।", "bn"],
+    ["gu-IN", "આ નહીં", "gu"],
+    ["pa-IN", "ਇਹ ਨਹੀਂ।", "pa"],
+    ["od-IN", "ଏହା ନୁହେଁ।", "or"],
   ])("switches as soon as a sentence shows its language: %s %s", (detected, words, expected) => {
     for (const before of ["en", "hi", "te", null] as const) expect(replyLanguage(detected, words, before)).toBe(expected);
+  });
+
+  it("doesn't take Marathi for Hindi in the middle of a talk", () => {
+    expect(replyLanguage(null, "10 reps झाले", "mr")).toBe("mr");
+    expect(replyLanguage("hi-IN", "10 reps हो गए", "mr")).toBe("hi");
   });
 
   it("asks for the reps in that language", () => {

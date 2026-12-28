@@ -23,8 +23,8 @@ turn that off under Me.
 **Voice in the app:** the workout screen has a mic button. Tap it, say the set, and
 tap again. The app fills in and ticks the next row, starts the rest timer, and shows
 what it heard with an Undo button. You can also correct the last set by voice. The
-server saves nothing; the app does. Inko then says the result aloud in English, Hindi
-or Telugu. Tested in a browser with recorded clips and tried on an Android phone, not
+server saves nothing; the app does. Inko then says the result aloud in English or
+one of 10 Indian languages. Tested in a browser with recorded clips and tried on an Android phone, not
 yet in a gym. Goals and summaries by voice come later.
 
 On our 40 test sentences in Hindi, English and Hinglish, the last run got 38

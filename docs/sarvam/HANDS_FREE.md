@@ -34,7 +34,7 @@ one rule makes the loop, and it stops Inko from recording its own voice.
 | On | Off |
 |---|---|
 | The headset button in a workout | The same button |
-| "Start hands-free" on Home | Saying "stop listening", also in Hindi and Telugu |
+| "Start hands-free" on Home | Saying "stop listening", also in the 10 Indian languages |
 | The switch on the sign-in pages, for every workout | Leaving the workout, or the app going to the background |
 | | No internet, no login, the daily limit, or a microphone problem |
 | | 4 clips in a row that weren't useful |

@@ -481,7 +481,8 @@ export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLa
 }
 
 /** Asks Inko to stop listening, in hands-free mode. */
-const STOP_WORDS = /\bstop (listening|hands.?free|inko)\b|hands.?free (off|बंद|ఆపు|ఆఫ్)|सुनना बंद|వినడం ఆపు/i;
+const STOP_WORDS =
+  /\bstop (listening|hands.?free|inko)\b|hands.?free (off|बंद|ఆపు|ఆఫ్|நிறுத்து|ஆஃப்|ನಿಲ್ಲಿಸು|ಆಫ್|നിർത്ത|ഓഫ്|বন্ধ|ઑફ|બંધ|ਬੰਦ|ବନ୍ଦ)|सुनना बंद|ऐकणं बंद|ऐकणे बंद|వినడం ఆపు|கேட்பதை நிறுத்து|கேட்கிறதை நிறுத்து|ಕೇಳೋದು ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|കേൾക്കുന്നത് നിർത്ത|শোনা বন্ধ|સાંભળવાનું બંધ|ਸੁਣਨਾ ਬੰਦ|ଶୁଣିବା ବନ୍ଦ/i;
 export const wantsToStop = (transcript: string) => STOP_WORDS.test(transcript);
 
 /**

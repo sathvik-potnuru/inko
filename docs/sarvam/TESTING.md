@@ -54,6 +54,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Problem | Fix |
 |---|---|
 | "60 kg × 8" was read as "sixty kilogram times eight" | Each reply has a separate spoken form: "60 kilos, 8 reps" |
+| Someone speaking Tamil, or seven other languages, got an English reply | Inko has replies and a male and female voice in all 11 languages. We played one reply with each of the 16 new voices to Saaras, and every number came back right |
+| Odia is `or` in the app and in Bulbul's voice names, but Sarvam's API wants `od-IN` | The server changes the code before it asks Bulbul |
+| Sarvam's docs don't say which voices are male or female | We measured how high each voice speaks. Punjabi has no female voice, so the Hindi one reads it |
 | Inko could record its own voice | Tapping the mic stops the voice first |
 | Safari on iPhone blocks sound that starts by itself | The mic tap unlocks one audio player, which plays every reply. Not yet tested on an iPhone |
 
@@ -112,7 +115,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B and Prism, sets with no exercise name while one is open (27 Dec 2026) | 38 of 39, none that would save wrong data |
 | 105B and Prism, the older sentences after that change (27 Dec 2026) | 83 of 88, 5 asked again, none that would save wrong data |
 | Rest and page commands: 10 in a row in the app, with typed words in place of audio (28 Dec 2026) | 10 of 10 |
-| Automated tests | 444 for the server and 267 for the app, all passing |
+| Automated tests | 447 for the server and 312 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.

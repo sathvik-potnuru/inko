@@ -7,7 +7,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { REPLY_LANGUAGES } from "@inko/shared";
 import { GREETINGS } from "../lib/greetings";
 import { useLayout } from "../lib/layout";
 import { askForMic } from "../lib/micPermission";
@@ -111,10 +110,7 @@ function LanguageList({ onClose }: { onClose: () => void }) {
             >
               <View style={{ flex: 1 }}>
                 <Text style={s.languageName}>{g.name}</Text>
-                <Text style={font.small}>
-                  {g.lang === "en" ? "" : g.english}
-                  {(REPLY_LANGUAGES as readonly string[]).includes(g.lang) ? "" : " · Inko talks back in English"}
-                </Text>
+                <Text style={font.small}>{g.lang === "en" ? "" : g.english}</Text>
               </View>
               {g.lang === picked ? <Icon name="checkmark" size={20} color={colors.accent} /> : null}
             </Pressable>
