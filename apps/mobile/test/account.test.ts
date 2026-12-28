@@ -23,7 +23,7 @@ const cloud = vi.hoisted(() => ({
   /** Names in the photo bucket. */
   photos: [] as string[],
   /** Who is using Google's page, and what our app asked for. */
-  google: null as { email: string; asked: { linkTo: string | null; prompt?: string }[]; ended: string[]; /** How far Supabase's clock is ahead of the phone's, in ms. */ ahead: number } | null,
+  google: null as { email: string; asked: { linkTo: string | null; prompt?: string }[]; ended: string[]; /** Where Supabase was told to send the person. */ back?: string; /** How far Supabase's clock is ahead of the phone's, in ms. */ ahead: number } | null,
 }));
 
 vi.mock("../src/lib/photos", () => ({ sweepPhotos: () => {}, photoUri: (p: string) => p }));
@@ -130,6 +130,7 @@ vi.mock("@supabase/supabase-js", () => {
         signInWithOAuth: ({ options }: any) =>
           online(() => {
             cloud.google!.asked.push({ linkTo: null, prompt: options.queryParams?.prompt });
+            cloud.google!.back = options.redirectTo;
             return { data: { url: "https://accounts.google.example/" }, error: null };
           }),
         linkIdentity: ({ options }: any) =>
@@ -170,8 +171,40 @@ vi.mock("@supabase/supabase-js", () => {
 
 let nextId = 0;
 vi.mock("../src/lib/id", () => ({ newId: () => `new${++nextId}` }));
-vi.mock("react-native", () => ({ Platform: { OS: "web" }, AppState: { addEventListener: () => ({ remove() {} }) } }));
-vi.mock("expo-sqlite/kv-store", () => ({ default: {} }));
+/** Which device this is, what it keeps on its disk, and the browser window on top of the app. */
+const device = vi.hoisted(() => ({
+  platform: { OS: "web" },
+  disk: new Map<string, string>(),
+  /** What happens in the window: the link it ends with, or null if the person closes it. */
+  window: vi.fn<(url: string, back: string) => string | null>(),
+  opened: vi.fn<(page: string) => void>(),
+}));
+vi.mock("react-native", () => ({ Platform: device.platform, AppState: { addEventListener: () => ({ remove() {} }) } }));
+vi.mock("expo-sqlite/kv-store", () => ({
+  default: {
+    getItemSync: (k: string) => device.disk.get(k) ?? null,
+    setItemSync: (k: string, v: string) => void device.disk.set(k, v),
+    removeItemSync: (k: string) => device.disk.delete(k),
+    getAllKeysSync: () => [...device.disk.keys()],
+  },
+}));
+vi.mock("expo-linking", () => ({ createURL: (path: string) => `inko://${path}` }));
+vi.mock("expo-router", () => ({ router: { push: device.opened } }));
+vi.mock("expo-web-browser", () => ({
+  openAuthSessionAsync: async (page: string, back: string) => {
+    const url = device.window(page, back);
+    return url === null ? { type: "dismiss" } : { type: "success", url };
+  },
+}));
+vi.mock("expo-crypto", async () => {
+  const { webcrypto } = await import("node:crypto");
+  return {
+    CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+    digest: (name: string, data: Uint8Array<ArrayBuffer>) => webcrypto.subtle.digest(name, data),
+    getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+    randomUUID: webcrypto.randomUUID.bind(webcrypto),
+  };
+});
 const phoneDb = vi.hoisted(() => ({ broken: false }));
 vi.mock("expo-sqlite", () => ({
   openDatabaseAsync: async () => {
@@ -197,7 +230,7 @@ vi.mock("expo-sqlite", () => ({
   },
 }));
 
-const { boot, replaceAll } = await import("../src/db/persist");
+const { boot, reload, replaceAll } = await import("../src/db/persist");
 const { checkForm, createAccount, deleteMyAccount, logOut, signIn, signInAgain } = await import("../src/lib/account");
 const { download } = await import("../src/lib/download");
 const { finishGoogle, startGoogle } = await import("../src/lib/google");
@@ -432,6 +465,18 @@ describe("logging out", () => {
     expect(names()).toEqual([]);
   });
 
+  it("clears the reminders for good, and signing in keeps them", async () => {
+    ravi();
+    const reminders = { on: true, days: [0, 3], time: 390, goal: false };
+    useStore.setState({ reminders });
+    await signIn("ravi@example.com", "correct horse", true);
+    await reload();
+    expect(state().reminders).toEqual(reminders);
+    await logOut();
+    await reload(); // What a restart would show.
+    expect(state().reminders.on).toBe(false);
+  });
+
   it("keeps this phone's own settings, here and when signing in", async () => {
     const own = { theme: "dark", looks: { light: "nord", dark: { bg: "#1D1D1D", text: "#FFFFFF", accent: "#339CFF" } }, lettering: { font: "lora", style: "bold", size: "large" }, speakReplies: false, voice: "female", doubleCheck: false } as const;
     useStore.setState(own);
@@ -652,5 +697,100 @@ describe("Google", () => {
     expect(cloud.sessions.has("main")).toBe(false);
     expect(cloud.google!.ended).toEqual(["google-someone@example.com"]);
     expect(state().accountEmail).toBe("ravi@example.com");
+  });
+});
+
+describe.each(["android", "ios"])("Google in the app: %s", (os) => {
+  const never = async (): Promise<boolean | null> => {
+    throw new Error("Nothing should be asked");
+  };
+  const using = (email: string) => (cloud.google = { email, asked: [], ended: [], ahead: 0 });
+  /** The page the app opened from the link: Android does it by itself, and on an iPhone we do. */
+  const page = () => (os === "ios" ? `inko:/${device.opened.mock.lastCall![0]}` : (device.window.mock.results.at(-1)!.value as string));
+
+  beforeEach(() => {
+    device.platform.OS = os;
+    device.disk.clear();
+    device.window.mockReset().mockReturnValue("inko://google?code=good");
+    device.opened.mockReset();
+    vi.stubGlobal("location", undefined);
+    vi.stubGlobal("sessionStorage", undefined);
+    return () => {
+      device.platform.OS = "web";
+    };
+  });
+
+  it("opens Google in a window that comes back to the app", async () => {
+    ravi();
+    using("ravi@example.com");
+    expect(await startGoogle("signin")).toBeNull();
+    expect(device.window).toHaveBeenCalledWith("https://accounts.google.example/", "inko://google");
+    expect(cloud.google!.back).toBe("inko://google");
+    // Opening it here too would use Google's code twice on Android.
+    expect(device.opened).toHaveBeenCalledTimes(os === "ios" ? 1 : 0);
+    expect(await finishGoogle(page(), never)).toMatchObject({ state: "done" });
+    expect(names()).toEqual(["ravi-new", "ravi-old"]);
+    expect([...device.disk.keys()]).toEqual([]);
+  });
+
+  it("keeps a guest's user ID and workouts", async () => {
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const { userId } = (await ensureLogin())!;
+    using("asha@example.com");
+    await startGoogle("create");
+    expect(await finishGoogle(page(), never)).toMatchObject({ state: "done" });
+    expect((await ensureLogin())!.userId).toBe(userId);
+    expect(names()).toEqual(["mine"]);
+  });
+
+  it("changes nothing if the person closes the window, and leaves no login behind", async () => {
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    const guest = (await ensureLogin())!.userId;
+    using("asha@example.com");
+    device.window.mockReturnValue(null);
+    expect(await startGoogle("create")).toBeNull();
+    expect(device.opened).not.toHaveBeenCalled();
+    expect((await ensureLogin())!.userId).toBe(guest);
+    expect(device.disk.has("inko-google")).toBe(false);
+  });
+
+  it("still signs in if the phone says the window closed just before it opens our link", async () => {
+    ravi();
+    using("ravi@example.com");
+    device.window.mockReturnValue(null);
+    await startGoogle("signin");
+    expect(await finishGoogle("inko://google?code=good", never)).toMatchObject({ state: "done" });
+    expect(state().accountEmail).toBe("ravi@example.com");
+  });
+
+  it("asks Google again for a guest whose Google account already has an Inko account", async () => {
+    ravi();
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    await ensureLogin();
+    using("ravi@example.com");
+    device.window.mockReturnValueOnce("inko://google?error=server_error&error_code=email_exists#error=server_error");
+    await startGoogle("create");
+    expect(await finishGoogle(page(), never)).toEqual({ state: "leaving" });
+    expect(await finishGoogle(page(), async () => true)).toMatchObject({ state: "done" });
+    expect(names()).toEqual(["mine", "ravi-new", "ravi-old"]);
+  });
+
+  it("goes back to the form if that second window is closed", async () => {
+    guestLogs(workout("mine", "2026-12-26T10:00:00.000Z"));
+    await ensureLogin();
+    using("ravi@example.com");
+    device.window.mockReturnValueOnce("inko://google?error=server_error&error_code=email_exists").mockReturnValueOnce(null);
+    await startGoogle("create");
+    expect(await finishGoogle(page(), never)).toEqual({ state: "stopped", mode: "create" });
+    expect(names()).toEqual(["mine"]);
+  });
+
+  it("gives Supabase the phone's secure random numbers, because a phone has no crypto of its own", async () => {
+    vi.stubGlobal("crypto", undefined);
+    using("ravi@example.com");
+    await startGoogle("signin");
+    expect(crypto.getRandomValues(new Uint8Array(8)).some((n) => n > 0)).toBe(true);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("abc"));
+    expect(Buffer.from(hash).toString("hex")).toMatch(/^ba7816bf/);
   });
 });

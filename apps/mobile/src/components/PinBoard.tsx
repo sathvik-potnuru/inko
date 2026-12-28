@@ -85,6 +85,7 @@ export function PinBoard({ pins, scrolls = false, most = 4 }: { pins: Pin[]; scr
         {width > 0
           ? pins.map((p, i) => (
               // The card can be taller than its contents, so only the inside is measured.
+              // Its height is a minimum: on a phone, a fixed one also limits what the inside can measure.
               <Card
                 key={p.id}
                 press={p.press}
@@ -93,7 +94,7 @@ export function PinBoard({ pins, scrolls = false, most = 4 }: { pins: Pin[]; scr
                   s.card,
                   p.tone === "soft" && { backgroundColor: colors.accentSoft },
                   p.tone === "picture" && { backgroundColor: equipmentArt.tile[1] },
-                  { top: places[i]!.top, left: places[i]!.column * (column + gap), width: cards[i]!.full ? width : column, height: places[i]!.height },
+                  { top: places[i]!.top, left: places[i]!.column * (column + gap), width: cards[i]!.full ? width : column, minHeight: places[i]!.height },
                 ]}
               >
                 {p.picture?.draw(cards[i]!.full ? width : column, p.picture.height + places[i]!.height - cards[i]!.height, over === p.id)}

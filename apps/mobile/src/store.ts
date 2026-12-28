@@ -10,6 +10,7 @@ import { create } from "zustand";
 import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
 import { withDay } from "./lib/dayLog";
 import { hasGoal } from "./lib/goals";
+import { NO_REMINDERS, type Reminders } from "./lib/reminders";
 import { injuriesHit, type BodyArea } from "./lib/injuries";
 import { suggestedNumbers } from "./lib/nextSet";
 import { newId } from "./lib/id";
@@ -79,6 +80,8 @@ interface Data {
   voice: Voice;
   /** Whether Inko asks again when it isn't sure what was said. Belongs to this phone. */
   doubleCheck: boolean;
+  /** When the phone reminds the person to train. Only on this phone, and cleared on log out. */
+  reminders: Reminders;
 }
 
 /** Everything the store holds, for swapping it all at once (see db/persist.ts). */
@@ -181,6 +184,7 @@ export const INITIAL: Data = {
   speakReplies: true,
   voice: "male",
   doubleCheck: true,
+  reminders: NO_REMINDERS,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

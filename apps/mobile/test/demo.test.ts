@@ -26,6 +26,7 @@ const fake = vi.hoisted(() => ({
 }));
 const raw = new DatabaseSync(":memory:");
 
+vi.mock("../src/lib/phoneCrypto", () => ({ addCrypto: () => {} }));
 vi.mock("../src/lib/photos", () => ({ sweepPhotos: () => void fake.swept++, photoUri: (p: string) => p }));
 vi.mock("../src/lib/id", () => ({ newId: () => crypto.randomUUID() }));
 vi.mock("react-native", () => ({

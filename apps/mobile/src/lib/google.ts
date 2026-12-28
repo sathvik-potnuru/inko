@@ -1,18 +1,25 @@
 /**
- * Signing in with Google, on the website. The whole page goes to Google and
- * comes back to /google with a one-time code, which Supabase swaps for a login.
+ * Signing in with Google. The person goes to Google's page and comes back to our
+ * /google page with a one-time code, which Supabase swaps for a login.
  *
- * A pop-up would be simpler, but it can't talk to our page: the headers that
- * SQLite needs in a browser keep pages from other sites apart.
+ * On the website the whole page goes there. A pop-up would be simpler, but it
+ * can't talk to our page: the headers that SQLite needs in a browser keep pages
+ * from other sites apart. In the app, Google opens in a browser window on top of
+ * Inko, because Google doesn't allow signing in inside an app's own page. It
+ * comes back with a link that opens Inko, like inko://google.
  *
  * As with a password, nothing on the phone changes until the login works and
  * the account's data is downloaded.
  */
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { createURL } from "expo-linking";
+import { router } from "expo-router";
+import { openAuthSessionAsync } from "expo-web-browser";
+import { Platform } from "react-native";
 import { useStore } from "../store";
 import { explain, moveIn, problem, type AccountResult } from "./account";
 import { download } from "./download";
-import { forgetGoogleClient, googleClient, supabase } from "./supabase";
+import { forgetGoogleClient, GOOGLE_STORAGE, googleClient, googleStorage, supabase } from "./supabase";
 import { withSyncPaused } from "./sync";
 
 /** The page the person left from. "again" is for this phone's own account. */
@@ -28,17 +35,47 @@ interface Trip {
 
 const TRIP = "inko-google-trip";
 
-/**
- * Opens Google's page. If it works, this page is gone and nothing is returned.
- *
- * @param mode where the person tapped the button
- * @returns why it couldn't be opened
- */
-export function startGoogle(mode: GoogleMode): Promise<AccountResult | null> {
-  return leave(mode, mode === "create");
+/** Where Google's page brings the person back to. It has to be in Supabase's Redirect URLs. */
+const comeBackTo = () => (Platform.OS === "web" ? `${location.origin}/google` : createURL("google"));
+
+/** What Google and Supabase added to an address, after the ? and after the #. */
+function sentWith(address: string): URLSearchParams {
+  const page = new URL(address);
+  return new URLSearchParams([...page.searchParams, ...new URLSearchParams(page.hash.slice(1))]);
 }
 
-async function leave(mode: GoogleMode, mayLink: boolean, chooseAccount = true): Promise<AccountResult | null> {
+/**
+ * Shows Google's page. On the website, that ends this page.
+ *
+ * @returns in the app, false if the window was closed without an answer
+ */
+async function show(url: string, back: string): Promise<boolean> {
+  if (Platform.OS === "web") {
+    location.assign(url);
+    return true;
+  }
+  // In Inko's own task, coming back closes the window. In a task of its own (the default), it stays, and
+  // Android shows that old page again the next time instead of the new one.
+  const end = await openAuthSessionAsync(url, back, { createTask: false });
+  if (end.type !== "success") return false;
+  // Android opens our /google page from the link by itself. An iPhone only tells us the link.
+  if (Platform.OS === "ios") router.push(`/google?${sentWith(end.url)}`);
+  return true;
+}
+
+/**
+ * Opens Google's page. On the website, nothing after this runs if it works.
+ *
+ * @param mode where the person tapped the button
+ * @returns why it couldn't be opened, or null. In the app, null comes when the window has closed again.
+ */
+export async function startGoogle(mode: GoogleMode): Promise<AccountResult | null> {
+  const left = await leave(mode, mode === "create");
+  return typeof left === "boolean" ? null : left;
+}
+
+/** @returns true if the person is on the way or back with an answer, false if they closed the window */
+async function leave(mode: GoogleMode, mayLink: boolean, chooseAccount = true): Promise<AccountResult | boolean> {
   const google = googleClient();
   if (!supabase || !google) return problem("notSetUp");
   try {
@@ -48,10 +85,11 @@ async function leave(mode: GoogleMode, mayLink: boolean, chooseAccount = true): 
       const { error } = await google.auth.setSession(guest);
       if (error) return explain(error);
     }
+    const back = comeBackTo();
     const request = {
       provider: "google" as const,
       options: {
-        redirectTo: `${location.origin}/google`,
+        redirectTo: back,
         skipBrowserRedirect: true,
         // Otherwise Google quietly picks the account that was used last.
         queryParams: chooseAccount ? { prompt: "select_account" } : undefined,
@@ -60,9 +98,11 @@ async function leave(mode: GoogleMode, mayLink: boolean, chooseAccount = true): 
     const { data: page, error } = guest ? await google.auth.linkIdentity(request) : await google.auth.signInWithOAuth(request);
     if (error) return explain(error);
     if (!page.url) return problem("googleFailed");
-    sessionStorage.setItem(TRIP, JSON.stringify({ mode, linking: guest !== null, leftAt: Date.now() } satisfies Trip));
-    location.assign(page.url);
-    return null;
+    // Only needed to ask for the page, and a guest who closes the window would leave a copy of their login behind.
+    googleStorage.removeItem(GOOGLE_STORAGE);
+    // If the window is closed the trip stays, because Android can say "closed" just before it opens our link.
+    googleStorage.setItem(TRIP, JSON.stringify({ mode, linking: guest !== null, leftAt: Date.now() } satisfies Trip));
+    return await show(page.url, back);
   } catch (error) {
     return explain(error);
   }
@@ -70,8 +110,8 @@ async function leave(mode: GoogleMode, mayLink: boolean, chooseAccount = true): 
 
 /** Reads the trip once. Opening the same address again later must not repeat it. */
 function takeTrip(): Trip | null {
-  const saved = sessionStorage.getItem(TRIP);
-  sessionStorage.removeItem(TRIP);
+  const saved = googleStorage.getItem(TRIP);
+  googleStorage.removeItem(TRIP);
   return saved ? (JSON.parse(saved) as Trip) : null;
 }
 
@@ -97,8 +137,7 @@ export async function finishGoogle(address: string, askAddPhone: (count: number)
   if (!trip || !google || !client) return { state: "stopped", mode: null };
   const { mode, linking } = trip;
 
-  const page = new URL(address);
-  const sent = new URLSearchParams([...page.searchParams, ...new URLSearchParams(page.hash.slice(1))]);
+  const sent = sentWith(address);
   const code = sent.get("code");
   if (!code) {
     if (sent.get("error") === "access_denied") return { state: "stopped", mode };
@@ -106,7 +145,8 @@ export async function finishGoogle(address: string, askAddPhone: (count: number)
     // can't take it over, so sign in to that one instead.
     const taken = ["identity_already_exists", "email_exists"].includes(sent.get("error_code") ?? "");
     const left = linking && taken ? await leave("signin", false, false) : problem("googleFailed");
-    return left && !left.ok ? { state: "failed", mode, result: left } : { state: "leaving" };
+    if (left === false) return { state: "stopped", mode };
+    return left === true || left.ok ? { state: "leaving" } : { state: "failed", mode, result: left };
   }
 
   let joined = false;

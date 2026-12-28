@@ -16,6 +16,7 @@ import { parseInjuries } from "../lib/injuries";
 import { parseLettering } from "../lib/lettering";
 import { sweepPhotos } from "../lib/photos";
 import { parsePlan } from "../lib/plan";
+import { parseReminders } from "../lib/reminders";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
 import { newId } from "../lib/id";
@@ -136,6 +137,7 @@ function persistChanges(db: AppStorage): () => void {
     if (s.speakReplies !== prev.speakReplies) add((d) => d.saveState("speak_replies", s.speakReplies ? "on" : "off"));
     if (s.voice !== prev.voice) add((d) => d.saveState("voice", s.voice));
     if (s.doubleCheck !== prev.doubleCheck) add((d) => d.saveState("double_check", s.doubleCheck ? "on" : "off"));
+    if (s.reminders !== prev.reminders) add((d) => d.saveState("reminders", JSON.stringify(s.reminders)));
     if (s.rest !== prev.rest) add((d) => d.saveState("rest", s.rest ? JSON.stringify(s.rest) : null));
     if (s.routineDraft !== prev.routineDraft) {
       add((d) => d.saveState("routine_draft", s.routineDraft ? JSON.stringify(s.routineDraft) : null));
@@ -221,6 +223,7 @@ function toStore(data: Loaded): StoreData {
     speakReplies: data.state.speak_replies !== "off",
     voice: data.state.voice === "female" ? "female" : "male",
     doubleCheck: data.state.double_check !== "off",
+    reminders: parseReminders(data.state.reminders),
     rest: data.state.rest ? JSON.parse(data.state.rest) : null,
     routineDraft: data.state.routine_draft ? JSON.parse(data.state.routine_draft) : null,
   };

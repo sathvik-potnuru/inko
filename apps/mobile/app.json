@@ -17,7 +17,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.inko.prototype"
+      "package": "app.inko.gym"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -52,9 +52,24 @@
           "photosPermission": "Inko uses the photos you choose for your posts and to read your workout plan.",
           "cameraPermission": "Inko uses the camera when you take a photo for a post or of your workout plan."
         }
+      ],
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#F2E2C0",
+          "enableRemoteNotifications": false
+        }
       ]
     ],
     "scheme": "inko",
-    "backgroundColor": "#000000"
+    "backgroundColor": "#000000",
+    "extra": {
+      "eas": {
+        "projectId": "790dc72e-efbc-4f2b-816b-fb7e10489229"
+      }
+    },
+    "owner": "sathvik-potnurus-team"
   }
 }
