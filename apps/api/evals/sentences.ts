@@ -265,7 +265,25 @@ export const WRONG_EXERCISE: Example[] = [
   { say: "इंक्लाइन बेंच प्रेस", state: askedExercise, expect: move("incline_barbell_bench") },
   { say: "ইনক্লাইন বেঞ্চ প্রেস", state: askedExercise, expect: move("incline_barbell_bench") },
   // These are about the number, so the exercise must stay.
+  { say: "wrong, it was 65 kilo", state: bench1, expect: [fix({ weight_kg: 65 })] },
+  { say: "गलत, 65 किलो था", state: bench1, expect: [fix({ weight_kg: 65 })] },
+  { say: "తప్పు, 65 కిలోలు", state: bench1, expect: [fix({ weight_kg: 65 })] },
+  // And these remove the set.
+  { say: "No, remove it", state: bench1, expect: [{ type: "undo_last" }] },
+  { say: "nahi nahi, hata do", state: bench1, expect: [{ type: "undo_last" }] },
+  { say: "కాదు, తీసెయ్యి", state: bench1, expect: [{ type: "undo_last" }] },
   { say: "கிலோ இல்ல, 65 கிலோ", state: bench1, expect: [fix({ weight_kg: 65 })] },
   { say: "కాదు, 10 రెప్స్", state: bench1, expect: [fix({ reps: 10 })] },
   { say: "না, ১০ রেপস", state: bench1, expect: [fix({ reps: 10 })] },
+];
+
+/** "3 sets of 10": nobody says "reps", and 105B often took the 10 for a weight. */
+const raiseOpen: Partial<CommandContext> = { ...bench1, last_command: null, open_exercise: "lateral_raise" };
+export const SET_COUNTS: Example[] = [
+  { say: "3 sets of 10, 12 kilo", state: raiseOpen, expect: [log("lateral_raise", [[3, 10, 12]])] },
+  { say: "12 kilo, 3 sets of 10", state: raiseOpen, expect: [log("lateral_raise", [[3, 10, 12]])] },
+  { say: "three sets of ten with 12 kilos", state: raiseOpen, expect: [log("lateral_raise", [[3, 10, 12]])] },
+  { say: "Bench 3 sets of 8, 60 kilo", state: raiseOpen, expect: [log("flat_barbell_bench", [[3, 8, 60]])] },
+  { say: "3 set 10 reps 12 kilo", state: raiseOpen, expect: [log("lateral_raise", [[3, 10, 12]])] },
+  { say: "3 sets of 10", state: raiseOpen, expect: [log("lateral_raise", [[3, 10, null]])] },
 ];

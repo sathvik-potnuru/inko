@@ -17,30 +17,49 @@ const SAYS_LB = new RegExp(`(?<![\\p{L}\\p{M}])(?:${LB})(?![\\p{L}\\p{M}])`, "iu
 const WEIGHT = new RegExp(`^(?:${KG}|${LB})$`, "u");
 const REPS = /^(?:reps?|counts?|times|baar|रेप्स|रेप|रैप्स|बार|రెప్స్|ரெப்ஸ்|ರೆಪ್ಸ್)$/u;
 
+/** "3 sets" and "3 sets of 10". */
+const SETS = /^(?:sets?|सेट|सेट्स|సెట్|సెట్లు|செட்|ಸೆಟ್|സെറ്റ്|সেট|સેટ|ਸੈੱਟ|ସେଟ୍)$/u;
+
 const SET_NUMBER = /(?<![\p{L}\p{M}])set\s+(?:number\s+)?([\p{L}\p{M}\p{Nd}]+)/giu;
 /** "Second set" and its like, in order from the first. */
 const NTH = ["first|pehla|पहला|మొదటి", "second|2nd|doosra|dusra|दूसरा|రెండో|రెండవ", "third|3rd|teesra|तीसरा|మూడో|మూడవ", "fourth|4th|chautha|चौथा|నాలుగో", "fifth|5th|paanchva|पांचवां|ఐదో", "sixth|6th|chhatha|छठा|ఆరో"];
 
-const isUnit = (word = "") => WEIGHT.test(word) || REPS.test(word);
-const isNumber = (word = "") => /^\p{Nd}/u.test(word) || VALUE_OF.has(word);
+export const isUnit = (word = "") => WEIGHT.test(word) || REPS.test(word);
+export const isNumber = (word = "") => /^\p{Nd}/u.test(word) || VALUE_OF.has(word);
 
 interface Tagged {
   weight: Set<number>;
   reps: Set<number>;
+  /** How many sets: the 3 in "3 sets". */
+  sets: Set<number>;
 }
 
 /**
- * Finds the numbers said right before "kilo" or "reps".
+ * Finds the numbers said right before "kilo", "reps" or "sets". In "3 sets of 10", the 10
+ * is the reps, though nobody says "reps".
  *
  * It is careful: "sixty two kilo" (more than one word) and "kilo 60, reps 10" (the
  * unit first) give nothing, and then the model's answer stands.
  */
 function tagged(sentence: string): Tagged {
   const words = sentence.normalize("NFC").toLowerCase().match(/\p{Nd}+(?:\.\p{Nd}+)?|[\p{L}\p{M}]+|[,.;]/gu) ?? [];
-  const found: Tagged = { weight: new Set(), reps: new Set() };
+  const found: Tagged = { weight: new Set(), reps: new Set(), sets: new Set() };
   words.forEach((word, i) => {
     const before = words[i - 1];
     const earlier = words[i - 2];
+    if (isNumber(word) && before === "of" && SETS.test(earlier ?? "")) {
+      const after = words[i + 1];
+      // Not "3 sets of 60 kilo", nor the first word of "3 sets of twenty five".
+      const goesOn = !/^\p{Nd}/u.test(word) && isNumber(after);
+      const [value] = numbersSaid(word);
+      if (!WEIGHT.test(after ?? "") && !goesOn && after !== "point" && value !== undefined) found.reps.add(value);
+      return;
+    }
+    if (SETS.test(word) && isNumber(before) && !isNumber(earlier)) {
+      const [value] = numbersSaid(before!);
+      if (value !== undefined) found.sets.add(value);
+      return;
+    }
     if (!isUnit(word) || !isNumber(before)) return;
     if (isUnit(earlier) && !isNumber(words[i - 3])) return; // "kilo 60 reps 10"
     // Part of a longer number, such as "sixty two" or "12 and a half".
@@ -52,6 +71,15 @@ function tagged(sentence: string): Tagged {
     if (value !== undefined) (WEIGHT.test(word) ? found.weight : found.reps).add(value);
   });
   return found;
+}
+
+/**
+ * True if the sentence has one number of reps, with one weight, one number of sets or both,
+ * and no other number. Then it can only be one entry, however 105B split it.
+ */
+function saysOneEntry(sentence: string, { weight, reps, sets }: Tagged): boolean {
+  const oneEach = weight.size <= 1 && reps.size === 1 && sets.size <= 1 && weight.size + sets.size > 0;
+  return oneEach && numbersSaid(sentence).length === weight.size + reps.size + sets.size;
 }
 
 /** True if the person said which unit they meant. If not, it's the one they chose in Me. */
@@ -66,7 +94,7 @@ export function saysUnit(sentence: string): boolean {
  * @returns the corrected actions, or null if a number still sits in the wrong place
  */
 export function withUnitsAsSaid(raw: RawAction[], sentence: string, asked: CommandContext["inko_just_asked"]): RawAction[] | null {
-  const { weight, reps } = tagged(sentence);
+  const { weight, reps, sets } = tagged(sentence);
   const onlyWeight = (n: number | null) => n !== null && weight.has(n) && !reps.has(n);
   const onlyReps = (n: number | null) => n !== null && reps.has(n) && !weight.has(n);
   let wrong = false;
@@ -83,7 +111,14 @@ export function withUnitsAsSaid(raw: RawAction[], sentence: string, asked: Comma
     return result;
   };
 
-  const placed = raw.map((action): RawAction => {
+  // "3 sets of 10" sometimes comes back as two calls, "3 sets" and "10 reps". For the same
+  // exercise and with one of each number said, they are the same sets.
+  const [head] = raw;
+  const isOneLog =
+    head?.type === "log_sets" &&
+    raw.every((action) => action.type === "log_sets" && action.exercise_id === head.exercise_id && action.mode === head.mode);
+
+  const placed = (isOneLog && saysOneEntry(sentence, { weight, reps, sets }) ? [head] : raw).map((action): RawAction => {
     if (action.type === "fix_last") {
       const fix = place(action);
       if (asked === "weight" && fix.weight === null && fix.reps !== null && !reps.has(fix.reps)) return { ...fix, weight: fix.reps, reps: null };
@@ -92,13 +127,15 @@ export function withUnitsAsSaid(raw: RawAction[], sentence: string, asked: Comma
     }
     if (action.type !== "log_sets") return action;
     // The model once made two sets of "12 kilos, 8 reps": 12 reps and 8 reps. With only
-    // one of each in the whole sentence, it can't be anything but one set.
+    // one of each in the whole sentence, it can't be anything but one set. In "3 sets of
+    // 10, 12 kilo" it once took the 10 for a weight, and there the 3 is how many.
     const [kilos] = weight;
     const [count] = reps;
-    if (raw.length === 1 && weight.size === 1 && reps.size === 1 && numbersSaid(sentence).length === 2) {
+    const [howMany] = sets;
+    if (isOneLog && saysOneEntry(sentence, { weight, reps, sets })) {
       // From their word: 105B sometimes leaves the unit out, and pounds would be saved as kilos.
       const unit = SAYS_LB.test(sentence.normalize("NFC")) ? "lb" : "kg";
-      return { ...action, groups: [{ sets: 1, reps: count!, weight: kilos!, unit }] };
+      return { ...action, groups: [{ sets: howMany ?? 1, reps: count!, weight: kilos ?? null, unit: kilos === undefined ? null : unit }] };
     }
     return { ...action, groups: action.groups.map(place) };
   });

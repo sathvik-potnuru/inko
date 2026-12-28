@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import type { CheckResult } from "../src/actions/check";
 import { EMPTY_CONTEXT, type ChooseOptions } from "../src/sarvam/llm";
 import { understand } from "../src/understand";
-import { CORRECTIONS, EXAMPLES, NEW_EXERCISES, NEXT_SETS, NUMBER_WORDS, OPEN_EXERCISE, UNSEEN_CORRECTIONS, WRONG_EXERCISE, type Example } from "./sentences";
+import { CORRECTIONS, EXAMPLES, NEW_EXERCISES, NEXT_SETS, NUMBER_WORDS, OPEN_EXERCISE, SET_COUNTS, UNSEEN_CORRECTIONS, WRONG_EXERCISE, type Example } from "./sentences";
 
 /**
- * Sends all 182 sentences to the real Sarvam API. Run it with `npm run eval`
+ * Sends all 194 sentences to the real Sarvam API. Run it with `npm run eval`
  * after changing the instructions. It uses credits (well under ₹2 a run), so it
  * is separate from `npm test`.
  *
@@ -72,7 +72,8 @@ it.each([
   { name: "everyday sentences", examples: EXAMPLES, atLeast: 36 },
   { name: "corrections", examples: CORRECTIONS, atLeast: 11 },
   { name: "unseen corrections", examples: UNSEEN_CORRECTIONS, atLeast: 7 },
-  { name: "wrong exercise", examples: WRONG_EXERCISE, atLeast: 38 },
+  { name: "wrong exercise", examples: WRONG_EXERCISE, atLeast: 44 },
+  { name: "set counts", examples: SET_COUNTS, atLeast: 6 },
   { name: "next sets", examples: NEXT_SETS, atLeast: 18 },
   // In the app, the last exercise is usually still on the screen.
   { name: "sets with the page open", examples: NEXT_SETS.map((e) => ({ ...e, state: { ...e.state, open_exercise: e.state?.last_command?.exercise_id ?? null } })), atLeast: 18 },

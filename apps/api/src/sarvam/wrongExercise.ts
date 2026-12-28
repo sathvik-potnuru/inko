@@ -2,6 +2,7 @@ import { EXERCISES, type CommandContext } from "@inko/shared";
 import { z } from "zod";
 import { exercisesNamed } from "../actions/names";
 import { numbersSaid } from "../actions/numbers";
+import { isNumber, isUnit } from "../actions/units";
 import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
 import { readUsage, responseSchema, type TokenUsage } from "./llm";
 
@@ -30,6 +31,42 @@ const WORDS = [
   "ନା|ନାହିଁ|ନୁହେଁ|ନୁହଁ|ଭୁଲ|ବଦଳାଅ|ବଦଳାନ୍ତୁ|ଅନ୍ୟ|ସରି", // Odia
 ].join("|");
 const NOT_THAT = new RegExp(`(?<![\\p{L}\\p{M}])(?:${WORDS.normalize("NFC")})(?![\\p{L}\\p{M}])`, "iu");
+
+/** The word "exercise" itself, as in "not this exercise, 60 kilo". */
+const EXERCISE_WORD =
+  /exercise|workout|machine|एक्सरसा|एक्ससा|व्यायाम|मशीन|ఎక్సర్|వ్యాయామ|మెషిన్|எக்சர்|பயிற்சி|மெஷின்|ಎಕ್ಸರ್|ವ್ಯಾಯಾಮ|ಮೆಷಿನ್|എക്സർ|വ്യായാമ|മെഷീൻ|এক্সার|ব্যায়াম|মেশিন|એક્સર|કસરત|મશીન|ਐਕਸਰ|ਕਸਰਤ|ਮਸ਼ੀਨ|ଏକ୍ସର|ବ୍ୟାୟାମ|ମେସିନ/iu;
+
+/** Small words around a number, as in "it was 65 kilo". */
+const FILLER = /^(?:it|its|it's|that|was|is|were|the|tha|thi|hai|था|थी|थे|है|होता|होते|हैं)$/u;
+
+/**
+ * True for "galat, 65 kilo tha": a "no", a number, its unit and small words, and nothing
+ * that could name an exercise. Any exercise 105B gives for it is a guess.
+ */
+function onlyNumbers(text: string): boolean {
+  const words = text.toLowerCase().replace(/’/g, "'").match(/[\p{L}\p{M}']+|\p{Nd}+/gu) ?? [];
+  return numbersSaid(text).length > 0 && words.every((word) => isNumber(word) || isUnit(word) || FILLER.test(word) || NOT_THAT.test(word));
+}
+
+// "Remove" in each language. Only the start of a word where endings differ.
+const REMOVE = new RegExp(
+  `(?<![\\p{L}\\p{M}])(?:${[
+    "remove|delete|undo|erase|hata\\p{L}*|nikaa?l\\p{L}*",
+    "हटा\\p{L}*|हटा\\p{M}*\\p{L}*|मिटा\\p{L}*|डिलीट|काढ\\p{M}*\\p{L}*",
+    "తీసె\\p{L}*|తీసే\\p{L}*|తొలగిం\\p{L}*|డిలీట్",
+    "நீக்\\p{L}*|எடுத்து\\p{L}*|டெலீட்",
+    "ತೆಗೆ\\p{L}*|ಅಳಿಸ\\p{L}*|ಡಿಲೀಟ್",
+    "നീക്ക\\p{L}*|കളയ\\p{L}*|ഡിലീറ്റ്",
+    "মুছ\\p{L}*|সরাও|সরিয়ে|ডিলিট",
+    "કાઢ\\p{L}*|હટાવ\\p{L}*|ડિલીટ",
+    "ਹਟਾ\\p{L}*|ਮਿਟਾ\\p{L}*|ਡਿਲੀਟ",
+    "ହଟା\\p{L}*|ଲିଭା\\p{L}*|ଡିଲିଟ୍",
+  ].join("|")})`,
+  "iu",
+);
+
+/** True for "no, remove it". The set goes away then, so no other exercise is needed. */
+export const asksToRemove = (sentence: string) => REMOVE.test(sentence.normalize("NFC"));
 
 /** What 105B made of the correction. */
 export interface WrongExercise {
@@ -123,5 +160,11 @@ export async function askWrongExercise(
   }
   if (!answer.exercise_was_wrong) return null;
   const { right_exercise: right, reps, weight, unit } = answer;
+  // 105B says "wrong exercise" too easily. "Galat, 65 kilo tha" has a number and no exercise,
+  // so it's about the number. "No, remove it" isn't about another exercise either.
+  const text = sentence.normalize("NFC");
+  if (onlyNumbers(text)) return null;
+  if (right === "not_said" && numbersSaid(text).length > 0 && !EXERCISE_WORD.test(text)) return null;
+  if (asksToRemove(text) && (right === "not_said" || right === "unclear" || right === last)) return null;
   return { exercise_id: right === "not_said" || right === "unclear" ? null : right, reps, weight, unit };
 }

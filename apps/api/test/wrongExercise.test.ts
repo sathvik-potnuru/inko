@@ -68,6 +68,33 @@ it("reads a number correction as before", async () => {
   expect(await run("No, 10 reps", AFTER_BENCH, sarvam(null, fix))).toMatchObject(same);
 });
 
+it("changes the number when 105B says the exercise was wrong, but none was mentioned", async () => {
+  const fix: [string, object] = ["fix_last", { which: "all", exercise_id: null, sets: null, reps: null, weight: 65, unit: "kg" }];
+  const wrong: Answer = { exercise_was_wrong: true, right_exercise: "not_said" };
+  expect(await run("galat, 65 kilo tha", AFTER_BENCH, sarvam(wrong, fix))).toMatchObject({ actions: [{ type: "fix_last", exercise_id: null, weight_kg: 65 }], question: null });
+  // 105B sometimes says "unclear" or guesses an exercise here. The sentence has no room for one.
+  for (const right_exercise of ["unclear", "back_squat"]) {
+    for (const said of ["गलत, 65 किलो था", "No, it was 65 kilo"]) {
+      const answer = await run(said, AFTER_BENCH, sarvam({ exercise_was_wrong: true, right_exercise }, fix));
+      expect(answer).toMatchObject({ actions: [{ type: "fix_last", exercise_id: null, weight_kg: 65 }] });
+    }
+  }
+  // A name we don't know still gets the question.
+  expect(await run("No, sled drag, 65 kilo", AFTER_BENCH, sarvam({ ...wrong, right_exercise: "unclear" }, fix))).toEqual(WHICH);
+  expect(await run("Not this exercise, 65 kilo", AFTER_BENCH, sarvam(wrong, fix))).toEqual(WHICH);
+});
+
+it.each(["नहीं नहीं, इसको हटाओ", "No, remove it", "nahi, hata do", "కాదు, తీసెయ్యి", "இல்ல, நீக்கு", "না, মুছে দাও"])("removes the set: %s", async (said) => {
+  for (const right_exercise of ["not_said", "unclear", FLAT]) {
+    const fetchFn = sarvam({ exercise_was_wrong: true, right_exercise }, ["undo_last", {}]);
+    expect(await run(said, AFTER_BENCH, fetchFn)).toEqual({ actions: [{ type: "undo_last" }], question: null });
+  }
+});
+
+it("still moves the set when a right exercise is named beside 'remove'", async () => {
+  expect(await run("No, remove that, incline bench", AFTER_BENCH, sarvam(incline, ["undo_last", {}]))).toEqual(moved("incline_barbell_bench"));
+});
+
 it("never asks when nothing was said by voice yet", async () => {
   const fetchFn = sarvam(incline);
   await run("No, incline bench", EMPTY_CONTEXT, fetchFn);

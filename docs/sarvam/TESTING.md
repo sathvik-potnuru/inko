@@ -35,6 +35,8 @@ isn't fixed yet, add it to "Not solved yet".
 | Inko asked for the reps, the person typed them, and their next set was taken as the answer. It replaced the first set every time | The app looks at the workout before saying it's still waiting |
 | 105B swapped "12 kilos, 8 reps" to 8 kg and 12 reps | The word beside a number decides what it is |
 | "No, incline bench" and "not this exercise" got "I didn't get that": only 1 of 32 ways to say it worked, across 11 languages. When it did, the app said to tap Undo and start again | 105B gets a small question of its own when a sentence has a word such as "no" or "change", and the app moves the set. All 40 of our test sentences are right now, typed and not spoken |
+| In "3 sets of 10, 12 kilo", 105B took the 10 for a weight, or split "3 sets of 10" in two, so Inko asked | A number after "sets of" is the reps, unless "kilo" follows it. One count, one number of reps and at most one weight are always one entry |
+| After a set, "galat, 65 kilo tha" and "नहीं नहीं, इसको हटाओ" got "Which exercise?" | 105B says "wrong exercise" too easily. If the sentence has only a number, or asks to remove the set, our code reads it as usual |
 | "Second set 60 kilo, 8 reps" got "I didn't get that" | "Second set" is left out too when it's the next set, also in Hindi and Telugu |
 | "12 kilos, 8 reps, set 2" was read as two sets | Our code leaves out "set 2" when it's the number of the next set |
 | A bare "135" from someone who uses pounds was saved as 135 kg | The app sends the person's unit |
@@ -115,16 +117,19 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B and Prism, sets with no exercise name while one is open (27 Dec 2026) | 38 of 39, none that would save wrong data |
 | 105B and Prism, the older sentences after that change (27 Dec 2026) | 83 of 88, 5 asked again, none that would save wrong data |
 | Rest and page commands: 10 in a row in the app, with typed words in place of audio (28 Dec 2026) | 10 of 10 |
-| Automated tests | 447 for the server and 312 for the app, all passing |
+| 105B and Prism, wrong exercise, changed numbers and "remove it" after a set (28 Dec 2026) | 46 of 46, twice |
+| 105B and Prism, "3 sets of 10" and its like (28 Dec 2026) | 6 of 6, seven times |
+| Automated tests | 464 for the server and 312 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.
 
 ## Not solved yet
 
-- **"3 sets of 10, 12 kilo".** 105B often takes the 10 as a weight. Inko then asks, and ticks nothing.
-- **"galat, 65 kilo tha" and "नहीं नहीं, इसको हटाओ".** After a set, Inko asks which exercise it was,
-  instead of changing the weight or removing the set. It began with "not this exercise".
+- **Many requests at once.** Sarvam limits how fast one key can ask, and everyone using Inko shares
+  ours. We saw "Rate limit exceeded" when we ran two sets of test sentences together. Inko tries
+  once more, then may say it's busy or that it didn't understand. Nothing wrong is saved. Run the
+  real Sarvam tests one at a time, or they fail for this reason.
 - **Prism doubts "saadhe" in English letters.** In "saadhe barah kilo" (12.5), our code and
   105B get the number right, but Prism scores it below 0.15, so Inko asks again. "साढ़े सात"
   works, and so does "साढ़े 7".

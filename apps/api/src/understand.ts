@@ -7,7 +7,7 @@ import type { RawAction } from "./actions/tools";
 import { withoutSetNumber } from "./actions/units";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
 import { soundsRight } from "./sarvam/prism";
-import { askWrongExercise, mayBeWrongExercise, type WrongExercise } from "./sarvam/wrongExercise";
+import { asksToRemove, askWrongExercise, mayBeWrongExercise, type WrongExercise } from "./sarvam/wrongExercise";
 
 /** What to save, or one question. `hint` says when the question is about the last exercise. */
 export type Understood = CheckResult & { hint?: "exercise" };
@@ -58,9 +58,9 @@ export async function understand(
   const forPrompt = asksExercise ? { ...context, inko_just_asked: null } : context;
   let actions: Promise<RawAction[]> | null = null;
   if (last !== null && mayBeWrongExercise(sentence, asksExercise)) {
-    // With numbers, it's often "no, 10 reps", which needs the usual answer. Asking both
-    // at once keeps that as quick as before.
-    if (numbersSaid(sentence).length > 0) {
+    // With numbers it's often "no, 10 reps", and "no, remove it" needs the usual answer too.
+    // Asking both at once keeps that as quick as before.
+    if (numbersSaid(sentence).length > 0 || asksToRemove(sentence)) {
       actions = chooseActions(forModel, { ...options, context: forPrompt });
       actions.catch(() => {}); // Read below, or not needed.
     }

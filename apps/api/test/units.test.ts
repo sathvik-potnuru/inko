@@ -23,6 +23,43 @@ function saved(raw: RawAction, sentence: string, options?: Parameters<typeof che
   return action?.type === "fix_last" ? [[action.reps, action.weight_kg]] : action;
 }
 
+describe("how many sets", () => {
+  const sets = (raw: RawAction, sentence: string) => {
+    const [action] = checkActions([raw], sentence, null).actions;
+    return action?.type === "log_sets" ? action.groups.map((g) => [g.sets, g.reps, g.weight_kg]) : null;
+  };
+  const wrong: RawAction = {
+    type: "log_sets", exercise_id: "lateral_raise", mode: "add",
+    groups: [{ sets: 3, reps: null, weight: 10, unit: "kg" }, { sets: 1, reps: null, weight: 12, unit: "kg" }],
+  };
+  it.each([
+    ["3 sets of 10, 12 kilo", [[3, 10, 12]]],
+    ["12 kilo, 3 sets of 10", [[3, 10, 12]]],
+    ["3 sets of 10 with 12 kg", [[3, 10, 12]]],
+    ["three sets of ten, 12 kilo", [[3, 10, 12]]],
+    ["3 sets 10 reps 12 kilo", [[3, 10, 12]]],
+    ["3 सेट 10 रेप्स 12 किलो", [[3, 10, 12]]],
+    ["3 sets of 10", [[3, 10, null]]],
+  ])("reads %s", (sentence, expected) => expect(sets(wrong, sentence)).toEqual(expected));
+
+  it("joins '3 sets' and '10 reps' when they came back as two calls", () => {
+    const call = (exercise_id: string, count: number, reps: number | null): RawAction => ({
+      type: "log_sets", exercise_id, mode: "add", groups: [{ sets: count, reps, weight: null, unit: null }],
+    });
+    const all = (raw: RawAction[], sentence: string) => checkActions(raw, sentence, null).actions;
+    const group = { sets: 3, reps: 10, weight_kg: null };
+    expect(all([call("lateral_raise", 3, null), call("lateral_raise", 1, 10)], "3 sets of 10")).toMatchObject([{ groups: [group] }]);
+    // Two exercises, or two numbers of reps, stay apart.
+    expect(all([call("lateral_raise", 3, 10), call("back_squat", 3, 10)], "raises and squats, 3 sets of 10")).toHaveLength(2);
+    expect(all([call("lateral_raise", 1, 10), call("lateral_raise", 1, 8)], "10 reps, 8 reps")).toHaveLength(2);
+  });
+
+  it("leaves a weight after 'sets of' alone", () => {
+    const right: RawAction = { ...wrong, groups: [{ sets: 3, reps: 8, weight: 60, unit: "kg" }] };
+    expect(sets(right, "3 sets of 60 kilo, 8 reps")).toEqual([[3, 8, 60]]);
+  });
+});
+
 describe("weight and reps go where the person said", () => {
   it.each<[string, RawAction, unknown]>([
     ["12 kilos, 8 reps", log([12, 8]), [[8, 12]]],
