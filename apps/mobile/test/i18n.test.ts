@@ -78,7 +78,7 @@ describe("voice replies", () => {
 describe("reminders", () => {
   it.each(LANGS)("%s has every one in its own script, with its numbers", (lang) => {
     const t = REMINDER_TEXT[lang];
-    const all = [t.train, t.goal(1), t.goal(4), t.progress(2, 4), t.weeklyGoal, t.left(3), t.lastDay];
+    const all = [t.train, t.goal(1), t.goal(4), t.progress(2, 4), t.weeklyGoal, t.left(3), t.lastDay, t.behind, ...t.playful];
     const own = lang === "en" ? null : SCRIPT[lang];
     const others = Object.values(SCRIPT).filter((script) => script !== own);
     expect(all.filter((text) => others.some((script) => script.test(text)) || (own !== null && !own.test(text)))).toEqual([]);
