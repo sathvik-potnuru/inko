@@ -23,7 +23,7 @@ export function HowAmIDoing() {
   const workouts = useStore((st) => st.workouts);
   const goal = useStore((st) => st.profile.weeklyGoal);
   return (
-    <Section title="How you're doing" fill={false}>
+    <Section title="How you're doing">
       <View ref={guideRef("doing")} collapsable={false}>
         <Text style={s.summary}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
       </View>
