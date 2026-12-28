@@ -33,6 +33,13 @@ const ALWAYS_HINTED = new Set([
   "triceps_pushdown", "overhead_triceps_extension", "skull_crusher", "close_grip_bench", "triceps_kickback", "russian_twist",
 ]);
 
+/**
+ * Said alone far more often than the full name. Without it, Saaras heard "बेंच 65 किलो" as
+ * "दे 65 kg" or "Decline 65 kg", because every hint with "bench" in it starts with another
+ * word, and a set went to the wrong exercise.
+ */
+const SHORT_NAMES = ["Bench"];
+
 export interface Transcript {
   text: string;
   lang: string | null;
@@ -49,13 +56,13 @@ export interface TranscribeOptions extends SarvamOptions {
  * Builds the hint words that help Saaras hear gym terms such as "lat pulldown".
  *
  * The workout's exercises go first because the list is cut at 50, and those are the
- * words the person is about to say.
+ * words the person is about to say. Short names come next.
  *
  * @param workoutExercises names of the exercises in the workout
  * @returns at most 50 unique names, each at most 64 characters
  */
 export function buildKeyterms(workoutExercises: readonly string[] = []): string[] {
-  const names = [...workoutExercises, ...EXERCISES.filter((e) => ALWAYS_HINTED.has(e.id)).map((e) => e.name)]
+  const names = [...workoutExercises, ...SHORT_NAMES, ...EXERCISES.filter((e) => ALWAYS_HINTED.has(e.id)).map((e) => e.name)]
     .map((name) => name.trim())
     .filter((name) => name.length > 0 && name.length <= MAX_KEYTERM_LENGTH);
   return [...new Set(names)].slice(0, MAX_KEYTERMS);

@@ -64,10 +64,11 @@ describe("transcribe", () => {
 });
 
 describe("buildKeyterms", () => {
-  it("fills Sarvam's 50 places with names from our list", () => {
+  it('fills Sarvam\'s 50 places with names from our list, and "Bench"', () => {
     const names = new Set(EXERCISES.map((e) => e.name));
     expect(buildKeyterms()).toHaveLength(50);
-    expect(buildKeyterms().filter((term) => !names.has(term))).toEqual([]);
+    // "Bench" is said alone. Without it, Saaras heard "बेंच" as "Decline" or "दे".
+    expect(buildKeyterms().filter((term) => !names.has(term))).toEqual(["Bench"]);
     expect(buildKeyterms()).toContain("Decline dumbbell press");
   });
 
