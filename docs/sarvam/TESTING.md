@@ -42,6 +42,7 @@ isn't fixed yet, add it to "Not solved yet".
 | "12 kilos, 8 reps, set 2" was read as two sets | Our code leaves out "set 2" when it's the number of the next set |
 | A bare "135" from someone who uses pounds was saved as 135 kg | The app sends the person's unit |
 | Adding Treadmill and Cycling to 105B's list made "Squat 100 kilo 5 reps 3 sets" go wrong in 2 of 6 runs, against 0 of 6 before | Cardio is left out of that list, because voice can't save time yet. The request is exactly the same as before |
+| "How are you doing?" got "I only track workouts". It's close to "How am I doing?", and Saaras may hear one for the other. "How's it going" failed in all 11 languages, and "How am I doing this week?" in Marathi | The small question for unknown questions, asked only when 105B finds nothing to do, now knows "how's it going". Typed to the real service in two runs, all 36 versions gave the person's week. The weather, a friend and how to squat still don't. The sentences aren't checked by native speakers |
 
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
