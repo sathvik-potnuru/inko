@@ -32,7 +32,7 @@ touch does.
 | Database and login | Supabase (Postgres + Auth) | Email accounts and guests; keeps a copy of every workout and routine |
 | Shared code | `packages/shared` | Exercise list and the types the app and server both use |
 | Sharing the web app | Cloudflare (static export of the Expo web build) | A link anyone can open |
-| Sharing the Android app | Expo EAS Build | An APK file to install |
+| Sharing the Android app | Expo EAS Build, account `sathvik-potnurus-team`, app ID `app.inko.gym` | An APK file to install ([how](LAUNCH.md#4-android-apk-with-expo-eas)) |
 
 ### How data moves
 

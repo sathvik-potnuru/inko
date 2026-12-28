@@ -47,7 +47,9 @@ export function Text({ style, ...rest }: TextProps) {
   const telugu = hasTelugu(rest.children);
   const font =
     flat.fontWeight != null || telugu || !nested ? { fontFamily: family(flat.fontWeight, telugu), fontWeight: undefined } : null;
-  const text = <RNText {...rest} style={[flat, font]} />;
+  // Text sized by its screen's width is 0 until that's measured, and Android closes the app for a size of 0.
+  const unmeasured = flat.fontSize !== undefined && !(Number(flat.fontSize) > 0) ? { fontSize: 1, lineHeight: undefined } : null;
+  const text = <RNText {...rest} style={[flat, font, unmeasured]} />;
   return nested ? text : <Nested.Provider value={true}>{text}</Nested.Provider>;
 }
 

@@ -194,40 +194,40 @@ Notes:
 
 ## 4. Android APK with Expo EAS
 
-1. Create a free account at [expo.dev](https://expo.dev).
-2. Log in and link the project (run inside `apps/mobile`):
+Inko is linked to the Expo project `inko` in the account `sathvik-potnurus-team` (`owner` and
+`projectId` in `apps/mobile/app.json`). The live Supabase and voice server addresses are saved there.
+**Don't delete that project:** it keeps the key that signs the app, and a phone only accepts an update
+signed with the same key.
+
+1. Ask for an invite to that account (expo.dev → Members). Then log in, from `apps/mobile`:
 
    ```bash
-   cd apps/mobile
    npx eas-cli@latest login
-   npx eas-cli@latest init
    ```
 
-   `eas init` adds your Expo project id to `app.json`. **Don't commit that
-   change** if each teammate uses their own Expo account, or the next person's
-   build goes to your project. If the team shares one Expo account (invite
-   teammates in expo.dev → Members), commit it once.
-
-3. If you set up Supabase and the voice server, give the cloud build the same values
-   (the `.env` file isn't uploaded to Expo). Without the last one there is no mic button:
-
-   ```bash
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --environment preview --visibility plaintext
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --environment preview --visibility plaintext
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://inko-api.xxxx.workers.dev --environment preview --visibility plaintext
-   ```
-
-4. Build the APK (from the repo root or `apps/mobile`):
+2. Build the APK, from the repo root or `apps/mobile`:
 
    ```bash
    npm run build:apk
    ```
 
-   This uses the `preview` profile in `apps/mobile/eas.json`, which makes an
-   installable `.apk`. The build runs on Expo's servers and takes about 10–20
-   minutes. When it's done, open the link it prints on an Android phone to
-   download and install. Android asks to allow installing from your browser
-   the first time.
+   It runs on Expo's servers and takes about 20 minutes. The free plan has 15 Android builds a month.
+   Open the link it prints on an Android phone to install it. Android asks to allow installing from
+   your browser the first time.
+
+**Try your change in Expo Go on an Android phone before you build.** It takes a minute, and it shows
+problems that a browser and the tests can't. Two of them kept the first APK from working: text with a
+size of 0 closes the app, and a card with a fixed height limits how tall its contents can measure.
+
+**With your own Expo account:** remove `owner` and `extra.eas` from `app.json`, run
+`npx eas-cli@latest init`, and don't commit that change. The `.env` file isn't uploaded, so set the
+values too. Without the last one there is no mic button:
+
+```bash
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --visibility plaintext
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --visibility plaintext
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_API_URL --value https://inko-api.xxxx.workers.dev --visibility plaintext
+```
 
 The `production` profile in `eas.json` makes an `.aab` for the Play Store; we
 don't need it for the hackathon.
