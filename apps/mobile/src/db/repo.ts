@@ -412,6 +412,7 @@ export interface Everything {
   injuries: readonly string[];
   customExercises: readonly object[];
   posts: Post[];
+  cloudSeen: Record<string, string>;
   days: DayLog[];
   proteinGoal: number | null;
   plan: object | null;
@@ -446,6 +447,7 @@ export async function replaceAll(db: Db, data: Everything): Promise<void> {
     await saveState(inside, "routine_draft", data.routineDraft ? JSON.stringify(data.routineDraft) : null);
     await saveState(inside, "plan", data.plan ? JSON.stringify(data.plan) : null);
     await saveState(inside, "plan_draft", data.planDraft ? JSON.stringify(data.planDraft) : null);
+    await saveState(inside, "cloud_seen", JSON.stringify(data.cloudSeen));
     await saveState(inside, "protein_goal", data.proteinGoal === null ? null : String(data.proteinGoal));
     await saveState(inside, "theme", data.theme);
     await saveState(inside, "language", data.language);

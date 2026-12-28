@@ -106,6 +106,8 @@ function persistChanges(db: repo.Db): () => void {
     }
 
     if (s.syncQueue !== prev.syncQueue) write(db, (d) => repo.saveQueue(d, s.syncQueue));
+    // After the things themselves: if the app closes in between, they are only downloaded again.
+    if (s.cloudSeen !== prev.cloudSeen) write(db, (d) => repo.saveState(d, "cloud_seen", JSON.stringify(s.cloudSeen)));
     if (s.accountEmail !== prev.accountEmail) write(db, (d) => repo.saveState(d, "account_email", s.accountEmail));
     if (s.injuries !== prev.injuries) write(db, (d) => repo.saveState(d, "injuries", JSON.stringify(s.injuries)));
     if (s.customExercises !== prev.customExercises) write(db, (d) => repo.saveState(d, "custom_exercises", JSON.stringify(s.customExercises)));
@@ -174,6 +176,7 @@ async function loadStore(db: repo.Db) {
     plan: parsePlan(data.state.plan),
     planDraft: parsePlan(data.state.plan_draft),
     syncQueue: data.syncQueue,
+    cloudSeen: data.state.cloud_seen ? JSON.parse(data.state.cloud_seen) : {},
     accountEmail: data.state.account_email ?? null,
     injuries: parseInjuries(data.state.injuries),
     customExercises: parseCustomExercises(data.state.custom_exercises),

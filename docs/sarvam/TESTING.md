@@ -105,6 +105,8 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | The demo's guide felt forced, and "Ask how it's going" could never be ticked after Finish. Its tip said to open Progress, but that counted only during a workout, and our test expected exactly that | Small tips that point at the real buttons, each with Skip. Opening Progress from that tip always counts (`test/guide.test.ts`) |
 | On a laptop, a tip about Progress pointed nowhere, because the phone's hidden tabs had the same name | Only the menu that's on screen gives its place |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
+| A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
+| Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
 
 ### Login and protecting our Sarvam credits
 
@@ -163,8 +165,6 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   it isn't sure, so nothing wrong was saved.
 - **Login on Android.** Login works on our real Supabase project in a browser and on an
   iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
-- **Two devices don't update each other.** A workout logged on the phone didn't show in a
-  browser that was already signed in. Inko downloads only when you sign in.
 - **Only one browser tab works at a time.** A second tab shows "Couldn't open Inko's data",
   because the browser gives our database file to one tab. Closing the other tab fixes it.
 - **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email

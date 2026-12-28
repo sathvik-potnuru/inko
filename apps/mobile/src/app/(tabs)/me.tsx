@@ -16,7 +16,7 @@ import { MOVES } from "../../lib/moves";
 import { confirm, notify } from "../../lib/platform";
 import { hush, say, unlockSpeaker } from "../../lib/speak";
 import { daysThisWeek, finished, weekStreak } from "../../lib/stats";
-import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
+import { checkLogin, sync, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
 import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore, type Store } from "../../store";
 import type { Workout } from "../../lib/types";
@@ -326,7 +326,7 @@ export default function Me() {
       view: (
         <PinCard icon="cloud-outline" title="Your data">
           <Text style={font.body}>{syncText(status, waiting)}</Text>
-          {status.state !== "off" ? <Button small label="Save now" icon="cloud-upload-outline" onPress={() => void flush()} /> : null}
+          {status.state !== "off" ? <Button small label="Sync now" icon="sync-outline" onPress={() => void sync()} /> : null}
           <Button
             label={busy === "delete" ? "Deleting…" : accountEmail ? "Delete my account" : "Delete my data"}
             icon="trash-outline"
