@@ -290,8 +290,12 @@ return payload.sub;                 // the user ID
 
 | | Each person | Everyone |
 |---|---|---|
-| Commands a day | 60 | 1,500 |
-| Spoken replies a day | 60 | 1,500 |
+| Commands a day | 25 | 1,500 |
+| Spoken replies a day | 25 | 1,500 |
+| Sarvam credits a day, voice and plans | | 300 |
+| Commands a month | | 10,000 |
+| Spoken replies a month | | 10,000 |
+| Plan files a month | | 200 |
 
 - One Durable Object per day holds all of that day's counts, so both limits are
   checked in one step and two requests can't slip past together.
@@ -422,8 +426,8 @@ the token check and limits.** The app works without voice; it just has no mic bu
 - Data downloads at sign in only. Two phones used at the same time don't update each other.
 - When a guest signs in to an existing account, the guest's old copy stays in Supabase,
   where nobody can reach it.
-- "Delete all my data" removes the workouts, routines and profile. The email stays
-  registered, because deleting a user needs Supabase's secret key.
+- After "Delete my account", a token that was already given out works on the voice server
+  until it expires, up to 1 hour. There is no data left for it to reach.
 - A guest who removes the app or clears the browser can't get their workouts back.
 - One person can make several guests and get past the per-person limit.
 - A deleted user's token works on the voice server until it expires, up to 1 hour.

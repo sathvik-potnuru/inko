@@ -1,4 +1,4 @@
-/** Choosing photos and PDFs. Photos are made smaller, which also removes where they were taken. */
+/** Choosing photos, PDFs and Word files. Photos are made smaller, which also removes where they were taken. */
 import { getDocumentAsync } from "expo-document-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from "expo-image-picker";
@@ -12,7 +12,7 @@ export const PLAN_WIDTH = 2000;
 /** A browser on a laptop has no camera button worth showing: it would only open the same file window. */
 export const hasCamera = Platform.OS !== "web";
 
-async function shrink({ uri, width, height }: ImagePickerAsset, maxSide: number): Promise<string> {
+async function shrink({ uri, width, height }: Pick<ImagePickerAsset, "uri" | "width" | "height">, maxSide: number): Promise<string> {
   const context = ImageManipulator.manipulate(uri);
   if (Math.max(width, height) > maxSide) context.resize(width > height ? { width: maxSide } : { height: maxSide });
   const image = await context.renderAsync();
@@ -33,7 +33,24 @@ export async function takePhoto(maxSide: number): Promise<string | null> {
   return asset ? shrink(asset, maxSide) : null;
 }
 
-export async function pickPdf(): Promise<{ uri: string; name: string; size?: number } | null> {
-  const [file] = (await getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true })).assets ?? [];
+export interface PlanFile {
+  uri: string;
+  name: string;
+  size?: number;
+  mimeType?: string;
+}
+
+const PDF = "application/pdf";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Opens the file window. */
+export async function pickPlanFile(): Promise<PlanFile | null> {
+  const [file] = (await getDocumentAsync({ type: ["image/*", PDF, DOCX], copyToCacheDirectory: true })).assets ?? [];
   return file ?? null;
+}
+
+/** Makes a photo that was chosen or dropped as a file smaller, like one from the photo library. */
+export async function shrinkPhoto(uri: string, maxSide: number): Promise<string> {
+  const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+  return shrink({ uri, width, height }, maxSide);
 }

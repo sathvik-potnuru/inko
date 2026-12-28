@@ -162,7 +162,8 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   because the browser gives our database file to one tab. Closing the other tab fixes it.
 - **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email
   service only writes to our team. Someone could sign up with an email that isn't theirs.
-  The fix is our own email service, which "forgot password" needs too.
+  The fix is our own email service, which "forgot password" needs too. Once the real owner
+  uses Google, that password stops working (`..._google_accounts.sql`).
 - **Corrections in the middle of a sentence.** "Bench 60 இல்ல 70 kilo, 5 reps" was
   sometimes saved as two sets. The same sentence can get different answers on
   different runs, even with temperature 0. Inko shows what it saved, with Undo.

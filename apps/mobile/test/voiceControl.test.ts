@@ -5,7 +5,7 @@ import { VOICE_TEXT } from "../src/lib/voiceText";
 
 const NOW = 1_000_000;
 /** @param left seconds of rest left, or null when nobody is resting */
-function run(control: Control, left: number | null, shown: string | null = null) {
+function run(control: Extract<Control, { type: "rest" | "go" }>, left: number | null, shown: string | null = null) {
   const tools = {
     rest: left === null ? null : { endsAt: NOW + left * 1000, totalSeconds: 90 },
     usualSeconds: 90,

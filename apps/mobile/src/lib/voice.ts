@@ -9,9 +9,9 @@
  *    one. A routine shows planned reps in the row, but a plan isn't what they did.
  * 2. One sentence is one change. If part of it can't be done, nothing is saved.
  */
-import type { Action, CommandContext, FixLast, LogSets } from "@inko/shared";
+import type { Action, CommandContext, FixLast, LogSets, SetGoal } from "@inko/shared";
 import { exerciseById, exerciseKind, isCustom } from "./exercises";
-import { formatNumber, formatWeight, toDisplayWeight } from "./format";
+import { formatNumber, formatSeconds, formatWeight, toDisplayWeight } from "./format";
 import { newId } from "./id";
 import { injuriesHit, type BodyArea } from "./injuries";
 import { VOICE_TEXT, type ReplyLang, type VoiceText } from "./voiceText";
@@ -42,6 +42,8 @@ export interface VoiceEntry {
   asked: Asked;
   /** Set when this moved sets out of another exercise ("no, incline bench"), so undo can name it. */
   movedFrom?: string;
+  /** Set when this was about a goal, not about sets that were done. "No, 10 reps" doesn't change it. */
+  goal?: { weeklyBefore?: number };
   /** Exercises this took out because the move left them empty, with their place in the workout. */
   removedRows?: { row: WorkoutExercise; index: number }[];
 }
@@ -56,10 +58,10 @@ interface Reply {
 }
 
 export type VoiceResult =
-  | ({ ok: true; workout: Workout; history: VoiceEntry[]; asking: boolean; canUndo: boolean; restSeconds: number } & Reply)
+  | ({ ok: true; workout: Workout; history: VoiceEntry[]; asking: boolean; canUndo: boolean; restSeconds: number; /** The new weekly goal, if it changed. */ weeklyGoal?: number } & Reply)
   | ({ ok: false } & Reply);
 
-export type VoiceSettings = Pick<Profile, "unit" | "defaultRestSeconds">;
+export type VoiceSettings = Pick<Profile, "unit" | "defaultRestSeconds"> & Partial<Pick<Profile, "weeklyGoal">>;
 
 /** Stops the whole sentence. `applyVoice` turns it into a message. */
 class CannotDo extends Error {}
@@ -90,6 +92,9 @@ function waitingFor(workout: Workout, entry: VoiceEntry | undefined): Asked {
   return entry.asked === "weight" && !open.some((s) => lacksWeight(row!.exerciseId, s.weightKg)) ? null : entry.asked;
 }
 
+/** The last thing said about a set. Goals are left out: they were never done. */
+const lastSets = (history: VoiceEntry[]) => history.findLast((h) => !h.goal);
+
 /** The question for a missing number. */
 const question = (asked: Asked, unit: Unit, text: VoiceText) => (asked === "weight" ? text.howManyWeight(unit) : text.howManyReps);
 
@@ -114,11 +119,11 @@ export function voiceContext(
     const n = e.sets.filter((s) => s.done).length;
     if (n > 0) sets.set(e.exerciseId, (sets.get(e.exerciseId) ?? 0) + n);
   }
-  const entry = history.filter((h) => h.workoutId === workout.id).at(-1);
+  const entry = lastSets(history.filter((h) => h.workoutId === workout.id));
   return {
     today: [...sets].slice(0, 50).map(([exercise_id, n]) => ({ exercise_id, sets: n })),
     goals: [],
-    last_command: entry ? { exercise_id: entry.last.exerciseId, sets_added: entry.last.setIds.length } : null,
+    last_command: entry && !isCustom(entry.last.exerciseId) ? { exercise_id: entry.last.exerciseId, sets_added: entry.last.setIds.length } : null,
     inko_just_asked: askedExercise && entry ? "exercise" : waitingFor(workout, entry),
     open_exercise: openExerciseId !== null && isCustom(openExerciseId) ? "custom" : openExerciseId,
     unit,
@@ -147,20 +152,120 @@ export function applyVoice(
   try {
     const [first] = actions;
     if (!first) throw new CannotDo(text.problems.not_understood);
-    if (actions.some((a) => a.type === "set_goal")) throw new CannotDo(text.goalsLater);
-    if (actions.some((a) => a.type === "get_summary")) throw new CannotDo(text.summaryLater);
 
     if (first.type === "log_sets") {
       const logs = actions.filter((a) => a.type === "log_sets");
       if (logs.length === actions.length) return log(workout, mine, logs, settings, text);
     }
     if (actions.length > 1) throw new CannotDo(text.oneChange);
+    if (first.type === "set_goal") return setGoal(workout, mine, first, settings, text);
+    // Summaries change nothing, so the voice bar answers them (history.ts).
+    if (first.type === "get_summary") throw new CannotDo(text.problems.not_understood);
     if (first.type === "fix_last") return fix(workout, mine, first, settings, text);
     return undo(workout, mine, settings.unit, text);
   } catch (e) {
     if (e instanceof CannotDo) return { ok: false, ...same(e.message) };
     throw e;
   }
+}
+
+/** "Mera goal 5 sets of squats hai" makes room for five sets. "Hafte mein 4 din" changes the weekly goal. */
+function setGoal(start: Workout, history: VoiceEntry[], action: SetGoal, settings: VoiceSettings, text: VoiceText): VoiceResult {
+  const result = { ok: true as const, asking: false, canUndo: true, restSeconds: 0 };
+  const base = { workoutId: start.id, addedRows: [], last: { exerciseId: "", exerciseRowId: "", setIds: [] }, asked: null };
+  if (action.kind === "week_days") {
+    const entry: VoiceEntry = { ...base, changes: [], goal: { weeklyBefore: settings.weeklyGoal } };
+    return { ...result, workout: start, history: [...history, entry], weeklyGoal: action.target, ...same(text.goalWeek(action.target)) };
+  }
+
+  const { name } = exerciseById(action.exercise_id);
+  const planned = start.exercises.filter((e) => e.exerciseId === action.exercise_id);
+  // Someone may have it twice in a workout. The goal is for all of it, and changes go to the last one.
+  const total = planned.flatMap((e) => e.sets.filter((s) => s.type !== "warmup"));
+  const done = total.filter((s) => s.done).length;
+  if (done >= action.target) throw new CannotDo(text.goalDone(name, done));
+  let row = planned.at(-1);
+  const isNew = !row;
+  row ??= { id: newId(), exerciseId: action.exercise_id, restSeconds: settings.defaultRestSeconds, notes: "", sets: [] };
+
+  const sets = [...row.sets];
+  const changes: SetChange[] = [];
+  const change = (index: number, before: WorkoutSet | null, after: WorkoutSet | null) =>
+    changes.push({ exerciseRowId: row!.id, setId: (before ?? after)!.id, before, after, index });
+  for (let n = total.length; n < action.target; n++) {
+    const like = sets.findLast((s) => s.type !== "warmup");
+    const added: WorkoutSet = { id: newId(), type: "normal", weightKg: null, reps: null, seconds: null, done: false, ...(like?.goal ? { goal: like.goal } : {}) };
+    change(sets.length, null, added);
+    sets.push(added);
+  }
+  for (let n = total.length; n > action.target; n--) {
+    const index = sets.findLastIndex(isFree);
+    if (index < 0) break;
+    change(index, sets[index]!, null);
+    sets.splice(index, 1);
+  }
+  const fixed = { ...row, sets };
+  const workout = isNew ? { ...start, exercises: [...start.exercises, fixed] } : replaceRow(start, fixed);
+  const entry: VoiceEntry = {
+    ...base,
+    changes,
+    addedRows: isNew ? [row.id] : [],
+    last: { exerciseId: action.exercise_id, exerciseRowId: row.id, setIds: [] },
+    goal: {},
+  };
+  return { ...result, workout, history: [...history, entry], ...same(text.goalSets(name, action.target)) };
+}
+
+/**
+ * "Same again": the last finished set once more, with the same weight and reps.
+ *
+ * Which exercise: the one on the screen, or if nothing is done there yet, the last one
+ * said by voice. The page turns by itself after the last planned set, and "same again"
+ * then still means that one. Then the one before the page, for people who tapped.
+ *
+ * It copies the numbers itself instead of using `log`, so it also works for the person's
+ * own exercises and for times.
+ *
+ * @param openExerciseId the exercise on the screen, or null on the last page
+ */
+export function repeatLast(start: Workout, history: VoiceEntry[], openExerciseId: string | null, { unit }: VoiceSettings, lang: ReplyLang = "en"): VoiceResult {
+  const text = VOICE_TEXT[lang];
+  const mine = history.filter((h) => h.workoutId === start.id);
+  const lastDone = (e: WorkoutExercise | undefined) => e?.sets.findLast((s) => s.done);
+  const page = start.exercises.findIndex((e) => e.exerciseId === openExerciseId);
+  const before = page < 0 ? start.exercises : start.exercises.slice(0, page);
+  const row = [
+    start.exercises[page],
+    start.exercises.find((e) => e.id === lastSets(mine)?.last.exerciseRowId),
+    ...[...before].reverse(),
+  ].find((e) => lastDone(e));
+  const model = lastDone(row);
+  if (!row || !model) return { ok: false, ...same(text.nothingToRepeat) };
+
+  const sets = [...row.sets];
+  const free = sets.findIndex(isFree);
+  const index = free < 0 ? sets.length : free;
+  const old = sets[free] ?? null;
+  const { weightKg, reps, seconds } = model;
+  const added: WorkoutSet = { ...(old ?? { id: newId(), type: model.type }), weightKg, reps, seconds, done: true };
+  sets[index] = added;
+  const filled = { ...row, sets };
+  const entry: VoiceEntry = {
+    workoutId: start.id,
+    changes: [{ exerciseRowId: row.id, setId: added.id, before: old, after: added, index }],
+    addedRows: [],
+    last: { exerciseId: row.exerciseId, exerciseRowId: row.id, setIds: [added.id] },
+    asked: null,
+  };
+  return {
+    ok: true,
+    workout: replaceRow(start, filled),
+    history: [...history, entry],
+    ...describe(filled, [added.id], unit, text),
+    asking: false,
+    canUndo: true,
+    restSeconds: row.restSeconds,
+  };
 }
 
 function replaceRow(workout: Workout, row: WorkoutExercise): Workout {
@@ -261,7 +366,7 @@ function isFree(s: WorkoutSet): boolean {
  */
 function describe(row: WorkoutExercise, setIds: string[], unit: Unit, reply: VoiceText, asked: Asked = null): Reply {
   const sets = row.sets.filter((s) => setIds.includes(s.id));
-  const reps = (s: WorkoutSet) => plural(s.reps ?? 0, "rep");
+  const reps = (s: WorkoutSet) => (s.reps === null && s.seconds !== null ? formatSeconds(s.seconds) : plural(s.reps ?? 0, "rep"));
   return {
     message: summarise(row, sets, reply, (s) => {
       const weight = s.weightKg === null ? "" : formatWeight(s.weightKg, unit);
@@ -289,7 +394,7 @@ function summarise(row: WorkoutExercise, sets: WorkoutSet[], reply: VoiceText, d
 
 function fix(start: Workout, history: VoiceEntry[], action: FixLast, settings: VoiceSettings, text: VoiceText): VoiceResult {
   const { unit } = settings;
-  const entry = history.at(-1);
+  const entry = lastSets(history);
   const row = start.exercises.find((e) => e.id === entry?.last.exerciseRowId);
   // Sets the person deleted by hand since then are simply left out.
   const existing = row?.sets.filter((s) => entry!.last.setIds.includes(s.id)) ?? [];
@@ -441,6 +546,10 @@ function move(
 function undo(start: Workout, history: VoiceEntry[], unit: Unit, text: VoiceText): VoiceResult {
   const entry = history.at(-1);
   if (!entry) throw new CannotDo(text.nothingToUndo);
+  if (entry.goal?.weeklyBefore !== undefined) {
+    const left = history.slice(0, -1);
+    return { ok: true, workout: start, history: left, ...same(`${text.putBack}.`), asking: false, canUndo: left.length > 0, restSeconds: 0, weeklyGoal: entry.goal.weeklyBefore };
+  }
   let exercises = [...start.exercises];
   // First the exercises a move took out, so their sets have somewhere to go.
   for (const { row, index } of entry.removedRows ?? []) exercises.splice(index, 0, row);
@@ -460,15 +569,15 @@ function undo(start: Workout, history: VoiceEntry[], unit: Unit, text: VoiceText
   const rest = history.slice(0, -1);
   const name = exerciseById(entry.movedFrom ?? entry.last.exerciseId).name;
   // Undoing a correction leaves the set there, so "removed" would be untrue.
-  const stillThere = entry.movedFrom !== undefined || exercises.some((e) => e.sets.some((s) => s.done && entry.last.setIds.includes(s.id)));
+  const stillThere = entry.movedFrom !== undefined || entry.goal !== undefined || exercises.some((e) => e.sets.some((s) => s.done && entry.last.setIds.includes(s.id)));
   // The sentence before may have left a set waiting for a number. Say so, because
   // the next number the person says goes there.
-  const waiting = waitingFor({ ...start, exercises }, rest.at(-1));
+  const waiting = waitingFor({ ...start, exercises }, lastSets(rest));
   return {
     ok: true,
     workout: { ...start, exercises },
     history: rest,
-    ...same(`${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(rest.at(-1)!.last.exerciseId).name}: ${question(waiting, unit, text)}` : ""}`),
+    ...same(`${stillThere ? text.putBack : text.removed}: ${name}.${waiting ? ` ${exerciseById(lastSets(rest)!.last.exerciseId).name}: ${question(waiting, unit, text)}` : ""}`),
     asking: waiting !== null,
     canUndo: rest.length > 0,
     restSeconds: 0,
@@ -482,7 +591,7 @@ export function undoVoice(workout: Workout, history: VoiceEntry[], lang: ReplyLa
 
 /** Asks Inko to stop listening, in hands-free mode. */
 const STOP_WORDS =
-  /\bstop (listening|hands.?free|inko)\b|hands.?free (off|बंद|ఆపు|ఆఫ్|நிறுத்து|ஆஃப்|ನಿಲ್ಲಿಸು|ಆಫ್|നിർത്ത|ഓഫ്|বন্ধ|ઑફ|બંધ|ਬੰਦ|ବନ୍ଦ)|सुनना बंद|ऐकणं बंद|ऐकणे बंद|వినడం ఆపు|கேட்பதை நிறுத்து|கேட்கிறதை நிறுத்து|ಕೇಳೋದು ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|കേൾക്കുന്നത് നിർത്ത|শোনা বন্ধ|સાંભળવાનું બંધ|ਸੁਣਨਾ ਬੰਦ|ଶୁଣିବା ବନ୍ଦ/i;
+  /\bstop (listening|hands.?free|inko)\b|hands.?free (off|बंद|ఆపు|ఆఫ్|நிறுத்து|ஆஃப்|ನಿಲ್ಲಿಸು|ಆಫ್|നിർത്ത|ഓഫ്|বন্ধ|অফ|ઑફ|અફ|બંધ|ਬੰਦ|ਆਫ|ବନ୍ଦ|ଅଫ୍)|सुनना बंद|ऐकणं बंद|ऐकणे बंद|వినడం ఆపు|கேட்பதை நிறுத்து|கேட்கிறதை நிறுத்து|ಕೇಳೋದು ನಿಲ್ಲಿಸು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|കേൾക്കുന്നത് നിർത്ത|শোনা বন্ধ|સાંભળવાનું બંધ|ਸੁਣਨਾ ਬੰਦ|ଶୁଣିବା ବନ୍ଦ/i;
 export const wantsToStop = (transcript: string) => STOP_WORDS.test(transcript);
 
 /**

@@ -9,6 +9,8 @@
  */
 import { AppState } from "react-native";
 import { useStore } from "../store";
+import { dayColumns, noTableYet } from "./dayLog";
+import { deleteAllPhotos, deletePost, PostRefused, savePost } from "./posts";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
 import type { Routine, SyncOp, Workout } from "./types";
 
@@ -111,6 +113,22 @@ async function send(op: SyncOp, userId: string): Promise<void> {
   } else if (op.kind === "workout") {
     const w = state.workouts.find((x) => x.id === op.id);
     check(w ? await db.rpc("save_workout", { p: workoutPayload(w) }) : await db.from("workouts").delete().eq("id", op.id));
+  } else if (op.kind === "day") {
+    const day = state.days.find((d) => d.id === op.id);
+    const result =
+      day
+        ? await db.from("day_logs").upsert({ user_id: userId, day: day.id, ...dayColumns(day), updated_at: new Date().toISOString() })
+        : await db.from("day_logs").delete().eq("user_id", userId).eq("day", op.id);
+    // It waits in the queue, and everything else is still sent.
+    if (noTableYet(result.error)) throw new Refused("Body and food aren't set up online yet.");
+    check(result);
+  } else if (op.kind === "post") {
+    const post = state.posts.find((p) => p.workoutId === op.id);
+    try {
+      await (post ? savePost(db, userId, post) : deletePost(db, userId, op.id));
+    } catch (e) {
+      throw e instanceof PostRefused ? new Refused(e.message) : e;
+    }
   } else {
     const r = state.routines.find((x) => x.id === op.id);
     check(r ? await db.rpc("save_routine", { p: routinePayload(r) }) : await db.from("routines").delete().eq("id", op.id));
@@ -206,19 +224,16 @@ export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Deletes this person's copy in Supabase. Their exercises and sets go with it,
- * and they leave their spaces.
+ * Deletes the signed-in person from Supabase: their email and login, their
+ * workouts, routines, profile, posts and photos, and their place in spaces. Guests too.
  *
- * @throws if Supabase can't be reached or refuses
+ * @throws if Supabase can't be reached or refuses. Nothing is deleted then.
  */
-export async function deleteCloudCopy(userId: string): Promise<void> {
-  const left = await supabase!.rpc("leave_all_spaces");
-  // PGRST202: this project doesn't have spaces yet, so there is nothing to leave.
-  if (left.error && left.error.code !== "PGRST202") throw new Error(left.error.message);
-  for (const [table, column] of [["workouts", "user_id"], ["routines", "user_id"], ["profiles", "id"]] as const) {
-    const { error } = await supabase!.from(table).delete().eq(column, userId);
-    if (error) throw new Error(error.message);
-  }
+export async function deleteCloudAccount(userId: string): Promise<void> {
+  // Photos are files, which the database can't delete, and nobody could once the person is gone.
+  await deleteAllPhotos(supabase!, userId);
+  const { error } = await supabase!.rpc("delete_my_account");
+  if (error) throw new Error(error.message);
 }
 
 /** Starts background syncing. Returns a function that stops it. */

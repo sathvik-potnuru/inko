@@ -7,6 +7,7 @@ import {
   previousSets,
   suggestExercises,
   suggestNext,
+  streakHint,
   weekStreak,
   workoutPRs,
   workoutVolume,
@@ -66,6 +67,12 @@ describe("days and weeks", () => {
     expect(weekStreak(ws, 2, new Date(2026, 11, 24, 12))).toBe(2);
     expect(weekStreak([...ws, workout(at(24), "deadlift", [[100, 5]])], 2, new Date(2026, 11, 24, 21))).toBe(3);
   });
+});
+
+it("says how to start a streak only when there is none", () => {
+  expect(streakHint(0, 1, 4)).toBe("3 more days to start a streak");
+  expect(streakHint(0, 3, 4)).toBe("1 more day to start a streak");
+  expect(streakHint(2, 0, 4)).toBeNull();
 });
 
 describe("numbers", () => {

@@ -1,9 +1,10 @@
 /** Reading a workout plan. Sarvam is replaced, so this checks our side only. */
 import { EXERCISES, MAX_PLAN_PAGES } from "@inko/shared";
+import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import app from "../src/index";
-import { takeOne, type DailyLimits, type VoiceUse } from "../src/limits";
+import { takeOne, takeShared, type DailyLimits, type VoiceUse } from "../src/limits";
 
 // Real tokens are tested in access.test.ts.
 vi.mock("../src/auth", () => ({ checkToken: async (header?: string) => (header === "Bearer asha" ? "asha" : null) }));
@@ -14,6 +15,9 @@ const pdf = async (pages: number) => {
   for (let i = 0; i < pages; i++) doc.addPage();
   return new Uint8Array(await doc.save());
 };
+
+const word = (breaks: number) =>
+  zipSync({ "word/document.xml": strToU8(`<w:document><w:body><w:p><w:t>Bench 4 x 8</w:t></w:p>${'<w:br w:type="page"/>'.repeat(breaks)}</w:body></w:document>`) }) as Uint8Array<ArrayBuffer>;
 
 const DAY = {
   label: "Push",
@@ -98,7 +102,18 @@ it("reads a short PDF, and refuses a long one before it costs anything", async (
   expect(calls).toHaveLength(before);
 });
 
+it("reads a Word file, and refuses a long one before it costs anything", async () => {
+  const calls = stubSarvam();
+  expect((await send(word(2))).status).toBe(200);
+  const file = (calls[0]!.init.body as FormData).get("file") as File;
+  expect([file.name, file.type]).toEqual(["plan.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
+  const before = calls.length;
+  expect(await send(word(MAX_PLAN_PAGES))).toEqual({ status: 413, body: { error: { code: "too_long" } } });
+  expect(calls).toHaveLength(before);
+});
+
 it.each([
+  ["a ZIP that isn't a Word file", zipSync({ "a.txt": strToU8("hi") }) as Uint8Array<ArrayBuffer>, 415, "bad_file"],
   ["something else", new TextEncoder().encode("<html>"), 415, "bad_file"],
   ["a broken PDF", new TextEncoder().encode("%PDF-1.7 broken"), 415, "bad_file"],
   ["an empty file", new Uint8Array(), 415, "bad_file"],
@@ -160,14 +175,20 @@ it("needs a login", async () => {
 it("has its own daily limit, which a wrong file doesn't use up", async () => {
   const calls = stubSarvam();
   const counts = new Map<string, number>();
-  const take = async (use: VoiceUse, userId: string, limits: DailyLimits) =>
-    takeOne({ get: (k) => counts.get(k) ?? 0, set: (k, n) => void counts.set(k, n) }, use, userId, limits);
-  const env = { DAILY_USE: { getByName: () => ({ take }) }, USER_PLAN_LIMIT: "1", TOTAL_PLAN_LIMIT: "5", USER_DAILY_LIMIT: "0" };
+  const take = async (use: VoiceUse, userId: string, limits: DailyLimits, cost: number) =>
+    takeOne({ get: (k) => counts.get(k) ?? 0, set: (k, n) => void counts.set(k, n) }, use, userId, limits, cost);
+  const month = new Map<string, number>();
+  const takeMonth = async (use: VoiceUse, limit: number) =>
+    takeShared({ get: (k) => month.get(k) ?? 0, set: (k, n) => void month.set(k, n) }, use, limit);
+  const env = { DAILY_USE: { getByName: () => ({ take, takeMonth }) }, MONTHLY_PLAN_LIMIT: "2", TOTAL_DAILY_CREDITS: "300", USER_PLAN_LIMIT: "1", TOTAL_PLAN_LIMIT: "5", USER_DAILY_LIMIT: "0" };
   expect((await send(new TextEncoder().encode("<html>"), env, "Bearer asha")).status).toBe(415);
   expect((await send(JPEG, env, "Bearer asha")).status).toBe(200);
   const before = calls.length;
   expect(await send(JPEG, env, "Bearer asha")).toEqual({ status: 429, body: { error: { code: "daily_limit" } } });
   expect(calls).toHaveLength(before);
+  // The month's limit holds even when the person has uploads left today.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  expect((await send(JPEG, { ...env, MONTHLY_PLAN_LIMIT: "1", USER_PLAN_LIMIT: "3" }, "Bearer asha")).status).toBe(429);
   // Without the setting, nobody can use it.
   expect((await send(JPEG, { ...env, USER_PLAN_LIMIT: undefined }, "Bearer asha")).status).toBe(429);
 });

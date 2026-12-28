@@ -6,6 +6,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { Platform, Share } from "react-native";
 import { create } from "zustand";
+import { forgetPhotos, loadPosts, type SharedPost } from "./posts";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
 import { flush } from "./sync";
 
@@ -43,6 +44,20 @@ export interface SpaceWorkout {
   started_at: string;
   ended_at: string;
   exercises: { exercise_id: string; custom_name: string | null; sets: number; volume_kg: number; best: BestSet }[];
+  /** What the person added to it, if anything. */
+  post?: SharedPost;
+}
+
+/** One person's week in a space. Days, never weights. */
+export interface BoardRow {
+  id: string;
+  place: number;
+  name: string;
+  me: boolean;
+  days: number;
+  goal: number;
+  /** Weeks in a row that met the goal. */
+  streak: number;
 }
 
 /** False until Supabase keys are set. Workouts can't reach another phone without it. */
@@ -92,6 +107,7 @@ let person = 0;
 
 export function forgetSpaces(): void {
   person++;
+  forgetPhotos();
   useSpaces.setState({ list: null, problem: null });
 }
 
@@ -130,7 +146,14 @@ export const removeMember = (space: string, user: string) => change<void>("remov
 export const renewInvite = (space: string) => change<void>("renew_invite", { p_space: space });
 
 /** @param space one space, or null for all of them. @param before the last workout's `ended_at`, for older ones */
-export const loadFeed = (space: string | null, before: string | null = null) => call<SpaceWorkout[]>("spaces_feed", { p_space: space, p_before: before });
+export async function loadFeed(space: string | null, before: string | null = null): Promise<SpaceWorkout[]> {
+  const workouts = await call<SpaceWorkout[]>("spaces_feed", { p_space: space, p_before: before });
+  const posts = await loadPosts(supabase!, workouts.map((w) => w.workout_id));
+  return workouts.map((w) => ({ ...w, post: posts.get(w.workout_id) }));
+}
+
+/** Who kept to their own goal this week, best first. */
+export const loadBoard = (space: string) => call<BoardRow[]>("space_board", { p_space: space });
 
 /** Takes a guest out of their spaces after they signed in to an account. If it fails, signing in still worked. */
 export async function leaveSpacesAsGuest(client: SupabaseClient, guest: Session): Promise<void> {

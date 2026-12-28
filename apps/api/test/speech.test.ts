@@ -27,9 +27,9 @@ it.each([
   ["te", "male", "te-IN", "charan_te_companion"],
   ["te", "female", "te-IN", "sravani_te_companion"],
   ["ta", "male", "ta-IN", "arun_ta_customer"],
+  ["bn", "male", "bn-IN", "bimal_bn_suspense"],
   ["pa", "female", "pa-IN", "aparna_hi_customer"],
-  // The app says "or", but Sarvam says "od".
-  ["or", "female", "od-IN", "subhashree_or_customer"],
+  ["or", "female", "od-IN", "ipsita_or_customer"],
 ])("reads a reply aloud in %s with a %s voice", async (lang, voice, language_code, speaker) => {
   const sarvam = stubSarvam(() => new Response("mp3 bytes"));
   const response = await send({ text: " Bench, 60 kilos, 8 reps. ", lang, voice });
@@ -52,7 +52,7 @@ it.each([
   ["no text", { lang: "en", voice: "male" }],
   ["empty text", { text: "  ", lang: "en", voice: "male" }],
   ["very long text", { text: "a".repeat(MAX_SPEECH_LENGTH + 1), lang: "en", voice: "male" }],
-  ["a language Inko doesn't answer in", { text: "Hello", lang: "ur", voice: "male" }],
+  ["a language Inko doesn't answer in", { text: "Hello", lang: "fr", voice: "male" }],
   ["an unknown voice", { text: "Hello", lang: "en", voice: "shubh_hi_customer" }],
   ["something that isn't JSON", "hello"],
 ])("refuses %s before spending credits", async (_name, body) => {

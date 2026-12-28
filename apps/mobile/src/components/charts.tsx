@@ -171,8 +171,8 @@ export function LineChart({ points, height = 140, format }: { points: number[]; 
   );
 }
 
-/** A plain line with a green dot on the latest point. No axes: the number above it says the rest. */
-export function Sparkline({ points, height = 72 }: { points: number[]; height?: number }) {
+/** A plain line with a dot on the latest point: green, or `plain` for numbers that aren't good or bad, like body weight. No axes: the number above it says the rest. */
+export function Sparkline({ points, height = 72, plain }: { points: number[]; height?: number; plain?: boolean }) {
   const { width, onLayout } = useWidth();
   const min = Math.min(...points);
   const span = Math.max(...points) - min;
@@ -191,7 +191,7 @@ export function Sparkline({ points, height = 72 }: { points: number[]; height?: 
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-          <Circle cx={x(points.length - 1)} cy={y(points.at(-1)!)} r={6} fill={colors.success} />
+          <Circle cx={x(points.length - 1)} cy={y(points.at(-1)!)} r={6} fill={plain ? colors.accent : colors.success} />
         </Svg>
       ) : null}
     </View>

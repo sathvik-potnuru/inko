@@ -11,7 +11,7 @@ vi.mock("../src/lib/id", () => ({ newId: () => "id" }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 vi.mock("expo-constants", () => ({ default: {} }));
 process.env.EXPO_PUBLIC_API_URL = "https://api.example/";
-const { fetchSpeech, sendClip, sendPlan } = await import("../src/lib/voiceApi");
+const { fetchSpeech, sendClip, sendMeal, sendPhoto, sendPlan, sendRoutine } = await import("../src/lib/voiceApi");
 
 const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null, open_exercise: null, unit: "kg" as const };
 const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -87,4 +87,15 @@ it("sends a plan's file, and passes on why it couldn't be read", async () => {
   expect(server.mock.calls[0]![0]).toBe("https://api.example/v1/plans");
   expect(((server.mock.calls[0]![1].body as FormData).get("file") as File).name).toBe("plan.pdf");
   expect(await sendPlan(new Blob(["plan"]), "jpg", never)).toEqual({ ok: false, code: "no_plan" });
+});
+
+it("sends photos, meals and routines, and passes on what was heard", async () => {
+  const cancel = new AbortController().signal;
+  server.mockResolvedValueOnce(Response.json({ items: [] })).mockResolvedValueOnce(Response.json({ items: [] })).mockResolvedValueOnce(Response.json({ error: { code: "not_found" }, heard: "hello" }, { status: 422 }));
+  expect(await sendPhoto("meal", "photo", cancel)).toEqual({ ok: true, result: { items: [] } });
+  await sendMeal({ clip: "clip" }, cancel);
+  expect(await sendRoutine({ text: "hello" }, "lb", cancel)).toEqual({ ok: false, code: "not_found", heard: "hello" });
+  expect(server.mock.calls.map(([url]) => url.split("/v1/")[1])).toEqual(["photos", "meals", "routines"]);
+  const [photo, meal, routine] = server.mock.calls.map(([, init]) => init.body as FormData);
+  expect([photo!.get("about"), meal!.has("audio"), routine!.get("text"), routine!.get("unit")]).toEqual(["meal", true, "hello", "lb"]);
 });

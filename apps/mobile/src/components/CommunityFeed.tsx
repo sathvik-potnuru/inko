@@ -101,7 +101,7 @@ function SpacesFeed({ spaces }: { spaces: Space[] }) {
   const items = [
     // A post shows the same workout with its photos, so it takes the workout's place.
     ...(feed.items ?? []).filter((w) => !posted.has(w.workout_id)).map((w) => ({ at: Date.parse(w.ended_at), view: <MemberWorkout key={w.workout_id} workout={w} spaces={spaces} /> })),
-    ...own.filter((p) => !oldest || Date.parse(p.createdAt) >= Date.parse(oldest)).map((p) => ({ at: Date.parse(p.createdAt), view: <MyPost key={p.id} post={p} /> })),
+    ...own.filter((p) => !oldest || Date.parse(p.createdAt) >= Date.parse(oldest)).map((p) => ({ at: Date.parse(p.createdAt), view: <MyPost key={p.id} post={p} shared={!!feed.items?.find((w) => w.workout_id === p.workoutId)?.post} /> })),
   ].sort((a, b) => b.at - a.at);
   return (
     <View>
@@ -201,7 +201,9 @@ function Post({ post }: { post: FeedPost }) {
 }
 
 /** One of the person's own workouts. The numbers come from the workout itself, so they always match it. */
-function MyPost({ post }: { post: OwnPost }) {
+/** @param shared it's in Supabase, so the people in the person's spaces see it */
+function MyPost({ post, shared = false }: { post: OwnPost; shared?: boolean }) {
+  const waiting = useStore((s) => spacesAvailable && s.syncQueue.some((o) => o.kind === "post" && o.id === post.workoutId));
   const router = useRouter();
   const unit = useStore((s) => s.profile.unit);
   const name = useStore((s) => s.profile.name);
@@ -219,12 +221,12 @@ function MyPost({ post }: { post: OwnPost }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.name}>{name || "You"}</Text>
-          <Text style={s.when}>{timeAgo(post.createdAt)} · Only on this device</Text>
+          <Text style={s.when}>{timeAgo(post.createdAt)} · {shared ? "Shared in your spaces" : waiting ? "Waiting to upload" : "Only you see it"}</Text>
         </View>
         <IconButton
           name="trash-outline"
           label="Remove post"
-          onPress={() => confirm("Remove this post?", "Its photos are deleted from Inko. The workout stays.", "Remove", () => useStore.getState().removePost(post.id))}
+          onPress={() => confirm("Remove this post?", "Its photos are deleted from Inko, also in your spaces. The workout stays.", "Remove", () => useStore.getState().removePost(post.id))}
         />
       </View>
       <PostPhotos photos={post.photos} />

@@ -387,7 +387,7 @@ The last line gives Inko a female voice. Choose the voice first, then match the 
 
 ## Limits
 
-- 60 commands per person per day, and 1,500 for everyone together (about ₹300).
+- 25 commands per person per day, and 1,500 for everyone together (about ₹300).
 - 2 buddy calls per person per day, and 20 for everyone together (at least ₹70).
 - Both totals can be changed without a new release. On judging day, set them from the credits left.
 

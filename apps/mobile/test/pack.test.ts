@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { pack } from "../src/lib/pack";
+import { pack, zoomFor } from "../src/lib/pack";
 
 const h = (...heights: number[]) => heights.map((height) => ({ height }));
 
@@ -31,6 +31,26 @@ it("starts a full card below every column, with no gap above it", () => {
     { column: 0, top: 150, height: 30 },
   ]);
   expect(height).toBe(180);
+});
+
+it("reaches the given height, and gives more of the space to cards that grow more", () => {
+  const { places, height } = pack([{ height: 100, grow: 2 }, { height: 60 }, { height: 20 }], 2, 10, 150);
+  expect(places).toEqual([
+    { column: 0, top: 0, height: 150 },
+    { column: 1, top: 0, height: 90 },
+    { column: 1, top: 100, height: 50 },
+  ]);
+  expect(height).toBe(150);
+  const one = pack([{ height: 50, grow: 2 }, { height: 20 }], 1, 10, 110);
+  expect(one.places.map((p) => [p.top, p.height])).toEqual([[0, 70], [80, 30]]);
+  expect(pack(h(100), 1, 10, 40).height).toBe(100);
+});
+
+it("enlarges the board on large screens only, and not without limit", () => {
+  expect(zoomFor(1078, 594)).toBe(1);
+  expect(zoomFor(1375, 1200)).toBe(1.25);
+  expect(zoomFor(1375, 748)).toBeCloseTo(1.1);
+  expect(zoomFor(4000, 3000)).toBe(1.5);
 });
 
 it("is a plain list in one column, and works with few cards or none", () => {

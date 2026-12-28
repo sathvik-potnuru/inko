@@ -18,7 +18,8 @@ export type SarvamErrorCode =
   | "sarvam_busy"
   | "voice_unavailable"
   | "bad_file"
-  | "no_plan";
+  | "no_plan"
+  | "not_found";
 
 /** A failure the caller can act on by checking `code`, not by reading text. */
 export class SarvamError extends Error {

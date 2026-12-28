@@ -1,6 +1,6 @@
 import type { CommandErrorCode } from "./commands";
 
-/** What the server sends back after reading a workout plan from a photo or PDF. */
+/** What the server sends back after reading a workout plan from a photo, PDF or Word file. */
 
 /** One line of the plan. Anything the page doesn't say is null, never guessed. */
 export interface PlanLine {
@@ -32,7 +32,7 @@ export interface PlanResult {
 
 export type PlanErrorCode =
   | CommandErrorCode
-  | "bad_file" // not a PDF, JPEG or PNG, or it can't be opened
+  | "bad_file" // not a PDF, Word file, JPEG or PNG, or it can't be opened
   | "no_plan"; // it was read, but has no exercises
 
 export interface PlanError {

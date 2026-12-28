@@ -23,7 +23,7 @@ export interface ControlTools {
  * @param text the replies in the person's language
  * @returns what to show and say. `ok` is false if there was nothing to do
  */
-export function applyControl(control: Control, tools: ControlTools, text: VoiceText): { ok: boolean; message: string } {
+export function applyControl(control: Extract<Control, { type: "rest" | "go" }>, tools: ControlTools, text: VoiceText): { ok: boolean; message: string } {
   if (control.type === "go") {
     const name = tools.go(control.to);
     if (name !== null) return { ok: true, message: `${name}.` };

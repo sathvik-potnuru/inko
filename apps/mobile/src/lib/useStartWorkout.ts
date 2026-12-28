@@ -11,16 +11,18 @@ interface Start {
   planDayId?: string;
   /** Opens it already listening. */
   listen?: Listen;
+  /** Set when the routine's exercises that load an injury are left out. */
+  skipInjured?: "1";
 }
 
 /** Starts the workout and opens it, or opens the one that's already going. */
 export function useOpenWorkout() {
   const router = useRouter();
-  return ({ routineId, planDayId, listen, replace }: Start & { /** Takes the place of this page. */ replace?: boolean }) => {
+  return ({ routineId, planDayId, listen, skipInjured, replace }: Start & { /** Takes the place of this page. */ replace?: boolean }) => {
     unlockSpeaker(); // Hands-free may start by itself, and browsers allow sound only after a tap.
     const { active, startWorkout, startPlanDay } = useStore.getState();
     if (planDayId) startPlanDay(planDayId);
-    else if (!active) startWorkout(routineId);
+    else if (!active) startWorkout(routineId, skipInjured === "1");
     const to = { pathname: "/workout", params: listen ? { listen } : {} } as const;
     if (replace) router.replace(to);
     else router.push(to);
@@ -45,12 +47,13 @@ function useAskWarmup() {
 /** Starts a workout (empty or from a routine) and opens it. Asks first if one is already going. */
 export function useStartWorkout() {
   const ask = useAskWarmup();
-  return (routineId?: string) => {
+  return (routineId?: string, skip = false) => {
+    const start: Start = { routineId, ...(skip && { skipInjured: "1" }) };
     const { active, discardWorkout } = useStore.getState();
-    if (!active) return ask({ routineId });
+    if (!active) return ask(start);
     confirm("A workout is already going", `Discard "${active.name}" and start a new one?`, "Discard and start", () => {
       discardWorkout();
-      ask({ routineId });
+      ask(start);
     });
   };
 }
