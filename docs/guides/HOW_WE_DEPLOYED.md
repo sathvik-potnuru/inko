@@ -13,6 +13,10 @@ copy, follow [LAUNCH.md](../../LAUNCH.md) instead.
 
 People only need the web app's link.
 
+There is also a **test site**, for trying a branch before it goes live:
+https://staging.inko-gym.pages.dev, with the voice server `inko-api-staging`. See
+[Trying a branch before it goes live](#trying-a-branch-before-it-goes-live).
+
 ```mermaid
 flowchart LR
   P[Phone or browser] -->|opens the link| W[Web app<br/>Cloudflare Pages]
@@ -48,7 +52,7 @@ Cloudflare, so the Sarvam key never reaches the app.
 5. Added the Sarvam key as a secret. Cloudflare doesn't show it again:
 
    ```bash
-   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
+   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc --env ""
    ```
 
 6. Put the server's address in `apps/mobile/.env` as `EXPO_PUBLIC_API_URL`.
@@ -81,7 +85,7 @@ Once automatic deployment is set up, use them only if GitHub Actions is down.
 
 [deploy.yml](../../.github/workflows/deploy.yml) runs on GitHub Actions. A pull request gets
 the type checks and tests. When `main` changes, it runs them again, then deploys the voice
-server and the web app, and checks that both answer. If a test fails, nothing is deployed.
+server and the web app, and checks that both answer. `staging` does the same for the test site. If a test fails, nothing is deployed.
 
 It needs these once, in GitHub under **Settings → Secrets and variables → Actions**:
 
@@ -95,6 +99,40 @@ It needs these once, in GitHub under **Settings → Secrets and variables → Ac
 
 The Sarvam key isn't needed: it stays on Cloudflare. **Database changes aren't automatic.**
 Run a new file from `supabase/migrations` in Supabase before merging the code that needs it.
+
+## Trying a branch before it goes live
+
+```mermaid
+flowchart LR
+  F[Your branch] -->|merge| S[staging] -->|automatic| T[Test site]
+  T -->|friends say it works| P[Pull request from your branch] -->|merge| M[main] -->|automatic| L[Live site]
+```
+
+1. Merge your branch into `staging` and push. In about two and a half minutes it's on
+   https://staging.inko-gym.pages.dev:
+
+   ```bash
+   git switch staging && git pull && git merge your-branch && git push
+   ```
+
+2. Share the link. Anyone who has it can open it.
+3. When it works, open a pull request from **your branch** to `main`, not from `staging`.
+   `staging` can hold other people's unfinished work.
+
+| | Live site | Test site |
+|---|---|---|
+| Voice commands a day, for everyone | 1,500 | 200 |
+| Plan files a day, for everyone | 50 | 10 |
+| Sarvam credits, Supabase accounts and workouts | Shared | Shared |
+
+- **Test workouts are saved in the real database.** Don't try a risky database change there.
+- The test site's voice server needs its own copy of the Sarvam key, once:
+
+  ```bash
+  npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc --env staging
+  ```
+
+- The live command names the live server too: add `--env ""` when you change its key.
 
 ## Problems we found and fixed
 

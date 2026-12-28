@@ -50,6 +50,7 @@
     "export:web": "expo export -p web",
     "test": "vitest run",
     "deploy:web": "expo export -p web && wrangler pages deploy dist --project-name inko-gym --branch main",
+    "deploy:web:staging": "expo export -p web && wrangler pages deploy dist --project-name inko-gym --branch staging",
     "build:apk": "eas build --platform android --profile preview"
   },
   "private": true
