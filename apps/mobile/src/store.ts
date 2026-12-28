@@ -1,6 +1,6 @@
 /**
  * The app's single store: what the screens read and change. src/db/persist.ts
- * loads it from the phone's SQLite database at start and writes every change
+ * loads it from the device's database at start and writes every change
  * back. Each change to a workout, routine or profile also goes into
  * `syncQueue`, which src/lib/sync.ts sends to Supabase in the background. It
  * also brings in what other devices changed.

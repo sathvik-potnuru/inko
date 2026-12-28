@@ -110,6 +110,11 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
 | On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
 | A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
+| A second browser tab showed "Couldn't open Inko's data", because SQLite in a browser gives its file to one tab | The website uses IndexedDB now. A set added in one tab shows in the other, and a workout finished with two tabs open was uploaded once |
+| Changing the storage could lose what's only in the browser, such as a workout in progress | The data is copied, read back and compared before it's used, and the old file stays as a spare. In a real browser 2 workouts, one in progress, an injury and the profile all came over |
+| A tab that waited while another tab changed account would have sent the last person's changes with the next person's login (found by a test) | It stops and loads again. The database also refuses anything the last person's tab still tries to save |
+| Tests with two "tabs" passed although both shared the same code, because `vi.resetModules()` keeps mocked files | The files are mocked again for each tab, and a test checks that they're separate |
+| 14 database tests failed while the website was being built at the same time | The computer was busy. Alone, all 553 passed |
 
 ### Login and protecting our Sarvam credits
 
@@ -168,8 +173,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   it isn't sure, so nothing wrong was saved.
 - **Login on Android.** Login works on our real Supabase project in a browser and on an
   iPhone with Expo Go (27 Dec 2026). We still need to test it on an Android phone.
-- **Only one browser tab works at a time.** A second tab shows "Couldn't open Inko's data",
-  because the browser gives our database file to one tab. Closing the other tab fixes it.
+- **The last tap before a reload.** A workout in progress is saved 0.3 seconds after a tap. A set
+  added 0.02 seconds before a reload was lost, in the old website and in the new one.
+- **The website's new storage in Safari and Firefox.** We tested it in a Chromium browser only.
 - **Emails aren't confirmed yet.** "Confirm email" is off, because Supabase's own email
   service only writes to our team. Someone could sign up with an email that isn't theirs.
   The fix is our own email service, which "forgot password" needs too. Once the real owner

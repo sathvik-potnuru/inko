@@ -16,6 +16,7 @@ import { useStore, type StoreData } from "../store";
 import { dayFromRow, noTableYet } from "./dayLog";
 import { downloadProfile, LOG_COLUMNS, PAGE, ROUTINE_COLUMNS, routineFromRow, WORKOUT_COLUMNS, workoutFromRow, type LogRow, type RoutineRow, type WorkoutRow } from "./download";
 import { joinExercises, type CustomExercise } from "./exercises";
+import { freshen } from "./tabs";
 import type { DayLog, Profile, Routine, Workout } from "./types";
 
 type Kind = "workout" | "routine" | "day";
@@ -94,6 +95,7 @@ export async function pull(db: SupabaseClient): Promise<void> {
     getChanged<LogRow, DayLog>(db, "day_logs", "day", LOG_COLUMNS, days ? wanted("day", days, s.days) : [], dayFromRow),
   ]);
 
+  await freshen(); // Another tab may have too.
   // Merged with what the store holds now, because the person may have changed something meanwhile.
   useStore.setState((now) =>
     applyChanges(now, {

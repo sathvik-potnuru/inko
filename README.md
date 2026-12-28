@@ -15,7 +15,7 @@ Nothing you do there is saved. Exit takes you to the welcome page to start your 
 **App:** the touch version runs on web and is made for Android too. It covers
 workouts with sets, ticks and a rest timer, routines, the exercise library,
 workout summaries with PRs, exercise history with charts, a calendar and stats.
-Data is kept in SQLite on the phone and copied to Supabase when online, once
+Data is kept on the device (SQLite in the app, IndexedDB on the website) and copied to Supabase when online, once
 Supabase keys are added. Decisions and the "later" list are in
 [CONTEXT.md](CONTEXT.md).
 
@@ -59,7 +59,7 @@ Needs Node.js 22.19 or newer.
 3. To use your phone, follow
    [Test on your phone with Expo Go](LAUNCH.md#test-on-your-phone-with-expo-go).
 
-Without Supabase keys the app keeps everything in SQLite on the device, which
+Without Supabase keys the app keeps everything on the device, which
 is fine for trying it out. To also copy data to Supabase:
 
 1. Create a Supabase project. In Authentication > Sign In / Providers, turn on

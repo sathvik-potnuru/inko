@@ -16,7 +16,7 @@ needs anyone else's passwords or keys.
 voice server at https://inko-api.inko-gym.workers.dev. Updating them needs a login to the
 Cloudflare account that owns them.
 
-Without steps 2–5 the app still works fully: everything is saved in SQLite on
+Without steps 2–5 the app still works fully: everything is saved on
 the device.
 
 **Never commit or paste in chat:** `.env` files, the Supabase **secret /
@@ -188,7 +188,7 @@ Notes:
   `EXPO_PUBLIC_API_URL` (step 5) there is no mic button. Without the Supabase keys, the
   online app saves data only in each visitor's browser.
 - `apps/mobile/public/_headers` is uploaded with the build. Cloudflare needs it
-  so SQLite can run in the browser; don't delete it.
+  to read data the website saved in SQLite before 28 Dec 2026; don't delete it yet.
 - Run `npm run deploy:web` again after each change to update the link. It uploads the code
   on your computer **straight to the live link**, whichever Git branch you're on.
 
@@ -286,7 +286,7 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 
 | Problem | Fix |
 |---|---|
-| "Couldn't open Inko's data" on the web | Update the browser. Private windows may block the browser storage SQLite needs. |
+| "Couldn't open Inko's data" on the web | If it says Inko was updated, close its other tabs and reload. Otherwise update the browser. Private windows may block the storage Inko needs. |
 | The app doesn't load in Expo Go | Same Wi-Fi for both, or run `npx expo start --tunnel` in `apps/mobile`. A tunnel carries only the app, not voice. |
 | The app opens but says "Can't reach Inko" | Start the voice server with `npm run dev:api:phone`, then open the `/health` address from step 4 on the phone. Then tap **Retry**: your clip is kept. |
 | `/health` works on the computer but not on the phone | Windows is blocking it. In PowerShell as administrator, run `New-NetFirewallRule -DisplayName "Inko phone testing" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8790,8081 -RemoteAddress LocalSubnet`. To undo it later, run `Remove-NetFirewallRule -DisplayName "Inko phone testing"`. |
