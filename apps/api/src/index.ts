@@ -85,7 +85,7 @@ const contextSchema: z.ZodType<CommandContext> = z.object({
   last_command: z.object({ exercise_id: exerciseId, sets_added: z.int().min(1).max(200) }).nullable(),
   inko_just_asked: z.enum(["reps", "weight", "exercise"]).nullable(),
   // Older apps don't send these two.
-  current_exercise: z.union([exerciseId, z.literal("custom")]).nullable().default(null),
+  open_exercise: z.union([exerciseId, z.literal("custom")]).nullable().default(null),
   unit: z.enum(["kg", "lb"]).default("kg"),
 });
 

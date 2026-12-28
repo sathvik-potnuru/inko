@@ -65,6 +65,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | "Complete the rest" got "How many? Say the whole set again", because our list didn't have "complete" and 105B knows nothing about the timer | We added more words for ending a rest. If a sentence is about the timer but we can't read it, Inko now says which words work |
 | "रेस्ट हटाना है" (remove the rest) was read as undo, which would have removed the last set | When a sentence is only about the timer, nothing 105B picks can change a set |
 | "No, start the rest for 35 seconds" wasn't accepted because of the word "No" | If a sentence names the rest, other words are fine now, unless it has a set, an exercise, a "don't" or a question in it |
+| During the rest, `main` read "15 kilos, 8 reps" as a change to the set just done, and this branch read it as the next set | Numbers alone are always the next set. The last set changes only with a word like "no", "sorry" or "tha" |
+| `main` stopped sending today's sets to 105B. After the merge, sentences that correct themselves went wrong: "3 sets, I mean 4 sets of squats" became a goal (30 of 36 right, against 24 of 24 before) | We send them again: 36 of 36 right. Our line about the open exercise keeps sets off the other exercises |
+| "35 pounds, 10 reps" could be saved as 35 kg when 105B split it in two and left the unit out | Our code takes the unit from the sentence |
 | "Reduce the rest to 20 seconds" took 20 seconds away | "To" sets the time, and "by" changes it |
 | "do" means both "two" and "give" in Hindi, so "30 second aur do" had a number too many | At the end of a sentence it counts as "give" |
 | An app that isn't updated would take a new kind of action for "undo" and remove the last set | The server sends these apart from actions, so an older app says it didn't understand |
@@ -109,13 +112,16 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | 105B and Prism, sets with no exercise name while one is open (27 Dec 2026) | 38 of 39, none that would save wrong data |
 | 105B and Prism, the older sentences after that change (27 Dec 2026) | 83 of 88, 5 asked again, none that would save wrong data |
 | Rest and page commands: 10 in a row in the app, with typed words in place of audio (28 Dec 2026) | 10 of 10 |
-| Automated tests | 415 for the server and 249 for the app, all passing |
+| Automated tests | 444 for the server and 267 for the app, all passing |
 
 The speech clips are computer-generated voices in Hindi, Tamil and English. The
 105B sentences were typed text, sent to the real API.
 
 ## Not solved yet
 
+- **"3 sets of 10, 12 kilo".** 105B often takes the 10 as a weight. Inko then asks, and ticks nothing.
+- **"galat, 65 kilo tha" and "नहीं नहीं, इसको हटाओ".** After a set, Inko asks which exercise it was,
+  instead of changing the weight or removing the set. It began with "not this exercise".
 - **Prism doubts "saadhe" in English letters.** In "saadhe barah kilo" (12.5), our code and
   105B get the number right, but Prism scores it below 0.15, so Inko asks again. "साढ़े सात"
   works, and so does "साढ़े 7".

@@ -34,7 +34,7 @@ export interface CommandContext {
    * The exercise open on the screen, so "12 kilos, 8 reps" needs no name. "custom" is
    * one of the person's own, which the server doesn't know.
    */
-  current_exercise: string | null;
+  open_exercise: string | null;
   /** What a number means when nobody says "kilo" or "pound". */
   unit: "kg" | "lb";
 }

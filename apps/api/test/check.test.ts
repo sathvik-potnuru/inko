@@ -274,3 +274,4 @@ describe("a new set must not replace the last one", () => {
     expect(looksLikeNewSet([change], "Lat pull down 10 reps", "lat_pulldown")).toBe(false);
   });
 });
+

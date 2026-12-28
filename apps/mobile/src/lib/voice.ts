@@ -120,7 +120,7 @@ export function voiceContext(
     goals: [],
     last_command: entry ? { exercise_id: entry.last.exerciseId, sets_added: entry.last.setIds.length } : null,
     inko_just_asked: askedExercise && entry ? "exercise" : waitingFor(workout, entry),
-    current_exercise: openExerciseId !== null && isCustom(openExerciseId) ? "custom" : openExerciseId,
+    open_exercise: openExerciseId !== null && isCustom(openExerciseId) ? "custom" : openExerciseId,
     unit,
   };
 }

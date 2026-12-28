@@ -13,7 +13,7 @@ vi.mock("expo-constants", () => ({ default: {} }));
 process.env.EXPO_PUBLIC_API_URL = "https://api.example/";
 const { fetchSpeech, sendClip, sendPlan } = await import("../src/lib/voiceApi");
 
-const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null, current_exercise: null, unit: "kg" as const };
+const CONTEXT = { today: [], goals: [], last_command: null, inko_just_asked: null, open_exercise: null, unit: "kg" as const };
 const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const tokens = () => server.mock.calls.map(([, init]) => (init.headers as Record<string, string>).Authorization);
 const refuse = (code: string, status: number) => Response.json({ error: { code } }, { status });
@@ -83,8 +83,8 @@ it("stops waiting for the login after the time limit", async () => {
 it("sends a plan's file, and passes on why it couldn't be read", async () => {
   const never = new AbortController().signal;
   server.mockResolvedValueOnce(Response.json({ title: "", days: [] })).mockResolvedValueOnce(refuse("no_plan", 422));
-  expect(await sendPlan("plan", "pdf", never)).toMatchObject({ ok: true });
+  expect(await sendPlan(new Blob(["plan"]), "pdf", never)).toMatchObject({ ok: true });
   expect(server.mock.calls[0]![0]).toBe("https://api.example/v1/plans");
   expect(((server.mock.calls[0]![1].body as FormData).get("file") as File).name).toBe("plan.pdf");
-  expect(await sendPlan("plan", "jpg", never)).toEqual({ ok: false, code: "no_plan" });
+  expect(await sendPlan(new Blob(["plan"]), "jpg", never)).toEqual({ ok: false, code: "no_plan" });
 });

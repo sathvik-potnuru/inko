@@ -111,16 +111,17 @@ const PLAN_TIMEOUT_MS = 110_000;
 /**
  * Sends a photo or PDF of a workout plan and waits until it's read.
  *
+ * @param file already checked by checkPlanFile, because each page costs credits
  * @param cancel stops waiting when the person leaves
  */
-export async function sendPlan(uri: string, type: "jpg" | "pdf", cancel: AbortSignal): Promise<PlanReply> {
+export async function sendPlan(file: Blob, type: "jpg" | "pdf", cancel: AbortSignal): Promise<PlanReply> {
   const stop = new AbortController();
   const abort = () => stop.abort();
   const timer = setTimeout(abort, PLAN_TIMEOUT_MS);
   cancel.addEventListener("abort", abort);
   try {
     const form = new FormData();
-    form.append("file", await readClip(uri), `plan.${type}`);
+    form.append("file", file, `plan.${type}`);
     const response = await post("/v1/plans", form, stop.signal);
     const body = (await response.json()) as PlanResult | PlanError;
     return "error" in body ? { ok: false, code: body.error.code } : { ok: true, result: body };

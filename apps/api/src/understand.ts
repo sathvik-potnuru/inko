@@ -2,6 +2,7 @@ import type { CommandContext } from "@inko/shared";
 import { asksForAnother, checkActions, looksLikeNewSet, type CheckResult } from "./actions/check";
 import { couldMean, exercisesNamed, withListedNames } from "./actions/names";
 import { numbersSaid } from "./actions/numbers";
+import { tidy } from "./actions/tidy";
 import type { RawAction } from "./actions/tools";
 import { withoutSetNumber } from "./actions/units";
 import { chooseActions, type ChooseOptions } from "./sarvam/llm";
@@ -46,9 +47,9 @@ export async function understand(
   const last = known.last_command?.exercise_id ?? null;
   // The app opens the next exercise once one is finished. "One more set" still means
   // the finished one, unless they have already started the open one.
-  const started = known.today.some((e) => e.exercise_id === known.current_exercise);
-  const context = last !== null && !started && asksForAnother(spoken) ? { ...known, current_exercise: last } : known;
-  const open = context.current_exercise ?? last;
+  const started = known.today.some((e) => e.exercise_id === known.open_exercise);
+  const context = last !== null && !started && asksForAnother(spoken) ? { ...known, open_exercise: last } : known;
+  const open = context.open_exercise ?? last;
   const about = exercisesNamed(spoken)[0] ?? open;
   const sentence = withoutSetNumber(spoken, context.today.find((e) => e.exercise_id === about)?.sets ?? 0);
   const forModel = withListedNames(sentence);
@@ -67,13 +68,13 @@ export async function understand(
     const moved = wrong && (await moveExercise(wrong, sentence, last, context, { doubleCheck, onScore, ...options }));
     if (moved) return moved;
   }
-  let raw = await (actions ?? chooseActions(forModel, { ...options, context: forPrompt }));
+  let raw = tidy(await (actions ?? chooseActions(forModel, { ...options, context: forPrompt })), sentence);
   // While Inko waits for the reps, "bench 8 reps" really is about the last set.
   const waitingFor = forPrompt.inko_just_asked ? last : null;
   raw = raw.length === 1 ? raw.map((action) => asAnswer(action, sentence, waitingFor)) : raw;
   if (looksLikeNewSet(raw, sentence, waitingFor, last)) {
     const sameExercise = meansExercise(raw, sentence, [last, open]) && open !== "custom" ? open : null;
-    raw = await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } });
+    raw = tidy(await chooseActions(forModel, { ...options, context: { ...context, last_command: null, inko_just_asked: null } }), sentence);
     if (looksLikeNewSet(raw, sentence, null, last)) return { actions: [], question: "unclear" };
     if (sameExercise) {
       raw = raw.map((action) =>
@@ -84,7 +85,7 @@ export async function understand(
   // Two cases where 105B picks an exercise nobody meant. We can't log the person's own
   // exercises yet, so with one open it takes the last one. And "that machine" is not
   // the one on the screen.
-  if ((context.current_exercise === "custom" || ELSEWHERE.test(sentence)) && raw.some((a) => a.type === "log_sets") && meansExercise(raw, sentence, [last, open])) {
+  if ((context.open_exercise === "custom" || ELSEWHERE.test(sentence)) && raw.some((a) => a.type === "log_sets") && meansExercise(raw, sentence, [last, open])) {
     return { actions: [], question: "which_exercise" };
   }
   const result = checkActions(raw, sentence, last, { asked: forPrompt.inko_just_asked, unit: context.unit });

@@ -75,7 +75,7 @@ it("starts every prompt the same way, so Sarvam can reuse it", async () => {
     goals: [{ kind: "week_days", exercise_id: null, target: 4 }],
     last_command: { exercise_id: "back_squat", sets_added: 1 },
     inko_just_asked: "reps" as const,
-    current_exercise: null,
+    open_exercise: null,
     unit: "kg" as const,
   });
   expect(second).toBe(first);

@@ -75,7 +75,7 @@ it.each([
   { name: "wrong exercise", examples: WRONG_EXERCISE, atLeast: 38 },
   { name: "next sets", examples: NEXT_SETS, atLeast: 18 },
   // In the app, the last exercise is usually still on the screen.
-  { name: "sets with the page open", examples: NEXT_SETS.map((e) => ({ ...e, state: { ...e.state, current_exercise: e.state?.last_command?.exercise_id ?? null } })), atLeast: 18 },
+  { name: "sets with the page open", examples: NEXT_SETS.map((e) => ({ ...e, state: { ...e.state, open_exercise: e.state?.last_command?.exercise_id ?? null } })), atLeast: 18 },
   { name: "new exercises", examples: NEW_EXERCISES, atLeast: 13 },
   { name: "number words", examples: NUMBER_WORDS, atLeast: 8 },
   { name: "open exercise", examples: OPEN_EXERCISE, atLeast: 18 },

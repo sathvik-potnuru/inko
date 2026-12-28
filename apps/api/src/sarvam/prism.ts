@@ -1,5 +1,6 @@
 import { EXERCISES, type Action, type CommandContext } from "@inko/shared";
 import { z } from "zod";
+import { KG_PER_LB } from "../actions/check";
 import { postToSarvam, type SarvamOptions } from "./client";
 
 /**
@@ -52,7 +53,7 @@ function waitsForReps(actions: Action[]): boolean {
 /** What the app would save, in plain words. Our tests used exactly these, so test again after changing them. */
 function inWords(action: Action, last: string, unit: CommandContext["unit"]): string {
   // In their own unit, or 61.23 kg would look wrong to Prism when they said 135 pounds.
-  const weight = (kg: number) => (unit === "lb" ? `${Math.round((kg / 0.45359237) * 10) / 10} lb` : `${kg} kg`);
+  const weight = (kg: number) => (unit === "lb" ? `${Math.round((kg / KG_PER_LB) * 10) / 10} lb` : `${kg} kg`);
   switch (action.type) {
     case "log_sets": {
       const groups = action.groups.map(({ sets, reps, weight_kg }) =>
@@ -102,7 +103,7 @@ export async function soundsRight(
 ): Promise<boolean> {
   if (!canBeSaved(actions) || waitsForReps(actions)) return true;
   const last = context.last_command ? exercise(context.last_command.exercise_id).name : "";
-  const open = context.current_exercise;
+  const open = context.open_exercise;
   const entry = actions.map((action) => inWords(action, last, context.unit)).join(". AND ");
   try {
     const response = await postToSarvam(
@@ -110,7 +111,7 @@ export async function soundsRight(
       {
         model: "sarvam-prism",
         state: {
-          speaker_said: sentence,
+          speaker_said: inEnglishWords(sentence),
           earlier_entry: context.last_command ? `${context.last_command.sets_added} set(s) of ${last}` : "none",
           app_just_asked_for: context.inko_just_asked ?? "nothing",
           // Without this it doubts a set with no exercise name in it. When it's the same as
@@ -129,4 +130,13 @@ export async function soundsRight(
   } catch {
     return true;
   }
+}
+
+/**
+ * Puts "one more" in English for Prism. "ek aur set 12 kilo 10 reps" is a plain
+ * new set, but Prism scored it 0.15 to 0.40, against 0.52 for "one more set": it
+ * may have read "ek" as one more number. 105B still gets the person's words.
+ */
+function inEnglishWords(sentence: string): string {
+  return sentence.replace(/(?<![\p{L}\p{M}])(?:ek aur|aur ek|एक और|और एक)(?![\p{L}\p{M}])/giu, "one more");
 }

@@ -1,5 +1,10 @@
 # Voice fixes: causes, fixes, and what to check
 
+> **Joined on 28 Dec 2026.** `main`, with `voice-server-improvements` in it, was merged into
+> `voice-set-fixes`. Problem 2 is decided: **numbers alone are always the next set.** The one
+> name for the exercise on the screen is `open_exercise`. The rest of this file describes the
+> two branches before that.
+
 Two of us fixed the same voice problems at the same time, on two branches:
 
 | Branch | State on 27 Dec 2026 |

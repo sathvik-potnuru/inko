@@ -28,7 +28,7 @@ import { areaList, injuriesHit } from "../lib/injuries";
 import { previousSets, suggestExercises, workoutSetCount, workoutVolume } from "../lib/stats";
 import type { Unit, Workout, WorkoutExercise } from "../lib/types";
 import { voiceAvailable } from "../lib/voiceApi";
-import { pageAfterSet, unfinishedFrom } from "../lib/workoutPage";
+import { ADD, firstPage, pageAfterChange, setCounts, type SetCounts } from "../lib/workoutPages";
 import { useStore } from "../store";
 import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
@@ -51,35 +51,24 @@ function exampleToSay(exercise: WorkoutExercise, workouts: Workout[], unit: Unit
   return `${name} ${weight} ${unit === "kg" ? "kilo" : "pounds"}, ${reps}`;
 }
 
-/** The page after the last exercise. */
-const ADD = "add";
-
 /**
  * Which page is shown: an exercise's id, or ADD. It starts on the first
- * unfinished exercise, or the last one if all are done. When an exercise is
- * finished it moves on to the next one not started, and stays if there is none. It
- * jumps to one that was just added or logged by voice.
+ * unfinished exercise, and follows `pageAfterChange` when the workout changes.
  */
 function usePage(workout: Workout | null) {
   const [page, setPage] = useState<string | null>(null);
-  const before = useRef<Map<string, { done: number; all: number }> | null>(null);
-  /** Exercises that were added, or got more sets, since this screen opened. */
-  const extra = useRef(new Set<string>());
+  const before = useRef<SetCounts | null>(null);
   const list = workout?.exercises ?? [];
 
   useEffect(() => {
-    const counts = new Map(list.map((e) => [e.id, { done: e.sets.filter((x) => x.done).length, all: e.sets.length }]));
     const old = before.current;
-    before.current = counts;
+    before.current = setCounts(list, old);
     if (!old) return;
-    for (const e of list) if (e.sets.length > (old.get(e.id)?.all ?? 0)) extra.current.add(e.id);
-    const logged = list.findIndex((e) => counts.get(e.id)!.done > (old.get(e.id)?.done ?? 0));
-    const added = list.find((e) => !old.has(e.id));
-    if (logged >= 0) setPage(pageAfterSet(list, logged, extra.current.has(list[logged]!.id)));
-    else if (added) setPage(added.id);
+    const next = pageAfterChange(old, list);
+    if (next !== null) setPage(next);
   }, [workout]);
 
-  const shown = page === ADD || list.some((e) => e.id === page) ? page! : (unfinishedFrom(list) ?? list.at(-1)?.id ?? ADD);
+  const shown = page === ADD || list.some((e) => e.id === page) ? page! : firstPage(list);
   return { page: shown, setPage };
 }
 
@@ -561,7 +550,7 @@ function Dock({ current, onGo }: { current: WorkoutExercise | null; onGo: (to: "
   return <VoiceBar openExerciseId={current?.exerciseId ?? null} onGo={onGo} example={current ? exampleToSay(current, workouts, unit) : FIRST_EXAMPLE} listenNow={listenNow} resting={timer} />;
 }
 
-/** Counts down the rest between sets. Buzzes when it's time for the next set. Tap the time to skip. */
+/** Counts down the rest between sets. Buzzes when it's time for the next set. Skip, or tap the time, to end it early. */
 function RestTimer() {
   const rest = useStore((s) => s.rest);
   const now = useNow(250);
@@ -593,6 +582,9 @@ function RestTimer() {
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more" onPress={() => adjustRest(15)} style={s.restStep}>
         <Text style={s.restStepText}>+15</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={stopRest} style={({ pressed }) => [s.restStep, s.restSkip, pressed && { opacity: 0.7 }]}>
+        <Icon name="play-skip-forward" size={18} color={colors.text} />
       </Pressable>
     </View>
   );
@@ -653,6 +645,7 @@ const s = themedStyles(() => ({
   rest: { height: 60, flexDirection: "row", alignItems: "center", padding: 6, borderRadius: radius.pill, backgroundColor: colors.card },
   restStep: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   restStepText: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  restSkip: { backgroundColor: colors.cardRaised },
   restMain: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 4 },
   restClock: { color: colors.success, fontSize: 18, lineHeight: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
   restTrack: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: "hidden" },

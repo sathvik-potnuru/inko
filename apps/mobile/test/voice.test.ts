@@ -179,9 +179,9 @@ describe("what the server is told", () => {
   });
 
   it("includes the open exercise and the unit", () => {
-    expect(voiceContext(push(), [], "incline_dumbbell_press", "lb")).toMatchObject({ current_exercise: "incline_dumbbell_press", unit: "lb" });
-    expect(voiceContext(push(), [], "custom_1").current_exercise).toBe("custom");
-    expect(voiceContext(push(), []).current_exercise).toBeNull();
+    expect(voiceContext(push(), [], "incline_dumbbell_press", "lb")).toMatchObject({ open_exercise: "incline_dumbbell_press", unit: "lb" });
+    expect(voiceContext(push(), [], "custom_1").open_exercise).toBe("custom");
+    expect(voiceContext(push(), []).open_exercise).toBeNull();
   });
 });
 
@@ -242,6 +242,15 @@ describe("fixing and undoing", () => {
     expect(undoVoice(other, history)).toMatchObject({ ok: false });
     expect(voiceContext(other, history).last_command).toBeNull();
   });
+});
+
+it("still tells the server about the last set after the rest, or on the next exercise", () => {
+  // "No, 10 reps" and "no, incline bench" often come late. The server makes sure that
+  // numbers alone are a new set, so the last one is safe.
+  const set1 = ok(push(), [], said([group({ reps: 8, weight_kg: 60 })]));
+  expect(voiceContext(set1.workout, set1.history, "overhead_press").last_command).toEqual({ exercise_id: "flat_barbell_bench", sets_added: 1 });
+  const set2 = ok(set1.workout, set1.history, said([group({ reps: 8, weight_kg: 12 })]));
+  expect(rows(set2.workout)).toEqual([[60, 8, true], [12, 8, true], [null, 8, false]]);
 });
 
 it("says goals and summaries aren't ready instead of ignoring them", () => {
@@ -418,5 +427,44 @@ describe("the wrong exercise", () => {
     const one = ok(push(), [], bench);
     expect(voiceContext(one.workout, one.history, null, "kg", true).inko_just_asked).toBe("exercise");
     expect(voiceContext(push(), [], null, "kg", true).inko_just_asked).toBeNull();
+  });
+});
+
+describe("asking for what's missing", () => {
+  it("stops waiting once the set was ticked by hand", () => {
+    const asked = ok(push(), [], said([group({ weight_kg: 12 })]));
+    expect(voiceContext(asked.workout, asked.history).inko_just_asked).toBe("reps");
+    const typed = structuredClone(asked.workout);
+    Object.assign(typed.exercises[0]!.sets[0]!, { reps: 8, done: true });
+    expect(voiceContext(typed, asked.history).inko_just_asked).toBeNull();
+  });
+
+  it("asks for a missing weight, then ticks the set with the answer", () => {
+    const asked = ok(push(), [], said([group({ reps: 8 })]));
+    expect(asked).toMatchObject({ asking: true, message: expect.stringContaining("How many kilos?") });
+    expect(rows(asked.workout)[0]).toEqual([null, 8, false]);
+    expect(voiceContext(asked.workout, asked.history).inko_just_asked).toBe("weight");
+    const answered = ok(asked.workout, asked.history, fix({ weight_kg: 60 }));
+    expect(answered.asking).toBe(false);
+    expect(rows(answered.workout)[0]).toEqual([60, 8, true]);
+  });
+
+  it("asks in pounds for someone who uses pounds", () => {
+    const result = applyVoice(push(), [], [said([group({ reps: 8 })])], { unit: "lb", defaultRestSeconds: 90 });
+    expect(result.message).toContain("How many pounds?");
+  });
+
+  it("asks for the reps first when both are missing", () => {
+    const asked = ok(push(), [], said([group()]));
+    expect(asked.message).toContain("How many reps?");
+    const reps = ok(asked.workout, asked.history, fix({ reps: 8 }));
+    expect(reps).toMatchObject({ asking: true, message: expect.stringContaining("How many kilos?") });
+  });
+
+  it("doesn't ask for a weight the row already has, or for pull-ups", () => {
+    const planned = ok(push([set("a", { weightKg: 60 })]), [], said([group({ reps: 8 })]));
+    expect(planned.asking).toBe(false);
+    const pullUps = ok(push(), [], said([group({ reps: 8 })], { exercise_id: "pull_up" }));
+    expect(pullUps.asking).toBe(false);
   });
 });

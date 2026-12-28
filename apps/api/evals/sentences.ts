@@ -187,7 +187,7 @@ export const NUMBER_WORDS: Example[] = [
   { say: "Single leg Romanian deadlift 20 kilo 8 reps", expect: [log("single_leg_romanian_deadlift", [[1, 8, 20]])] },
 ];
 
-const press = { current_exercise: "incline_dumbbell_press" };
+const press = { open_exercise: "incline_dumbbell_press" };
 const press1 = { ...press, today: [{ exercise_id: "incline_dumbbell_press", sets: 1 }] };
 const pressByVoice = { ...press1, last_command: { exercise_id: "incline_dumbbell_press", sets_added: 1 } };
 const pressSet = (reps: number | null, kg: number | null) => [log("incline_dumbbell_press", [[1, reps, kg]])];

@@ -13,6 +13,7 @@ import type { RawAction } from "./tools";
 
 const KG = "kilos?|kgs?|kilograms?|किलो|किलोग्राम|కిలో|కిలోలు|கிலோ|ಕಿಲೋ|കിലോ|কেজি|কিলো|કિલો|ਕਿਲੋ|କିଲୋ";
 const LB = "lbs?|pounds?|पाउंड|పౌండ్లు|పౌండ్";
+const SAYS_LB = new RegExp(`(?<![\\p{L}\\p{M}])(?:${LB})(?![\\p{L}\\p{M}])`, "iu");
 const WEIGHT = new RegExp(`^(?:${KG}|${LB})$`, "u");
 const REPS = /^(?:reps?|counts?|times|baar|रेप्स|रेप|रैप्स|बार|రెప్స్|ரெப்ஸ்|ರೆಪ್ಸ್)$/u;
 
@@ -95,7 +96,8 @@ export function withUnitsAsSaid(raw: RawAction[], sentence: string, asked: Comma
     const [kilos] = weight;
     const [count] = reps;
     if (raw.length === 1 && weight.size === 1 && reps.size === 1 && numbersSaid(sentence).length === 2) {
-      const { unit } = action.groups.find((g) => g.unit !== null) ?? { unit: null };
+      // From their word: 105B sometimes leaves the unit out, and pounds would be saved as kilos.
+      const unit = SAYS_LB.test(sentence.normalize("NFC")) ? "lb" : "kg";
       return { ...action, groups: [{ sets: 1, reps: count!, weight: kilos!, unit }] };
     }
     return { ...action, groups: action.groups.map(place) };

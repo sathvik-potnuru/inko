@@ -45,7 +45,7 @@ export const EMPTY_CONTEXT: CommandContext = {
   goals: [],
   last_command: null,
   inko_just_asked: null,
-  current_exercise: null,
+  open_exercise: null,
   unit: "kg",
 };
 
@@ -113,8 +113,9 @@ export async function chooseActions(
   sentence: string,
   { context = EMPTY_CONTEXT, model = "sarvam-105b", onUsage, ...options }: ChooseOptions,
 ): Promise<RawAction[]> {
-  // Our code uses the unit. The model only gets what helps it choose.
-  const { unit: _unit, current_exercise: open, ...forModel } = context;
+  // Our code uses the unit. The model only gets what helps it choose. `today` stays: without
+  // it, sentences that correct themselves ("3 sets, I mean 4 sets") went wrong in our tests.
+  const { unit: _unit, open_exercise: open, ...forModel } = context;
   // Said here and not in the instructions, because there it made sentences without an
   // open exercise worse in our tests.
   const onScreen = open !== null && open !== "custom" ? `The exercise open on their screen is ${open}. If the speaker names no exercise, use it instead of the one in last_command.\n` : "";

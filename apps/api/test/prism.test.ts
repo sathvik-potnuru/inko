@@ -1,5 +1,5 @@
 import type { Action, CommandContext, SetGroup } from "@inko/shared";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 import { EMPTY_CONTEXT } from "../src/sarvam/llm";
 import { soundsRight } from "../src/sarvam/prism";
@@ -42,12 +42,12 @@ it("asks about the sentence, the entry in plain words and what came before", asy
 
 it("knows the open exercise, and speaks in the person's own unit", async () => {
   const fetchFn = prism(0.9);
-  await ask(fetchFn, [log([{ sets: 1, reps: 5, weight_kg: 61.23 }])], { ...EMPTY_CONTEXT, current_exercise: "flat_barbell_bench", unit: "lb" });
+  await ask(fetchFn, [log([{ sets: 1, reps: 5, weight_kg: 61.23 }])], { ...EMPTY_CONTEXT, open_exercise: "flat_barbell_bench", unit: "lb" });
   expect(sent(fetchFn).state.exercise_open_on_screen).toBe("Flat barbell bench");
   expect(sent(fetchFn).questions.meant.instructions).toContain("1 set, 135 lb, 5 reps");
 
   const same = prism(0.9);
-  await ask(same, [BENCH], { ...AFTER_BENCH, current_exercise: "flat_barbell_bench" });
+  await ask(same, [BENCH], { ...AFTER_BENCH, open_exercise: "flat_barbell_bench" });
   expect(sent(same).state).not.toHaveProperty("exercise_open_on_screen");
 });
 
@@ -138,4 +138,16 @@ it.each([
   expect(response.status).toBe(status);
   expect(((await response.json()) as { question?: string | null }).question).toBe(question);
   expect(sarvam).toHaveBeenCalledTimes(requests);
+});
+
+describe("what Prism is given", () => {
+  const sent = (sarvam: ReturnType<typeof vi.fn>) => JSON.stringify(JSON.parse(sarvam.mock.calls[0]![1]!.body as string));
+
+  it("gets the weight in the person's unit and 'one more' in English", async () => {
+    const sarvam = vi.fn<typeof fetch>(async () => Response.json({ answers: { meant: { noul: 0.9 } } }));
+    const set: Action = { type: "log_sets", exercise_id: "flat_barbell_bench", mode: "add", groups: [{ sets: 1, reps: 8, weight_kg: 61.23 }] };
+    await soundsRight("ek aur set, 135, 8 reps", [set], { ...EMPTY_CONTEXT, unit: "lb" }, { apiKey: "k", fetchFn: sarvam });
+    expect(sent(sarvam)).toContain("135 lb");
+    expect(sent(sarvam)).toContain("one more set, 135, 8 reps");
+  });
 });
