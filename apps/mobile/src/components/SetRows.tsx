@@ -12,6 +12,7 @@ import { exerciseById, exerciseKind, inMinutes } from "../lib/exercises";
 import { formatNumber, formatSeconds, fromDisplayWeight, toDisplayWeight } from "../lib/format";
 import { goalResult, goalText, hasGoal, resultText } from "../lib/goals";
 import { maxFor } from "../lib/limits";
+import { guideRef } from "../lib/guideTargets";
 import { suggestedNumbers } from "../lib/nextSet";
 import { buzz } from "../lib/platform";
 import type { PlannedSet, SetGoal, SetType, Unit, WorkoutSet } from "../lib/types";
@@ -123,6 +124,7 @@ export function SetRows(props: {
 
   // Without a choice, a workout shows the next set to do and a routine shows only its rows.
   const nextToDo = workout ? rows.findIndex((r) => !r.done) : -1;
+  const lastDone = rows.findLastIndex((r) => r.done);
   const selected = picked !== null && picked < rows.length ? picked : nextToDo;
 
   const pick = (i: number | null) => {
@@ -220,7 +222,7 @@ export function SetRows(props: {
         const optionsOpen = current && showOptions;
         return (
           <View key={i} style={[s.set, r.done && s.setDone]}>
-            <View style={s.row}>
+            <View ref={workout && i === lastDone ? guideRef("doneSet") : workout && i === nextToDo ? guideRef("set") : undefined} style={s.row}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Set ${i + 1}${r.done ? ", done" : ""}. Options`}

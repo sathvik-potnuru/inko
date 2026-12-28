@@ -9,6 +9,7 @@ import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { useDemo } from "../../lib/demoMode";
 import { wordsIn } from "../../lib/greetings";
+import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
@@ -86,7 +87,7 @@ export default function WorkoutDetail() {
               </View>
               <View style={[s.stats, { marginTop: space.sm }]}>
                 <Stat label="Sets" value={String(totalSets)} />
-                <Stat label="PRs" value={String(prs.length)} accent={prs.length > 0} />
+                <Stat ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
               </View>
 
               {goals ? (

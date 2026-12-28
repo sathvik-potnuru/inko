@@ -4,10 +4,11 @@ import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DemoFrame, DemoGuide } from "../components/DemoBar";
+import { DemoFrame } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
+import { Guide } from "../components/Guide";
 import { fontFiles, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
@@ -81,9 +82,9 @@ export default function RootLayout() {
             </Stack>
           </Shell>
         </DemoFrame>
+        <Guide />
         <Keypad />
         <DemoHost />
-        <DemoGuide />
         <DialogHost />
       </Fragment>
     </PhoneFrame>

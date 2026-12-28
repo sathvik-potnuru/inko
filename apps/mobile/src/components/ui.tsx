@@ -1,7 +1,7 @@
 /** Small building blocks shared by every screen. */
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import type { ComponentProps, ReactNode, Ref } from "react";
+import { Pressable, ScrollView, View, type HostInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
@@ -166,9 +166,9 @@ export function SectionTitle({ children, right }: { children: string; right?: Re
   );
 }
 
-export function Stat({ label, value, accent, style }: { label: string; value: string; accent?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Stat({ label, value, accent, style, ref }: { label: string; value: string; accent?: boolean; style?: StyleProp<ViewStyle>; ref?: Ref<HostInstance> }) {
   return (
-    <View style={[styles.stat, style]}>
+    <View ref={ref} style={[styles.stat, style]}>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={[styles.statValue, accent && { color: colors.accent }]}>{value}</Text>
     </View>

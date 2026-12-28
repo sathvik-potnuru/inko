@@ -9,6 +9,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatClock } from "../../lib/format";
+import { guideRef } from "../../lib/guideTargets";
 import { hasBottomBar, hasMenu, useLayout, TOP_BAR } from "../../lib/layout";
 import { useNow } from "../../lib/platform";
 import { daysThisWeek, streakHint, weekDays, weekStreak } from "../../lib/stats";
@@ -55,7 +56,9 @@ function BottomBar({ path }: { path: string }) {
         return (
           <Link key={p.label} href={p.href} dismissTo asChild>
             <Pressable accessibilityLabel={p.label} aria-current={on ? "page" : undefined} style={s.tab}>
-              <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
+              <View ref={p.href === "/progress" ? guideRef("progress") : undefined}>
+                <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
+              </View>
               <Text style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
                 {p.label}
               </Text>
@@ -122,7 +125,9 @@ function MenuLink({ href, label, icon, on, small }: { href: Href; label: string;
         onHoverOut={() => setOver(false)}
         style={StyleSheet.flatten([s.link, small && s.linkSmall, over && { backgroundColor: colors.card }, on && { backgroundColor: colors.cardRaised }])}
       >
-        <Icon name={on ? icon : (`${icon}-outline` as IconName)} size={20} color={on ? colors.accent : colors.textMuted} />
+        <View ref={href === "/progress" ? guideRef("progress") : undefined}>
+          <Icon name={on ? icon : (`${icon}-outline` as IconName)} size={20} color={on ? colors.accent : colors.textMuted} />
+        </View>
         {small ? null : <Text style={[s.linkText, on && { color: colors.text, fontWeight: "700" }]}>{label}</Text>}
       </Pressable>
     </Link>
