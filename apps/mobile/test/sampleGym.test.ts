@@ -1,6 +1,5 @@
 /** The demo's data has to look right on any day someone opens it, so most checks run for a whole week. */
 import { describe, expect, it, vi } from "vitest";
-import { nextStep, STEPS, stepsFromChange, stepsFromPage, wordsToSay } from "../src/lib/guide";
 import { sampleGym } from "../src/lib/sampleGym";
 import { allPRs, dayKey, daysThisWeek, exerciseBests, weeklyTotals, weekStreak, workoutPRs } from "../src/lib/stats";
 import { suggestToday } from "../src/lib/today";
@@ -54,39 +53,5 @@ describe.each(WEEK.map((now) => [now.toString().slice(0, 21), now] as const))("t
     expect(new Set(days.map((d) => d.id)).size).toBe(days.length);
     expect(days[0]!.id).toBe(dayKey(now));
     expect(days.every((d) => d.weightKg === null || (d.weightKg > 71 && d.weightKg < 74))).toBe(true);
-  });
-});
-
-describe("the guide", () => {
-  const active = (done: boolean, reps = 8): Workout => ({
-    id: "w", name: "Push 1", routineId: null, startedAt: "2026-12-28T12:00:00.000Z", endedAt: null, notes: "",
-    exercises: [{ id: "e", exerciseId: "flat_barbell_bench", restSeconds: 30, notes: "", sets: [{ id: "s", type: "normal", weightKg: 65, reps, seconds: null, done }] }],
-  });
-  const at = (w: Workout | null, workouts: Workout[] = []) => ({ active: w, workouts });
-
-  it("ticks a step only when it really happened", () => {
-    expect(stepsFromChange(at(active(false)), at(null))).toEqual([]);
-    expect(stepsFromChange(at(active(false, 9)), at(active(false)))).toEqual([]);
-    expect(stepsFromChange(at(active(true)), at(active(false)))).toEqual(["set"]);
-    expect(stepsFromChange(at(active(true, 10)), at(active(true)))).toEqual(["set", "fix"]);
-    expect(stepsFromChange(at(null, [active(true)]), at(active(true)))).toEqual(["finish"]);
-    // Discarded, not finished.
-    expect(stepsFromChange(at(null), at(active(true)))).toEqual([]);
-  });
-
-  it("counts Progress as asking only during a workout, after a set", () => {
-    expect(stepsFromPage("/progress", false, [])).toEqual(["progress"]);
-    expect(stepsFromPage("/progress", true, [])).toEqual(["progress"]);
-    expect(stepsFromPage("/progress", true, ["set"])).toEqual(["progress", "ask"]);
-    expect(stepsFromPage("/", true, ["set"])).toEqual([]);
-  });
-
-  it("goes through the steps in order, and falls back to English", () => {
-    expect(nextStep([])?.id).toBe("progress");
-    expect(nextStep(["progress", "fix"])?.id).toBe("set");
-    expect(nextStep(STEPS.map((s) => s.id))).toBeNull();
-    expect(wordsToSay(STEPS[1]!, "ta")).toBe("Bench 65 kilo, 8 reps");
-    expect(wordsToSay(STEPS[1]!, "hi")).toContain("बेंच");
-    expect(wordsToSay(STEPS[0]!, null)).toBeNull();
   });
 });

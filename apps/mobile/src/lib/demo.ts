@@ -11,7 +11,7 @@ import { Platform } from "react-native";
 import { boot, reload } from "../db/persist";
 import { useStore } from "../store";
 import type { ThemeChoice } from "../theme";
-import { useDemo } from "./demoMode";
+import { GUIDE_START, useDemo } from "./demoMode";
 import { sampleGym } from "./sampleGym";
 import { isLang, type Lang } from "./signInText";
 import { withSyncPaused } from "./sync";
@@ -27,9 +27,9 @@ interface Phone {
   language: Lang | null;
 }
 
-/** Fills the store with a new sample gym, and unticks the guide. */
+/** Fills the store with a new sample gym, and starts the guide from its question. */
 function fill(phone: Phone): void {
-  useDemo.setState({ on: true, done: [], guide: true });
+  useDemo.setState({ on: true, ...GUIDE_START });
   useStore.setState({ ...sampleGym(), ...phone });
 }
 
@@ -87,5 +87,5 @@ export async function leaveDemo(): Promise<void> {
     return;
   }
   await reload();
-  useDemo.setState({ on: false, done: [], guide: false });
+  useDemo.setState({ on: false, ...GUIDE_START, showing: null });
 }

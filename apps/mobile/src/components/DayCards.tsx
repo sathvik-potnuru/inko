@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { bodyTrend, emptyDay, shown, showWater } from "../lib/dayLog";
 import { formatDate, formatNumber } from "../lib/format";
+import { guideRef } from "../lib/guideTargets";
 import { summary } from "../lib/history";
 import { buzz } from "../lib/platform";
 import { dayKey } from "../lib/stats";
@@ -23,7 +24,9 @@ export function HowAmIDoing() {
   const goal = useStore((st) => st.profile.weeklyGoal);
   return (
     <Section title="How you're doing" fill={false}>
-      <Text style={s.summary}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
+      <View ref={guideRef("doing")} collapsable={false}>
+        <Text style={s.summary}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
+      </View>
     </Section>
   );
 }

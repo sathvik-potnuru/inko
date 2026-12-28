@@ -74,7 +74,7 @@ vi.mock("expo-sqlite", () => ({
 
 const { boot } = await import("../src/db/persist");
 const { enterDemo, leaveDemo, resetDemo, start } = await import("../src/lib/demo");
-const { isDemo, markSteps, useDemo } = await import("../src/lib/demoMode");
+const { isDemo, markSteps, nextTip, skipStep, useDemo } = await import("../src/lib/demoMode");
 const { createSpace } = await import("../src/lib/spaces");
 const { ensureLogin, renewToken } = await import("../src/lib/supabase");
 const { flush, uploadAll } = await import("../src/lib/sync");
@@ -201,11 +201,14 @@ describe("the demo in the installed app", () => {
     await enterDemo();
     const workouts = useStore.getState().workouts.length;
     useIt();
-    markSteps(["set", "set", "ask"]);
+    skipStep(); // Nothing to skip while it still asks whether to show tips.
+    nextTip();
+    skipStep();
+    markSteps(["fix", "fix", "ask"]);
     markSteps(["ask"]);
-    expect(useDemo.getState().done).toEqual(["set", "ask"]);
+    expect(useDemo.getState()).toMatchObject({ done: ["fix", "ask"], skipped: ["set"] });
     resetDemo();
-    expect(useDemo.getState().done).toEqual([]);
+    expect(useDemo.getState()).toMatchObject({ done: [], skipped: [], showing: "hello", praise: false });
     expect(useStore.getState()).toMatchObject({ active: null, profile: { name: "Arjun" }, language: "te" });
     expect(useStore.getState().workouts).toHaveLength(workouts);
   });
@@ -217,7 +220,7 @@ describe("the demo on the website", () => {
     const assign = vi.fn();
     vi.stubGlobal("window", { location: { pathname, assign } });
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => tab.get(k) ?? null, setItem: (k: string, v: string) => void tab.set(k, v), removeItem: (k: string) => void tab.delete(k) });
-    useDemo.setState({ on: false, done: [], guide: false }); // The page loaded again.
+    useDemo.setState({ on: false, done: [], showing: null }); // The page loaded again.
     return assign;
   };
   beforeEach(() => {
