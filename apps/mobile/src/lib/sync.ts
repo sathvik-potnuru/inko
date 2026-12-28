@@ -16,6 +16,7 @@ import { joinExercises, parseCustomExercises } from "./exercises";
 import { pull } from "./pull";
 import { deleteAllPhotos, deletePost, PostRefused, savePost } from "./posts";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
+import { alone } from "./tabs";
 import type { Routine, SyncOp, Workout } from "./types";
 
 export type SyncStatus =
@@ -156,6 +157,9 @@ export async function checkLogin(): Promise<void> {
   }
 }
 
+/** On the website only one tab at a time sends, downloads or changes whose data this is. */
+const LOCK = "inko-sync";
+
 let running: Promise<void> | null = null;
 /** Set while changes are being downloaded. Sending and downloading never overlap. */
 let pulling: Promise<void> | null = null;
@@ -168,7 +172,7 @@ export async function flush(): Promise<void> {
   if (!supabase || paused || isDemo()) return;
   while (pulling) await pulling;
   if (paused || isDemo()) return;
-  running ??= sendQueue().finally(() => (running = null));
+  running ??= alone(LOCK, sendQueue).finally(() => (running = null));
   await running;
   // Changes made while sending wait for the next round.
   if (status.state === "synced" && useStore.getState().syncQueue.length > 0 && someoneIsHere()) void flush();
@@ -187,7 +191,8 @@ export async function sync(): Promise<void> {
   if (pulling) return pulling;
   while (running) await running;
   if (!supabase || paused || isDemo() || pulling || !someoneIsHere() || !useStore.getState().accountEmail) return;
-  pulling = getChanges(supabase).finally(() => (pulling = null));
+  const db = supabase;
+  pulling = alone(LOCK, () => getChanges(db)).finally(() => (pulling = null));
   await pulling;
 }
 
@@ -259,7 +264,7 @@ export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
   try {
     await running;
     await pulling;
-    return await task();
+    return await alone(LOCK, task);
   } finally {
     paused = false;
     void sync();

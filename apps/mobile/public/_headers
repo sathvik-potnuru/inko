@@ -1,4 +1,4 @@
-# Cloudflare Pages headers for the web build. expo-sqlite needs them on web.
+# Cloudflare Pages headers for the web build. expo-sqlite needs them to move old data (src/db/open.web.ts).
 /*
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Opener-Policy: same-origin

@@ -135,7 +135,7 @@ signing in need internet.
 Today the app only uploads, so without this a new phone would be empty.
 
 1. Get the profile, routines and workouts. The database returns only the person's own.
-2. Save them all to SQLite in one step, so a lost connection never leaves half.
+2. Save them all to the device's database in one step, so a lost connection never leaves half.
 3. If a guest signs in to an existing account, ask whether to add this phone's
    workouts to it. Added ones get **new IDs**, because the old rows belong to the
    guest and the database would refuse changes to them.
