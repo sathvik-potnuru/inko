@@ -1,9 +1,9 @@
-/** Reminders in Me: on or off, which days, what time, and the weekly goal. Only in the installed app. */
+/** Reminders in Me: on or off, what time, how they sound, and fixed days. Only in the installed app. */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 import { askToNotify, mayNotify } from "../lib/notifications";
-import { daysForGoal, EARLIEST, formatTime, LATEST, TIME_STEP, type Reminders } from "../lib/reminders";
+import { EARLIEST, formatTime, LATEST, TIME_STEP, type Reminders } from "../lib/reminders";
 import { useStore } from "../store";
 import { colors, font, space, themedStyles } from "../theme";
 import { PinCard } from "./PinBoard";
@@ -14,11 +14,10 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 export function ReminderCard() {
   const reminders = useStore((s) => s.reminders);
-  const weeklyGoal = useStore((s) => s.profile.weeklyGoal);
   /** The phone's own settings stop Inko from showing anything. */
   const [blocked, setBlocked] = useState(false);
   const [asking, setAsking] = useState(false);
-  const { on, days, time, goal } = reminders;
+  const { on, days, time, tone } = reminders;
   const change = (part: Partial<Reminders>) => useStore.setState((s) => ({ reminders: { ...s.reminders, ...part } }));
 
   // It can be changed in the phone's settings while Inko is open.
@@ -42,13 +41,12 @@ export function ReminderCard() {
     });
     setAsking(false);
     setBlocked(!allowed);
-    // The first time, days that fit the weekly goal are chosen already.
-    if (allowed) change({ on: true, days: days.length ? days : daysForGoal(weeklyGoal) });
+    if (allowed) change({ on: true });
   };
 
   return (
     <PinCard icon="notifications-outline" title="Reminders">
-      <Toggle label="Remind me to train" on={on} disabled={asking} onChange={(next) => void turn(next)} />
+      <Toggle label="Remind me to train" hint="When your weekly goal is at risk and you haven't trained that day" on={on} disabled={asking} onChange={(next) => void turn(next)} />
       {blocked ? (
         <>
           <Text style={[font.small, { color: colors.danger }]} accessibilityRole="alert">
@@ -59,6 +57,15 @@ export function ReminderCard() {
       ) : null}
       {on ? (
         <>
+          <View style={s.row}>
+            <Step label="Earlier" icon="remove" disabled={time <= EARLIEST} onPress={() => change({ time: Math.max(EARLIEST, time - TIME_STEP) })} />
+            <Text style={s.time} accessibilityLiveRegion="polite">
+              {formatTime(time)}
+            </Text>
+            <Step label="Later" icon="add" disabled={time >= LATEST} onPress={() => change({ time: Math.min(LATEST, time + TIME_STEP) })} />
+          </View>
+          <Toggle label="Playful" hint={'"The dumbbells asked about you." Off is plain.'} on={tone === "playful"} onChange={(next) => change({ tone: next ? "playful" : "plain" })} />
+          <Text style={[font.body, { fontWeight: "700" }]}>Always on these days</Text>
           <View style={s.row}>
             {DAYS.map((name, day) => {
               const chosen = days.includes(day);
@@ -77,15 +84,7 @@ export function ReminderCard() {
               );
             })}
           </View>
-          <View style={s.row}>
-            <Step label="Earlier" icon="remove" disabled={time <= EARLIEST} onPress={() => change({ time: Math.max(EARLIEST, time - TIME_STEP) })} />
-            <Text style={s.time} accessibilityLiveRegion="polite">
-              {formatTime(time)}
-            </Text>
-            <Step label="Later" icon="add" disabled={time >= LATEST} onPress={() => change({ time: Math.min(LATEST, time + TIME_STEP) })} />
-          </View>
-          <Toggle label="Weekly goal" hint="On other days too, when you'd have to train every day left to reach it" on={goal} onChange={(next) => change({ goal: next })} />
-          <Text style={font.small}>One a day at most, and none on a day you've trained. Your phone may show it a few minutes late.</Text>
+          <Text style={font.small}>One a day at most, and none from 9 PM to 9 AM. Your phone may show it a few minutes late.</Text>
         </>
       ) : null}
     </PinCard>

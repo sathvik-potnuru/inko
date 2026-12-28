@@ -467,7 +467,7 @@ describe("logging out", () => {
 
   it("clears the reminders for good, and signing in keeps them", async () => {
     ravi();
-    const reminders = { on: true, days: [0, 3], time: 390, goal: false };
+    const reminders = { on: true, days: [0, 3], time: 570, tone: "plain" as const };
     useStore.setState({ reminders });
     await signIn("ravi@example.com", "correct horse", true);
     await reload();
