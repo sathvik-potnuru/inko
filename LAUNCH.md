@@ -260,7 +260,7 @@ npm run dev:api                          # http://localhost:8790, skips the logi
 3. Add the Sarvam key. It asks for the key, so it never lands in a file:
 
    ```bash
-   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc
+   npx wrangler secret put SARVAM_API_KEY --config apps/api/wrangler.jsonc --env ""
    ```
 
 4. **Check that it's protected.** This must show `login_required`. If it doesn't, stop:

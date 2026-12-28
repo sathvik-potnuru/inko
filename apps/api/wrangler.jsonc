@@ -37,5 +37,31 @@
   "durable_objects": { "bindings": [{ "name": "DAILY_USE", "class_name": "DailyUse" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyUse"] }],
   // Fixed so the README, launch.json and later the app agree on one address.
-  "dev": { "port": 8790 }
+  "dev": { "port": 8790 },
+  // The test site's own voice server, `inko-api-staging`, for trying a branch before it
+  // goes live. It has its own key and its own daily counts, so testing can't use up the
+  // live limits. Wrangler doesn't copy vars or bindings from above, so they're all here.
+  // It uses the same Supabase project: test accounts and workouts are real rows there.
+  "env": {
+    "staging": {
+      "vars": {
+        "SUPABASE_URL": "https://ooeyzdvgmhywxrgbvotr.supabase.co",
+        "APP_ORIGIN": "https://staging.inko-gym.pages.dev",
+        // Every limit above must be here too: if one is missing, the server refuses everyone.
+        // One person gets the same as on the live site. The totals are lower, because both
+        // sites spend the same Sarvam credits.
+        "TOTAL_DAILY_CREDITS": "50",
+        "USER_DAILY_LIMIT": "25",
+        "TOTAL_DAILY_LIMIT": "200",
+        "USER_PLAN_LIMIT": "1",
+        "TOTAL_PLAN_LIMIT": "5",
+        "USER_PHOTO_LIMIT": "5",
+        "TOTAL_PHOTO_LIMIT": "30",
+        "MONTHLY_LIMIT": "1000",
+        "MONTHLY_PLAN_LIMIT": "20",
+        "MONTHLY_PHOTO_LIMIT": "200"
+      },
+      "durable_objects": { "bindings": [{ "name": "DAILY_USE", "class_name": "DailyUse" }] }
+    }
+  }
 }
