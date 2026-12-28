@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { Text } from "../../components/Text";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { HistoryHead, HistoryRow, LiftList, MuscleBars, prCounts, PrList, TrainingCalendar, VolumeBars } from "../../components/ProgressParts";
+import { AskCard } from "../../components/AskInko";
 import { DayCards, HowAmIDoing } from "../../components/DayCards";
 import { Button, Empty, Screen, Stat } from "../../components/ui";
 import { WorkoutCard } from "../../components/WorkoutCard";
@@ -59,8 +60,11 @@ export default function Progress() {
   return (
     <Screen title="Progress">
       <Grid>
-        <Cell wide={12}>
+        <Cell wide={6}>
           <HowAmIDoing />
+        </Cell>
+        <Cell wide={6}>
+          <AskCard />
         </Cell>
         <Cell wide={6}>
           <View style={[s.stats, app && { marginTop: space.sm }]}>

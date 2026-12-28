@@ -107,7 +107,7 @@ centred. Under 768 px it becomes the app version.
 - **Plan**: one dashed card to drop or choose a file, with one simple line drawing, then a pinboard that scrolls (`PinBoard scrolls`) with ready-made weeks as posters, each a button with its own figure that moves when pointed at. Then check it (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
-- **Progress**: one large chart first, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
+- **Progress**: "How you're doing" and "Ask Inko about your training" (side by side on wide), then one large chart, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
 
 ## 5. The gym floor (Train)
 
@@ -154,7 +154,7 @@ workout scene on laptops.
 **Sidebar**: inko, Home, Train, Progress, Community, Me. At the bottom, the streak with this week's
 seven days. The current page is marked by a filled background, not only by colour.
 
-**Top bar**: search for exercises (`/` focuses it), Resume with the time while a workout is going,
+**Top bar**: search for exercises or ask Inko, with a mic that is hidden during a workout (`/` focuses it; examples open below), Resume with the time while a workout is going,
 light or dark, account. Each page keeps its own title below it.
 
 **Home grid**, 12 columns, 16 px gaps. Each card has one job:

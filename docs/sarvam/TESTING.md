@@ -185,6 +185,12 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **The demo with real voices and on a phone.** The guide's three English sentences worked in the
   browser with the Mac's computer-made Indian voice, through the real voice service (one run each).
   The Hindi and Telugu ones were only typed. We haven't opened the demo in the installed app.
+- **Database tests on a busy computer.** Up to 20 of them failed with "Hook timed out in 10000ms"
+  while the website was building and other checks ran. Nothing was broken: starting their test
+  database just took too long. Close the dev servers and run `npm test` alone.
+- **Asking outside a workout, with real voices.** In the browser, one spoken question (the Mac's
+  computer-made Indian voice) and one typed question were answered correctly, and a typed set was
+  not saved. We haven't tried other languages there, or the installed app.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam
