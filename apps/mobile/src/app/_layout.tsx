@@ -10,23 +10,30 @@ import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
 import { Guide } from "../components/Guide";
-import { fontFiles, Text } from "../components/Text";
+import { loadFont, startFonts } from "../components/fonts";
+import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
+import type { FontId } from "../lib/lettering";
 import { colors, font, MAX_WIDTH, setTheme, themedStyles } from "../theme";
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
-  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const [fontsLoaded, fontError] = useFonts(startFonts);
 
   const choice = useStore((st) => st.theme);
   const phone = useColorScheme() === "light" ? "light" : "dark";
   const scheme = choice === "auto" ? phone : choice;
   const look = useStore((st) => st.looks[scheme]);
-  const themeKey = setTheme(scheme, look);
+  const lettering = useStore((st) => st.lettering);
+  // The font being drawn. A new one takes over once its files are here, so words never jump through a wrong font.
+  const [ready, setReady] = useState<FontId | null>(null);
+  const shown = { ...lettering, font: ready ?? "noto" };
+  setLettering(shown);
+  const themeKey = `${setTheme(scheme, look)}:${JSON.stringify(shown)}`;
 
   // Tells the system too, so the keyboard, scroll bars and page edges match.
   useEffect(() => {
@@ -47,11 +54,21 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    if (state !== "ready") return;
+    let old = false;
+    // A font that can't be loaded gives way to Inko's own; it never blocks the app.
+    void loadFont(lettering.font).then((ok) => !old && setReady(ok ? lettering.font : "noto"));
+    return () => {
+      old = true;
+    };
+  }, [state, lettering.font]);
+
+  useEffect(() => {
     if (state === "ready") return startSync();
   }, [state]);
 
   // A font that fails to load falls back to the system font; it never blocks the app.
-  if (state !== "ready" || (!fontsLoaded && !fontError)) {
+  if (state !== "ready" || ready === null || (!fontsLoaded && !fontError)) {
     return (
       <PhoneFrame>
         <View style={s.center}>

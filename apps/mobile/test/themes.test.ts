@@ -54,7 +54,11 @@ describe("your own colours", () => {
     const some = ["#000000", "#FFFFFF", "#808080", "#FF0000", "#00FF00", "#0000FF", "#FFFF00", "#123456"];
     for (const bg of some) for (const text of some) for (const accent of some) {
       const picks: Picks = { bg, text, accent };
-      expect(problems(buildTheme(scheme, picks)), JSON.stringify(picks)).toEqual([]);
+      const built = buildTheme(scheme, picks);
+      expect(problems(built), JSON.stringify(picks)).toEqual([]);
+      // The page saves the colours as Inko changed them, so using those again must change nothing.
+      const { bg: b, text: t, accent: a } = built.colors;
+      expect(buildTheme(scheme, { bg: b, text: t, accent: a }).adjusted, JSON.stringify(picks)).toEqual([]);
     }
   });
 
@@ -62,6 +66,13 @@ describe("your own colours", () => {
     expect(buildTheme("dark", { bg: "#1D1D1D", text: "#FFFFFF", accent: "#F2E2C0" }).adjusted).toEqual([]);
     expect(buildTheme("dark", { bg: "#FFFFFF", text: "#FFFFFF", accent: "#F2E2C0" }).adjusted).toEqual(["bg"]);
     expect(buildTheme("light", { bg: "#FFFFFF", text: "#EEEEEE", accent: "#FFFF00" }).adjusted).toEqual(["text", "accent"]);
+  });
+
+  it("turns a dark accent into a brighter one of the same hue, not into grey", () => {
+    const { accent } = buildTheme("dark", { bg: "#000000", text: "#FFFFFF", accent: "#120A1C" }).colors;
+    const [picked, got] = [toHsv("#120A1C"), toHsv(accent)];
+    expect(Math.abs(got.h - picked.h)).toBeLessThan(4);
+    expect(got.s).toBeGreaterThan(0.5);
   });
 
   it("offers swatches that need no change", () => {

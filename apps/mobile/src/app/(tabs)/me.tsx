@@ -214,7 +214,7 @@ export default function Me() {
               );
             })}
           </View>
-          <Button label={`Theme: ${lookName(look, isDark() ? "dark" : "light")}`} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
+          <Button label={lookName(look, isDark() ? "dark" : "light")} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
         </PinCard>
       ),
     },

@@ -21,6 +21,8 @@ so name a colour by its job and never count on it being ivory or black:
 - Words on the accent use `onAccent`, and words on green use `onSuccess`. On any other colour, use `inkOn(colour)`.
 - A new colour in `Colors` needs a value for both of Inko's themes and a rule in `buildTheme`.
 - Look at a new screen in Inko dark, Gruvbox dark and Nord light.
+- People can also change the font and its size. Give text room to grow by 20%, and check a new
+  screen on a phone with Poppins, Bold and Largest: that's the widest it gets.
 
 | Role | Dark | Light | Use |
 |---|---|---|---|
