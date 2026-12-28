@@ -101,14 +101,21 @@ jobs:
           eas() { npx --yes eas-cli@28.5.0 "$@"; }
           id=$(eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait --json | jq -er 'if type == "array" then .[0] else . end | .id')
           echo "Follow it: https://expo.dev/accounts/$(jq -r .expo.owner app.json)/projects/$(jq -r .expo.slug app.json)/builds/$id"
+          missed=0
           while true; do
-            # Expo not answering once isn't a failed build.
             build=$(eas build:view "$id" --json || echo '{}')
             status=$(jq -r '.status // "UNKNOWN"' <<< "$build")
             case "$status" in
               FINISHED) break ;;
               ERRORED | CANCELED) echo "::error::The build on Expo ended as $status"; exit 1 ;;
+              # Expo not answering once isn't a failed build, but it mustn't wait for ever either.
+              UNKNOWN) missed=$((missed + 1)) ;;
+              *) missed=0 ;;
             esac
+            if [ "$missed" -ge 10 ]; then
+              echo "::error::Expo didn't say how the build is going, 10 times in a row. See the lines above."
+              exit 1
+            fi
             sleep 30
           done
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/inko.apk" "$(jq -er '.artifacts.applicationArchiveUrl // .artifacts.buildUrl' <<< "$build")"
