@@ -160,6 +160,18 @@ describe("saving in the browser", () => {
   });
 });
 
+it("keeps the person's own colours after a reload, in other tabs and after logging out", async () => {
+  const a = await openTab();
+  const b = await openTab();
+  const { INKO_LOOKS, parseLooks } = await import("../src/lib/themes");
+  const looks = parseLooks(JSON.stringify({ light: "inko", dark: "nord" }));
+  expect(looks).not.toEqual(INKO_LOOKS);
+  a.set({ looks });
+  await vi.waitFor(() => expect(b.get().looks).toEqual(looks));
+  await a.replaceAll({ ...a.INITIAL, looks });
+  expect((await openTab()).get().looks).toEqual(looks);
+});
+
 describe("moving from SQLite", () => {
   const repo = () => import("../src/db/repo");
   /** What the old website had saved. */

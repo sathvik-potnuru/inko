@@ -406,6 +406,7 @@ export interface Everything {
   rest: object | null;
   routineDraft: Routine | null;
   theme: string;
+  looks: object;
   language: string | null;
   handsFree: boolean;
   accountEmail: string | null;
@@ -430,6 +431,7 @@ export function stateOf(data: Everything): Record<string, string | null> {
     cloud_seen: JSON.stringify(data.cloudSeen),
     protein_goal: data.proteinGoal === null ? null : String(data.proteinGoal),
     theme: data.theme,
+    looks: JSON.stringify(data.looks),
     language: data.language,
     hands_free: data.handsFree ? "1" : null,
     account_email: data.accountEmail,

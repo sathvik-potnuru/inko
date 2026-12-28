@@ -22,6 +22,7 @@ import type { Unit, Workout } from "../lib/types";
 import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 import { BarChart } from "./charts";
+import { EquipmentBadge } from "./ExerciseDemo";
 import { MonthCalendar } from "./MonthCalendar";
 import { Text } from "./Text";
 import { Button, Icon } from "./ui";
@@ -37,12 +38,18 @@ export function WeekBars({ height, muscle }: { height?: number; muscle?: MuscleG
   const workouts = useStore((st) => st.workouts);
   const unit = useStore((st) => st.profile.unit);
   const weeks = weeklyTotals(workouts, 8, new Date(), muscle);
+  const open = (i: number) => {
+    const week = weeks[i]!;
+    // An empty week has nothing to show.
+    if (week.workouts > 0) router.push({ pathname: "/history", params: { week: week.key, ...(muscle ? { muscle } : {}) } });
+  };
   return (
     <BarChart
       height={height}
       values={weeks.map((w) => (muscle ? w.sets : toDisplayWeight(w.volumeKg, unit)))}
       labels={weeks.map((w) => `${w.weekStart.getDate()}/${w.weekStart.getMonth() + 1}`)}
       format={(n) => (muscle ? `${n} ${n === 1 ? "set" : "sets"}` : `${formatThousands(n)} ${unit}`)}
+      onOpen={open}
       action={(i) => {
         const week = weeks[i]!;
         if (week.workouts === 0) return null;
@@ -51,7 +58,7 @@ export function WeekBars({ height, muscle }: { height?: number; muscle?: MuscleG
             small
             variant="ghost"
             label={week.workouts === 1 ? "See 1 workout" : `See ${week.workouts} workouts`}
-            onPress={() => router.push({ pathname: "/history", params: { week: week.key, ...(muscle ? { muscle } : {}) } })}
+            onPress={() => open(i)}
           />
         );
       }}
@@ -96,7 +103,7 @@ export function MuscleBars({ sets }: { sets: Record<MuscleGroup, number> }) {
   ));
 }
 
-const TREND_NAME = { weight_reps: "Estimated max", reps: "Most reps", duration: "Longest" } as const;
+const TREND_NAME = { weight_reps: "Est. max", reps: "Most reps", duration: "Longest" } as const;
 
 function trendText(exerciseId: string, n: number, unit: Unit): string {
   const kind = exerciseKind(exerciseId);
@@ -118,6 +125,7 @@ export function LiftList({ lifts }: { lifts: DoneExercise[] }) {
         onPress={() => router.push(`/exercise/${exerciseId}`)}
         style={({ pressed }) => [s.row, i > 0 && s.line, pressed && s.pressed]}
       >
+        <EquipmentBadge exerciseId={exerciseId} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={font.body} numberOfLines={1}>
             {exerciseById(exerciseId).name}

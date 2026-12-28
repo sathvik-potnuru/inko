@@ -15,6 +15,7 @@ import { GUIDE_START, useDemo } from "./demoMode";
 import { sampleGym } from "./sampleGym";
 import { isLang, type Lang } from "./signInText";
 import { withSyncPaused } from "./sync";
+import { INKO_LOOKS, parseLooks, type Looks } from "./themes";
 
 export const DEMO_PATH = "/demo";
 const TAB = "inko-demo-tab";
@@ -24,6 +25,7 @@ const REAL_ONLY = ["/welcome", "/account", "/google", "/reset"];
 
 interface Phone {
   theme: ThemeChoice;
+  looks: Looks;
   language: Lang | null;
 }
 
@@ -36,10 +38,10 @@ function fill(phone: Phone): void {
 /** What the tab kept, or defaults for someone who came by the link. */
 function phoneFromTab(): Phone {
   try {
-    const { theme, language } = JSON.parse(sessionStorage.getItem(TAB) ?? "{}") as Record<string, unknown>;
-    return { theme: theme === "light" || theme === "dark" ? theme : "auto", language: isLang(language) ? language : null };
+    const { theme, looks, language } = JSON.parse(sessionStorage.getItem(TAB) ?? "{}") as Record<string, unknown>;
+    return { theme: theme === "light" || theme === "dark" ? theme : "auto", looks: parseLooks(JSON.stringify(looks ?? null)), language: isLang(language) ? language : null };
   } catch {
-    return { theme: "auto", language: null };
+    return { theme: "auto", looks: INKO_LOOKS, language: null };
   }
 }
 
@@ -59,20 +61,20 @@ export async function start(): Promise<void> {
 
 /** From the welcome screen, before anyone has signed in. */
 export async function enterDemo(): Promise<void> {
-  const { theme, language } = useStore.getState();
+  const { theme, looks, language } = useStore.getState();
   if (Platform.OS === "web") {
-    sessionStorage.setItem(TAB, JSON.stringify({ theme, language }));
+    sessionStorage.setItem(TAB, JSON.stringify({ theme, looks, language }));
     window.location.assign(DEMO_PATH);
     return;
   }
   // An upload that's still going reads the store, so it has to end first.
-  await withSyncPaused(async () => fill({ theme, language }));
+  await withSyncPaused(async () => fill({ theme, looks, language }));
 }
 
 /** Starts the demo over. */
 export function resetDemo(): void {
-  const { theme, language } = useStore.getState();
-  fill({ theme, language });
+  const { theme, looks, language } = useStore.getState();
+  fill({ theme, looks, language });
 }
 
 /**

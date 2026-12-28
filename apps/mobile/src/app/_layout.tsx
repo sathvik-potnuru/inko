@@ -15,7 +15,7 @@ import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
-import { colors, font, MAX_WIDTH, setScheme, themedStyles } from "../theme";
+import { colors, font, MAX_WIDTH, setTheme, themedStyles } from "../theme";
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
@@ -24,7 +24,8 @@ export default function RootLayout() {
   const choice = useStore((st) => st.theme);
   const phone = useColorScheme() === "light" ? "light" : "dark";
   const scheme = choice === "auto" ? phone : choice;
-  setScheme(scheme);
+  const look = useStore((st) => st.looks[scheme]);
+  const themeKey = setTheme(scheme, look);
 
   // Tells the system too, so the keyboard, scroll bars and page edges match.
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function RootLayout() {
     } else {
       Appearance.setColorScheme(choice === "auto" ? "unspecified" : choice);
     }
-  }, [scheme, choice]);
+  }, [scheme, choice, themeKey]);
 
   useEffect(() => {
     start().then(
@@ -70,7 +71,7 @@ export default function RootLayout() {
     <PhoneFrame>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {/* A new key redraws every screen in the new colours. */}
-      <Fragment key={scheme}>
+      <Fragment key={themeKey}>
         <DemoFrame>
           <Shell>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>

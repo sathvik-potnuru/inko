@@ -76,8 +76,13 @@ export function Donut({ parts, size = 132, stroke = 18 }: { parts: { value: numb
 }
 
 /**
- * Bars for weekly totals, the current week last. Tapping one shows its number.
+ * Bars for weekly totals, the current week last.
  *
+ * Pressing the bar whose number is showing opens it. Any other bar shows its number
+ * first. So a mouse needs one click, because pointing already shows the number, and a
+ * finger can still read an older week without leaving the page.
+ *
+ * @param onOpen opens the week of a bar
  * @param action something to press for the week that's shown, beside its number
  */
 export function BarChart({
@@ -86,12 +91,14 @@ export function BarChart({
   height = 120,
   format,
   action,
+  onOpen,
 }: {
   values: number[];
   labels: string[];
   height?: number;
   format: (n: number) => string;
   action?: (index: number) => ReactNode;
+  onOpen?: (index: number) => void;
 }) {
   const { width, onLayout } = useWidth();
   const max = Math.max(1, ...values);
@@ -100,11 +107,18 @@ export function BarChart({
   const last = values.length - 1;
   /** The bar being pointed at on the website. */
   const [over, setOver] = useState<number | null>(null);
+  /** The bar reached with the Tab key. Kept apart from `over`, because a finger's tap also gives focus, before the press. */
+  const [focused, setFocused] = useState<number | null>(null);
   /** The bar that was tapped. It stays chosen, so its action can be reached. */
   const [picked, setPicked] = useState<number | null>(null);
   // On a Monday this week is still empty, and "0 kg" was the first thing people read.
   const first = !values[last] && values[last - 1] ? last - 1 : last;
-  const shown = over ?? picked ?? first;
+  const ready = over ?? picked ?? first;
+  const shown = over ?? focused ?? picked ?? first;
+  const press = (i: number) => {
+    setPicked(i);
+    if (i === ready) onOpen?.(i);
+  };
   const week = (i: number) => (i === last ? "This week" : i === last - 1 ? "Last week" : `Week of ${labels[i]}`);
   return (
     <View onLayout={onLayout}>
@@ -140,9 +154,9 @@ export function BarChart({
                 accessibilityLabel={`${week(i)}: ${format(v)}`}
                 onHoverIn={() => setOver(i)}
                 onHoverOut={() => setOver(null)}
-                onFocus={() => setOver(i)}
-                onBlur={() => setOver(null)}
-                onPress={() => setPicked(i)}
+                onFocus={() => setFocused(i)}
+                onBlur={() => setFocused(null)}
+                onPress={() => press(i)}
                 style={{ flex: 1 }}
               />
             ))}
