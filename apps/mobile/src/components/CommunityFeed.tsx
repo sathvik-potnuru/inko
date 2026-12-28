@@ -7,6 +7,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { exerciseById } from "../lib/exercises";
 import { communityFeed, initials, timeAgo, type FeedPost } from "../lib/community";
+import { useDemo } from "../lib/demoMode";
 import { formatDuration, formatVolume } from "../lib/format";
 import { KIND, loadSpaces, spacesAvailable, useSpaces, type Space } from "../lib/spaces";
 import { useStore } from "../store";
@@ -28,6 +29,17 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export function CommunityFeed() {
+  return useDemo((st) => st.on) ? (
+    <View>
+      <Text style={[s.when, { marginBottom: space.lg }]}>These people are made up. In your own Inko you make spaces for friends and family, and only they see your workouts.</Text>
+      <SampleFeed />
+    </View>
+  ) : (
+    <RealFeed />
+  );
+}
+
+function RealFeed() {
   const { list, problem } = useSpaces();
   useFocusEffect(useCallback(() => void loadSpaces(), []));
   const mine = list ?? [];

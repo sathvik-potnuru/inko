@@ -10,6 +10,7 @@
 import { AppState } from "react-native";
 import { useStore } from "../store";
 import { dayColumns, noTableYet } from "./dayLog";
+import { isDemo } from "./demoMode";
 import { deleteAllPhotos, deletePost, PostRefused, savePost } from "./posts";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
 import type { Routine, SyncOp, Workout } from "./types";
@@ -137,7 +138,7 @@ async function send(op: SyncOp, userId: string): Promise<void> {
 
 /** Looks if this phone's account has to sign in again. A guest never has to. */
 export async function checkLogin(): Promise<void> {
-  if (!supabase || !useStore.getState().accountEmail) return;
+  if (!supabase || isDemo() || !useStore.getState().accountEmail) return;
   try {
     await ensureLogin();
   } catch (e) {
@@ -152,7 +153,8 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Sends everything in the queue, oldest first. Safe to call often: a second call waits for the first. */
 export async function flush(): Promise<void> {
-  if (!supabase || paused) return;
+  // A thing in the queue that the store doesn't have is deleted online, so the demo must never send.
+  if (!supabase || paused || isDemo()) return;
   running ??= sendQueue().finally(() => (running = null));
   await running;
   // Changes made while sending wait for the next round.

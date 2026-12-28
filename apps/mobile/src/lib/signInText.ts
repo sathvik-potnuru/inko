@@ -47,6 +47,7 @@ interface Texts {
   again: string;
   keepSafe: string;
   guests: string;
+  demo: string;
   handsFree: string;
   micRefused: string;
   problems: Record<SignInProblem, string>;
@@ -59,6 +60,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "Your workouts are still on this phone. Sign in to keep saving them.",
     keepSafe: "Keep your password safe. Inko can't reset it for you yet.",
     guests: "Guests can create an account later and keep their workouts.",
+    demo: "A gym with 8 weeks of sample workouts. No account needed, and nothing is saved.",
     handsFree: "Just talk, no tapping. Inko listens only during a workout.",
     micRefused: "Inko can't use the microphone. Allow it in your settings, then try again.",
     problems: {
@@ -85,6 +87,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "तुम्हारे workouts अब भी इस फ़ोन पर हैं। उन्हें सेव करते रहने के लिए sign in करो।",
     keepSafe: "अपना password संभालकर रखो। Inko अभी उसे बदल नहीं सकता।",
     guests: "Guest बाद में account बना सकते हैं और उनके workouts बने रहेंगे।",
+    demo: "8 हफ़्तों के तैयार workouts देखिए। Account की ज़रूरत नहीं, और यहाँ कुछ भी सेव नहीं होता।",
     handsFree: "बस बोलो, टैप करने की ज़रूरत नहीं। Inko सिर्फ़ workout के दौरान सुनता है।",
     micRefused: "Inko माइक इस्तेमाल नहीं कर पा रहा। सेटिंग्स में अनुमति दो, फिर कोशिश करो।",
     problems: {
@@ -111,6 +114,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "నీ workouts ఇంకా ఈ ఫోన్‌లోనే ఉన్నాయి. వాటిని సేవ్ చేస్తూ ఉండటానికి sign in అవ్వు.",
     keepSafe: "నీ password జాగ్రత్తగా ఉంచుకో. Inko దాన్ని ఇంకా మార్చలేదు.",
     guests: "Guest గా ఉన్నవాళ్లు తర్వాత account చేసుకోవచ్చు, workouts అలాగే ఉంటాయి.",
+    demo: "8 వారాల నమూనా workouts చూడండి. Account అవసరం లేదు, ఇక్కడ ఏదీ సేవ్ అవ్వదు.",
     handsFree: "మాట్లాడితే చాలు, నొక్కాల్సిన పని లేదు. Inko workout సమయంలో మాత్రమే వింటాడు.",
     micRefused: "Inko మైక్ వాడలేకపోతున్నాడు. సెట్టింగ్స్‌లో అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించు.",
     problems: {
@@ -137,6 +141,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "உன் workouts இன்னும் இந்த ஃபோனில் உள்ளன. தொடர்ந்து சேமிக்க sign in செய்.",
     keepSafe: "உன் password-ஐ பத்திரமாக வை. Inko-வால் அதை இன்னும் மாற்ற முடியாது.",
     guests: "Guest ஆக இருப்பவர்கள் பிறகு account உருவாக்கலாம், workouts அப்படியே இருக்கும்.",
+    demo: "8 வார மாதிரி workouts பாருங்கள். Account தேவையில்லை, இங்கே எதுவும் சேமிக்கப்படாது.",
     handsFree: "பேசினால் போதும், தட்ட வேண்டாம். Inko workout நேரத்தில் மட்டுமே கேட்கும்.",
     micRefused: "Inko-வால் மைக்கைப் பயன்படுத்த முடியவில்லை. அமைப்புகளில் அனுமதி கொடுத்து மீண்டும் முயற்சி செய்.",
     problems: {
@@ -163,6 +168,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "ನಿನ್ನ workouts ಇನ್ನೂ ಈ ಫೋನ್‌ನಲ್ಲಿವೆ. ಸೇವ್ ಮಾಡುತ್ತಿರಲು sign in ಮಾಡು.",
     keepSafe: "ನಿನ್ನ password ಜೋಪಾನವಾಗಿಡು. Inko ಅದನ್ನು ಇನ್ನೂ ಬದಲಾಯಿಸಲಾರ.",
     guests: "Guest ಆಗಿರುವವರು ನಂತರ account ಮಾಡಿಕೊಳ್ಳಬಹುದು, workouts ಹಾಗೆಯೇ ಇರುತ್ತವೆ.",
+    demo: "8 ವಾರಗಳ ಮಾದರಿ workouts ನೋಡಿ. Account ಬೇಕಿಲ್ಲ, ಇಲ್ಲಿ ಏನೂ ಸೇವ್ ಆಗುವುದಿಲ್ಲ.",
     handsFree: "ಮಾತಾಡಿದರೆ ಸಾಕು, ಒತ್ತಬೇಕಿಲ್ಲ. Inko workout ಸಮಯದಲ್ಲಿ ಮಾತ್ರ ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಾನೆ.",
     micRefused: "Inko ಗೆ ಮೈಕ್ ಬಳಸಲು ಆಗುತ್ತಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಅನುಮತಿ ಕೊಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸು.",
     problems: {
@@ -189,6 +195,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "നിന്റെ workouts ഇപ്പോഴും ഈ ഫോണിലുണ്ട്. തുടർന്നും സേവ് ചെയ്യാൻ sign in ചെയ്യുക.",
     keepSafe: "നിന്റെ password സുരക്ഷിതമായി വയ്ക്കുക. Inko-യ്ക്ക് അത് ഇപ്പോൾ മാറ്റാൻ കഴിയില്ല.",
     guests: "Guest ആയവർക്ക് പിന്നീട് account ഉണ്ടാക്കാം, workouts അതുപോലെ ഉണ്ടാകും.",
+    demo: "8 ആഴ്ചത്തെ മാതൃകാ workouts കാണൂ. Account വേണ്ട, ഇവിടെ ഒന്നും സേവ് ആകില്ല.",
     handsFree: "സംസാരിച്ചാൽ മതി, തൊടേണ്ട. Inko workout സമയത്ത് മാത്രമേ കേൾക്കൂ.",
     micRefused: "Inko-യ്ക്ക് മൈക്ക് ഉപയോഗിക്കാൻ കഴിയുന്നില്ല. സെറ്റിംഗ്സിൽ അനുമതി നൽകി വീണ്ടും ശ്രമിക്കുക.",
     problems: {
@@ -215,6 +222,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "तुझे workouts अजूनही या फोनवर आहेत. ते सेव्ह होत राहण्यासाठी sign in कर.",
     keepSafe: "तुझा password जपून ठेव. Inko तो अजून बदलू शकत नाही.",
     guests: "Guest नंतर account बनवू शकतात आणि त्यांचे workouts तसेच राहतील.",
+    demo: "8 आठवड्यांचे तयार workouts पाहा. Account ची गरज नाही, आणि इथे काहीही सेव्ह होत नाही.",
     handsFree: "फक्त बोल, टॅप करायची गरज नाही. Inko ला फक्त workout दरम्यान ऐकू येतं.",
     micRefused: "Inko ला माइक वापरता येत नाही. सेटिंग्जमध्ये परवानगी दे आणि पुन्हा प्रयत्न कर.",
     problems: {
@@ -241,6 +249,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "তোমার workouts এখনও এই ফোনে আছে। সেগুলো সেভ করতে থাকতে sign in করো।",
     keepSafe: "তোমার password সাবধানে রাখো। Inko এখনও সেটা বদলাতে পারে না।",
     guests: "Guest পরে account বানাতে পারবে, workouts থেকে যাবে।",
+    demo: "8 সপ্তাহের নমুনা workouts দেখুন। Account লাগবে না, এখানে কিছুই সেভ হয় না।",
     handsFree: "শুধু কথা বলো, ট্যাপ করতে হবে না। Inko শুধু workout-এর সময় শোনে।",
     micRefused: "Inko মাইক ব্যবহার করতে পারছে না। সেটিংসে অনুমতি দিয়ে আবার চেষ্টা করো।",
     problems: {
@@ -267,6 +276,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "તારા workouts હજી આ ફોન પર છે. એને સેવ કરતા રહેવા sign in કર.",
     keepSafe: "તારો password સાચવીને રાખ. Inko હજી એને બદલી શકતો નથી.",
     guests: "Guest પછી account બનાવી શકે છે અને એમના workouts રહેશે.",
+    demo: "8 અઠવાડિયાના નમૂના workouts જુઓ. Account ની જરૂર નથી, અને અહીં કંઈ સેવ થતું નથી.",
     handsFree: "બસ બોલ, ટૅપ કરવાની જરૂર નથી. Inko ફક્ત workout દરમિયાન સાંભળે છે.",
     micRefused: "Inko માઇક વાપરી શકતો નથી. સેટિંગ્સમાં પરવાનગી આપીને ફરી પ્રયત્ન કર.",
     problems: {
@@ -293,6 +303,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "ਤੇਰੇ workouts ਅਜੇ ਵੀ ਇਸ ਫ਼ੋਨ 'ਤੇ ਹਨ। ਉਨ੍ਹਾਂ ਨੂੰ ਸੇਵ ਕਰਦੇ ਰਹਿਣ ਲਈ sign in ਕਰ।",
     keepSafe: "ਆਪਣਾ password ਸੰਭਾਲ ਕੇ ਰੱਖ। Inko ਅਜੇ ਉਸਨੂੰ ਬਦਲ ਨਹੀਂ ਸਕਦਾ।",
     guests: "Guest ਬਾਅਦ ਵਿੱਚ account ਬਣਾ ਸਕਦੇ ਹਨ ਅਤੇ ਉਨ੍ਹਾਂ ਦੇ workouts ਰਹਿਣਗੇ।",
+    demo: "8 ਹਫ਼ਤਿਆਂ ਦੇ ਨਮੂਨਾ workouts ਵੇਖੋ। Account ਦੀ ਲੋੜ ਨਹੀਂ, ਅਤੇ ਇੱਥੇ ਕੁਝ ਵੀ ਸੇਵ ਨਹੀਂ ਹੁੰਦਾ।",
     handsFree: "ਬੱਸ ਬੋਲ, ਟੈਪ ਕਰਨ ਦੀ ਲੋੜ ਨਹੀਂ। Inko ਸਿਰਫ਼ workout ਦੌਰਾਨ ਸੁਣਦਾ ਹੈ।",
     micRefused: "Inko ਮਾਈਕ ਨਹੀਂ ਵਰਤ ਸਕਦਾ। ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਇਜਾਜ਼ਤ ਦੇ ਕੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰ।",
     problems: {
@@ -319,6 +330,7 @@ export const SIGN_IN_TEXT: Record<Lang, Texts> = {
     again: "ତୁମର workouts ଏବେ ବି ଏହି ଫୋନରେ ଅଛି। ସେଗୁଡ଼ିକୁ ସେଭ୍ କରିବା ପାଇଁ sign in କର।",
     keepSafe: "ତୁମର password ସାବଧାନରେ ରଖ। Inko ଏବେ ତାହା ବଦଳାଇ ପାରିବ ନାହିଁ।",
     guests: "Guest ପରେ account ତିଆରି କରିପାରିବେ ଏବଂ ସେମାନଙ୍କ workouts ରହିବ।",
+    demo: "8 ସପ୍ତାହର ନମୁନା workouts ଦେଖନ୍ତୁ। Account ଦରକାର ନାହିଁ, ଏଠାରେ କିଛି ସେଭ୍ ହୁଏ ନାହିଁ।",
     handsFree: "ଖାଲି କୁହ, ଟ୍ୟାପ୍ କରିବା ଦରକାର ନାହିଁ। Inko କେବଳ workout ସମୟରେ ଶୁଣେ।",
     micRefused: "Inko ମାଇକ୍ ବ୍ୟବହାର କରିପାରୁନି। ସେଟିଂସରେ ଅନୁମତି ଦେଇ ପୁଣି ଚେଷ୍ଟା କର।",
     problems: {

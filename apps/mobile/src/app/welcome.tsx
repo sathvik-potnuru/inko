@@ -9,7 +9,8 @@ import { Platform, Pressable, View } from "react-native";
 import { GoogleButton } from "../components/GoogleButton";
 import { HandsFreeChoice, SignInFrame, useSignInText } from "../components/SignInFrame";
 import { Text, TextInput } from "../components/Text";
-import { Button } from "../components/ui";
+import { Button, Icon } from "../components/ui";
+import { enterDemo } from "../lib/demo";
 import { supabase } from "../lib/supabase";
 import { useStore } from "../store";
 import { colors, radius, space, themedStyles } from "../theme";
@@ -38,6 +39,7 @@ export default function Welcome() {
     return (
       <SignInFrame greet>
         <View style={{ flexGrow: 1 }} />
+        <TryDemo />
         <View style={{ gap: space.md }}>
           <Button label="Create account" variant="primary" onPress={() => router.push("/account?mode=create")} />
           <Button label="Sign in" onPress={() => router.push("/account?mode=signin")} />
@@ -82,10 +84,33 @@ export default function Welcome() {
         </View>
         <Text style={s.hint}>You can change this any time in Me.</Text>
       </View>
-      {supabase === null ? <HandsFreeChoice /> : null}
+      {supabase === null ? (
+        <>
+          <TryDemo />
+          <HandsFreeChoice />
+        </>
+      ) : null}
       <View style={{ flexGrow: 1, minHeight: space.xl }} />
       <Button label="Let's go" icon="arrow-forward" variant="primary" onPress={go} disabled={!ready} />
     </SignInFrame>
+  );
+}
+
+/** Opens the demo. It stands apart from the ways to sign in, because it isn't one of them. */
+function TryDemo() {
+  const router = useRouter();
+  const text = useSignInText();
+  // On the website the page loads again. In the app, Home opens with the demo in it.
+  const open = () => void enterDemo().then(() => Platform.OS !== "web" && router.replace("/"));
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Try the demo" onPress={open} style={({ pressed }) => [s.demo, pressed && { opacity: 0.75 }]}>
+      <Icon name="play-circle-outline" size={24} color={colors.accent} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.demoTitle}>Try the demo</Text>
+        <Text style={s.hint}>{text.demo}</Text>
+      </View>
+      <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -112,7 +137,9 @@ const s = themedStyles(() => ({
     borderColor: colors.border,
     alignItems: "center",
   },
-  goalOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  goalOn: { backgroundColor: colors.accent, borderColor: colors.accent, marginBottom: space.lg },
   goalText: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  demo: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, marginBottom: space.lg },
+  demoTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
   hint: { color: colors.textMuted, fontSize: 13, lineHeight: 21 },
 }));

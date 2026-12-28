@@ -109,7 +109,7 @@ it("never gives Inko a gender in Marathi or Punjabi either", () => {
 
 /** Words shown whatever the language is must be English. A Hindi "Great work!" was once shown to everyone. */
 it("shows no Indian script outside the files that choose by language", () => {
-  const byLanguage = /lib\/(voiceText|moreVoiceText|signInText|resetText|greetings|voice|injuries)\.ts:/;
+  const byLanguage = /lib\/(voiceText|moreVoiceText|signInText|resetText|greetings|voice|injuries|guide)\.ts:/;
   expect(linesWith(/[\u0900-\u0D7F]/).filter((line) => !byLanguage.test(line))).toEqual([]);
 });
 
