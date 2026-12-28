@@ -16,7 +16,7 @@ import { useNow } from "../../lib/platform";
 import { daysThisWeek, streakHint, weekDays, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
 import { colors, font, isDark, radius, space, themedStyles } from "../../theme";
-import { AskMic, Examples, Reply, useAsk } from "../AskInko";
+import { askAvailable, AskMic, askTyped, Examples, useExamples, worthAsking } from "../AskInko";
 import { EquipmentIcon } from "../EquipmentIcon";
 import { Text, TextInput } from "../Text";
 import { Icon, IconButton, type IconName } from "../ui";
@@ -189,14 +189,13 @@ const RESULTS = 6;
  * @param inWorkout hides the mic: a workout has its own, and two would confuse
  */
 function Search({ narrow, inWorkout }: { narrow: boolean; inWorkout: boolean }) {
-  const ask = useAsk();
+  const examples = useExamples();
   const router = useRouter();
   const box = useRef<ComponentRef<typeof View>>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const typed = query.trim();
   const found = typed ? searchExercises(query, null) : [];
-  const answering = ask.busy || ask.reply !== null;
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -226,14 +225,14 @@ function Search({ narrow, inWorkout }: { narrow: boolean; inWorkout: boolean }) 
     setQuery("");
     router.push(href);
   };
-  const askTyped = () => {
-    setOpen(true);
-    void ask.send({ text: typed });
+  const askInko = () => {
+    setOpen(false);
+    askTyped(typed);
   };
   const submit = () => {
     if (!typed) return;
     // A phrase that is no exercise is probably a question too, in any language.
-    if (ask.available && (soundsLikeAQuestion(typed) || (found.length === 0 && /\s/.test(typed)))) askTyped();
+    if (askAvailable && (soundsLikeAQuestion(typed) || (found.length === 0 && worthAsking(typed)))) askInko();
     else go({ pathname: "/exercises", params: { q: typed } });
   };
   return (
@@ -244,27 +243,19 @@ function Search({ narrow, inWorkout }: { narrow: boolean; inWorkout: boolean }) 
         onChangeText={(text) => {
           setQuery(text);
           setOpen(true);
-          ask.clear();
         }}
         onFocus={() => setOpen(true)}
         onSubmitEditing={submit}
-        // The answer opens below, so the cursor stays for the next question.
-        submitBehavior="submit"
         accessibilityLabel="Search exercises or ask Inko"
         placeholder={narrow ? "Search or ask Inko" : "Search exercises or ask Inko"}
         placeholderTextColor={colors.textMuted}
         autoCorrect={false}
         style={s.searchInput}
       />
-      {inWorkout ? null : <AskMic ask={ask} onStart={() => { setQuery(""); setOpen(true); }} />}
-      {open && (typed || answering || ask.listening || ask.examples.length > 0) ? (
+      {inWorkout ? null : <AskMic onStart={() => setOpen(false)} />}
+      {open && (typed || examples.length > 0) ? (
         <View style={s.results}>
-          {answering || ask.listening ? (
-            <View style={s.reply}>
-              <Reply ask={ask} />
-            </View>
-          ) : null}
-          {typed && !answering && !ask.listening ? (
+          {typed ? (
             <>
               {found.slice(0, RESULTS).map((e) => (
                 <Pressable
@@ -281,15 +272,16 @@ function Search({ narrow, inWorkout }: { narrow: boolean; inWorkout: boolean }) 
                 </Pressable>
               ))}
               {found.length === 0 && !soundsLikeAQuestion(typed) ? <Text style={[font.small, { padding: space.md }]}>No exercise matches “{typed}”</Text> : null}
-              {ask.available && (found.length === 0 || soundsLikeAQuestion(typed)) ? (
-                <Pressable accessibilityRole="button" onPress={askTyped} style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}>
+              {askAvailable && (found.length === 0 || soundsLikeAQuestion(typed)) ? (
+                <Pressable accessibilityRole="button" onPress={askInko} style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}>
                   <Icon name="chatbubble-ellipses-outline" size={20} color={colors.accent} />
                   <Text style={[font.body, { flex: 1 }]}>Ask Inko “{typed}”</Text>
                 </Pressable>
               ) : null}
             </>
-          ) : null}
-          {!typed && !ask.listening && !ask.busy ? <Examples ask={ask} /> : null}
+          ) : (
+            <Examples title="Ask Inko" onPick={() => setOpen(false)} />
+          )}
         </View>
       ) : null}
     </View>
@@ -367,6 +359,5 @@ const s = themedStyles(() => ({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  reply: { paddingHorizontal: space.sm },
   result: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.sm },
 }));

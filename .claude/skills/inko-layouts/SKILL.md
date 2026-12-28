@@ -154,7 +154,7 @@ workout scene on laptops.
 **Sidebar**: inko, Home, Train, Progress, Community, Me. At the bottom, the streak with this week's
 seven days. The current page is marked by a filled background, not only by colour.
 
-**Top bar**: search for exercises or ask Inko, with a mic that is hidden during a workout (`/` focuses it; examples open below), Resume with the time while a workout is going,
+**Top bar**: search for exercises or ask Inko, with a mic that is hidden during a workout (`/` focuses it; examples open below, and the answer opens in a pop-up in the middle), Resume with the time while a workout is going,
 light or dark, account. Each page keeps its own title below it.
 
 **Home grid**, 12 columns, 16 px gaps. Each card has one job:
