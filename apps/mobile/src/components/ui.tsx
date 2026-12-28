@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View, type HostInstance, type StyleProp, type Te
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
-import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
+import { colors, font, inkOn, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -127,7 +127,7 @@ const buttonColors = (variant: ButtonVariant): { bg: string; fg: string; border:
   secondary: { bg: colors.cardRaised, fg: colors.text, border: colors.cardRaised },
   ghost: { bg: "transparent", fg: colors.accent, border: "transparent" },
   danger: { bg: colors.dangerSoft, fg: colors.danger, border: "transparent" },
-  success: { bg: colors.success, fg: colors.onAccent, border: colors.success },
+  success: { bg: colors.success, fg: colors.onSuccess, border: colors.success },
   outline: { bg: "transparent", fg: colors.text, border: colors.border },
 })[variant];
 
@@ -195,7 +195,7 @@ export function Chip({ label, active, onPress, color, raised }: { label: string;
       aria-pressed={!!active}
       style={[styles.chip, raised && { backgroundColor: colors.cardRaised }, active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent }]}
     >
-      <Text style={[styles.chipText, active && { color: colors.onAccent }]}>{label}</Text>
+      <Text style={[styles.chipText, active && { color: color ? inkOn(color) : colors.onAccent }]}>{label}</Text>
     </Pressable>
   );
 }

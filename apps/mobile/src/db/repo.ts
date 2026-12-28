@@ -406,6 +406,7 @@ export interface Everything {
   rest: object | null;
   routineDraft: Routine | null;
   theme: string;
+  looks: object;
   language: string | null;
   handsFree: boolean;
   accountEmail: string | null;
@@ -450,6 +451,7 @@ export async function replaceAll(db: Db, data: Everything): Promise<void> {
     await saveState(inside, "cloud_seen", JSON.stringify(data.cloudSeen));
     await saveState(inside, "protein_goal", data.proteinGoal === null ? null : String(data.proteinGoal));
     await saveState(inside, "theme", data.theme);
+    await saveState(inside, "looks", JSON.stringify(data.looks));
     await saveState(inside, "language", data.language);
     await saveState(inside, "hands_free", data.handsFree ? "1" : null);
     await saveState(inside, "account_email", data.accountEmail);
