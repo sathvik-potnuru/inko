@@ -18,7 +18,8 @@ import { VoiceBar } from "../components/VoiceBar";
 import { Button, Empty, Icon, IconButton } from "../components/ui";
 import { EQUIPMENT_LABEL, equipmentOf } from "../lib/equipment";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../lib/exercises";
-import { formatClock, formatNumber, formatRest, formatVolume, toDisplayWeight } from "../lib/format";
+import { suggestedNumbers } from "../lib/nextSet";
+import { formatClock, formatNumber, formatRest, formatSeconds, formatVolume, toDisplayWeight } from "../lib/format";
 import { showDialog } from "../components/Dialog";
 import { useLayout } from "../lib/layout";
 import { MOVES } from "../lib/moves";
@@ -42,11 +43,11 @@ function exampleToSay(exercise: WorkoutExercise, workouts: Workout[], unit: Unit
   const index = exercise.sets.findIndex((x) => !x.done);
   if (kind === "duration" || index < 0) return undefined; // Voice can't log time yet.
   const set = exercise.sets[index]!;
-  const last = previousSets(workouts, exercise.exerciseId)[index];
-  const reps = `${set.reps ?? set.goal?.reps ?? last?.reps ?? 10} reps`;
+  const hint = suggestedNumbers(exercise.sets, index, previousSets(workouts, exercise.exerciseId));
+  const reps = `${set.reps ?? hint.reps ?? 10} reps`;
   const name = exerciseById(exercise.exerciseId).name;
   if (kind === "reps") return `${name} ${reps}`;
-  const kg = set.weightKg ?? set.goal?.weightKg ?? last?.weightKg;
+  const kg = set.weightKg ?? hint.weightKg;
   const weight = kg ? formatNumber(toDisplayWeight(kg, unit)) : unit === "kg" ? "20" : "45";
   return `${name} ${weight} ${unit === "kg" ? "kilo" : "pounds"}, ${reps}`;
 }
@@ -305,10 +306,6 @@ function PageLink({
   );
 }
 
-/** About how tall a set that isn't the current one is, and the row under the sets. */
-const LATER_SET = 68;
-const UNDER_SETS = 60;
-
 interface ExercisePageProps {
   exercise: WorkoutExercise;
   index: number;
@@ -321,14 +318,12 @@ interface ExercisePageProps {
 }
 
 function ExercisePage({ exercise, index, total, split, room, sets }: ExercisePageProps) {
-  // The scene takes what the sets leave. On a small phone the sets after the
-  // current one may go below the edge to keep it large, but never the current one.
+  // The scene takes only what the sets leave. It used to push the later sets below the
+  // edge to stay large, and people thought the exercise had a single set.
   const [used, setUsed] = useState(0);
   const { height } = useWindowDimensions();
-  const at = exercise.sets.findIndex((x) => !x.done);
-  const later = at < 0 ? 0 : (exercise.sets.length - 1 - at) * LATER_SET + UNDER_SETS;
   const free = room - used - space.xxl;
-  const scene = Math.round(Math.max(MIN_SCENE, Math.min(free, height * 0.42), Math.min(free + later, height * 0.27)));
+  const scene = Math.round(Math.max(MIN_SCENE, Math.min(free, height * 0.42)));
   const [menuOpen, setMenuOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(exercise.notes !== "");
   const router = useRouter();
@@ -467,7 +462,7 @@ function AddPage({ workout, onFinish, onDiscard }: { workout: Workout; onFinish:
     const set = previousSets(workouts, id).at(-1);
     if (!set) return "new";
     const kind = exerciseKind(id);
-    if (kind === "duration") return `last ${set.seconds ?? 0}s`;
+    if (kind === "duration") return `last ${formatSeconds(set.seconds ?? 0)}`;
     return kind === "reps" ? `last ${set.reps ?? 0} reps` : `last ${formatNumber(toDisplayWeight(set.weightKg ?? 0, unit))} × ${set.reps ?? 0}`;
   };
 

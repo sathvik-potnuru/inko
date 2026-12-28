@@ -5,7 +5,7 @@
  */
 import { EXERCISES, type Exercise, type MuscleGroup } from "@inko/shared";
 import { allExercises, exerciseById, exerciseKind } from "./exercises";
-import { formatWeight } from "./format";
+import { formatSeconds, formatWeight } from "./format";
 import type { Unit, Workout, WorkoutSet } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -131,12 +131,12 @@ export const PR_LABEL: Record<PrKind, string> = {
   estimated_max: "Best estimated max",
   set_volume: "Best set volume",
   most_reps: "Most reps",
-  longest: "Longest hold",
+  longest: "Longest time",
 };
 
 export function formatPR(pr: PersonalRecord, unit: Unit): string {
   if (pr.kind === "most_reps") return `${pr.value} reps`;
-  if (pr.kind === "longest") return `${pr.value}s`;
+  if (pr.kind === "longest") return formatSeconds(pr.value);
   return formatWeight(pr.value, unit);
 }
 
@@ -254,7 +254,7 @@ export function weeklyTotals(workouts: Workout[], weeks = 8, now = new Date()) {
 
 /** Ticked sets per muscle group, for workouts since `since`. */
 export function setsPerMuscle(workouts: Workout[], since: Date): Record<MuscleGroup, number> {
-  const counts: Record<MuscleGroup, number> = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0 };
+  const counts: Record<MuscleGroup, number> = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0, cardio: 0 };
   for (const w of finished(workouts)) {
     if (new Date(w.startedAt) < since) continue;
     for (const e of w.exercises) counts[exerciseById(e.exerciseId).muscleGroup] += doneSets(e.sets).length;

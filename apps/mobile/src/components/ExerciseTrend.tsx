@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { exerciseKind } from "../lib/exercises";
-import { formatDate, formatNumber, formatThousands, formatWeight, toDisplayWeight } from "../lib/format";
+import { formatDate, formatNumber, formatSeconds, formatThousands, formatWeight, toDisplayWeight } from "../lib/format";
 import { exerciseHistory, exerciseTrend, suggestNext, type Metric } from "../lib/stats";
 import type { WorkoutSet } from "../lib/types";
 import { useStore } from "../store";
@@ -36,11 +36,11 @@ export function ExerciseTrend({ exerciseId, plain = false }: { exerciseId: strin
 
   const amount = (n: number) => {
     if (kind === "reps") return `${n} reps`;
-    if (kind === "duration") return `${n}s`;
+    if (kind === "duration") return formatSeconds(n);
     return metric === "max" ? formatWeight(n, unit) : `${formatThousands(toDisplayWeight(n, unit))} ${unit}`;
   };
   const set = (s: WorkoutSet) =>
-    kind === "reps" ? `${s.reps ?? 0}` : kind === "duration" ? `${s.seconds ?? 0}s` : `${formatNumber(toDisplayWeight(s.weightKg ?? 0, unit))} × ${s.reps ?? 0}`;
+    kind === "reps" ? `${s.reps ?? 0}` : kind === "duration" ? formatSeconds(s.seconds ?? 0) : `${formatNumber(toDisplayWeight(s.weightKg ?? 0, unit))} × ${s.reps ?? 0}`;
   const change = trend.change ?? 0;
   const lighter = !!next && next.weightKg < Math.max(...(last?.sets.map((x) => x.weightKg ?? 0) ?? [0]));
 

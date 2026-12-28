@@ -18,7 +18,8 @@ isn't fixed yet, add it to "Not solved yet".
 | The last word was cut off when Stop was tapped too early | Recording continues for 0.4 seconds after Stop |
 | "Lat pulldown" sometimes came back as "Lat pull down", so our checks missed it | We ignore spaces and hyphens when matching exercise names |
 | "Decline dumbbell press" wasn't in our list, so Inko asked "Which exercise?" every time | We added it with 70 other common exercises, 121 in all |
-| Saaras takes 50 hint words, and we now have 121 names | The exercises in the workout go first, then the names that are hardest to hear. Not yet tested with real voices |
+| Saaras takes 50 hint words, and we now have 123 names | The exercises in the workout go first, then the names that are hardest to hear. Not yet tested with real voices |
+| "बेंच 65 किलो, 8 reps" was saved as Decline barbell bench. Saaras wrote "Decline 65 kg" or "दे 65 kg", because no hint word began with "Bench" | "Bench" is now a hint of its own. All 7 computer-made clips (Hindi, Telugu, Tamil, English) were heard right with 4 different workouts, and "decline bench" still was too |
 
 ### Sarvam 105B: understanding
 
@@ -40,6 +41,7 @@ isn't fixed yet, add it to "Not solved yet".
 | "Second set 60 kilo, 8 reps" got "I didn't get that" | "Second set" is left out too when it's the next set, also in Hindi and Telugu |
 | "12 kilos, 8 reps, set 2" was read as two sets | Our code leaves out "set 2" when it's the number of the next set |
 | A bare "135" from someone who uses pounds was saved as 135 kg | The app sends the person's unit |
+| Adding Treadmill and Cycling to 105B's list made "Squat 100 kilo 5 reps 3 sets" go wrong in 2 of 6 runs, against 0 of 6 before | Cardio is left out of that list, because voice can't save time yet. The request is exactly the same as before |
 
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
@@ -86,6 +88,10 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | A set said without its weight was ticked with an empty weight | Inko asks "How many kilos?" and ticks it after the answer |
 | The Sarvam key would be visible inside the app | The key stays on our server, and the app never contacts Sarvam directly |
 | A lost connection or a busy server would lose the clip | The clip is kept, and a Retry button sends it again |
+| Search missed "pull ups", "lat pull down", "abs", "benchpress" and "dumbell" | It compares letters without spaces, hyphens or plurals, knows everyday words for a muscle, and allows a spelling mistake when nothing else fits |
+| In a first workout, the weight had to be typed again for every set | The next sets show the weight from the set before, and ticking saves it |
+| A workout seemed to have only one set, because the picture pushed sets 2 and 3 off the screen | The picture now takes only the height the sets leave |
+| There was no cardio | Treadmill and Cycling, in minutes |
 | The keypad accepted 999999 kg | It stops at 600 kg and says why |
 | An edit made while data was syncing could be lost | It is sent again with the latest version |
 | An iPhone couldn't reach the servers on the Mac | The Mac's firewall was blocking `node` and `workerd`. We allowed both while testing |
@@ -133,6 +139,10 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Prism doubts "saadhe" in English letters.** In "saadhe barah kilo" (12.5), our code and
   105B get the number right, but Prism scores it below 0.15, so Inko asks again. "साढ़े सात"
   works, and so does "साढ़े 7".
+- **"साठ" (60) heard as 7.** With one computer-made Hindi voice, "बेंच साठ किलो" came back as
+  "Bench 7 kg", with and without hint words. "पैंसठ" (65) was right. Try it with real voices.
+- **Time by voice.** "Treadmill 20 minutes" isn't saved. 105B doesn't have cardio in its
+  list, so Inko answers as if it weren't about training. Enter the minutes by touch.
 - **Number words in six languages.** We read digits in every Indian script, but not the words
   in Malayalam, Marathi, Bengali, Gujarati, Punjabi or Odia. Inko asks for the
   missing number, unless the set has a planned weight. Then it keeps that one, without a

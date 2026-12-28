@@ -100,3 +100,12 @@ it("never asks when nothing was said by voice yet", async () => {
   await run("No, incline bench", EMPTY_CONTEXT, fetchFn);
   expect(fetchFn.mock.calls.every(([, init]) => !(init!.body as string).includes('"name":"correction"'))).toBe(true);
 });
+
+// Voice can't save time yet, so a set must never be moved to cardio.
+it("doesn't offer cardio", async () => {
+  const sent = sarvam(incline);
+  await run("No, incline bench", AFTER_BENCH, sent);
+  const body = sent.mock.calls.map(([, init]) => init!.body).join();
+  expect(body).toContain("incline_barbell_bench");
+  expect(body).not.toContain("treadmill");
+});

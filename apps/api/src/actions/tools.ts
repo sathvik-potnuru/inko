@@ -10,7 +10,13 @@ import { z } from "zod";
  * These are the model's raw answers. check.ts decides whether to trust them.
  */
 
-const exerciseId = z.enum(["unclear", ...EXERCISES.map((e) => e.id)]);
+/**
+ * The exercises 105B can choose from. Cardio is left out: voice can't save time yet, and
+ * in our tests two more names made "Squat 100 kilo 5 reps 3 sets" go wrong in 2 of 6 runs.
+ */
+export const VOICE_EXERCISES = EXERCISES.filter((e) => e.muscleGroup !== "cardio");
+
+const exerciseId = z.enum(["unclear", ...VOICE_EXERCISES.map((e) => e.id)]);
 const unit = z.enum(["kg", "lb"]).nullable();
 
 const schemas = {

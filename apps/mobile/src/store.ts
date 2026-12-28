@@ -8,6 +8,7 @@ import type { Voice } from "@inko/shared";
 import { create } from "zustand";
 import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
 import { hasGoal } from "./lib/goals";
+import { suggestedNumbers } from "./lib/nextSet";
 import type { BodyArea } from "./lib/injuries";
 import { newId } from "./lib/id";
 import type { Lang } from "./lib/signInText";
@@ -328,13 +329,13 @@ export const useStore = create<Store>()((set, get) => {
         return true;
       }
 
-      // Empty boxes take the goal, or last time's numbers, the way the grey hints suggest.
-      const previous = previousSets(get().workouts, exercise.exerciseId)[index];
+      // Empty boxes take the numbers the row shows faintly.
+      const hint = suggestedNumbers(exercise.sets, index, previousSets(get().workouts, exercise.exerciseId));
       const filled: WorkoutSet = {
         ...current,
-        weightKg: current.weightKg ?? current.goal?.weightKg ?? previous?.weightKg ?? null,
-        reps: current.reps ?? current.goal?.reps ?? previous?.reps ?? null,
-        seconds: current.seconds ?? current.goal?.seconds ?? previous?.seconds ?? null,
+        weightKg: current.weightKg ?? hint.weightKg,
+        reps: current.reps ?? hint.reps,
+        seconds: current.seconds ?? hint.seconds,
       };
       if (!hasValue(filled, exercise.exerciseId)) return false;
 

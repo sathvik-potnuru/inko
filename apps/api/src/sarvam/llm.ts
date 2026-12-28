@@ -1,7 +1,7 @@
-import { EXERCISES, type CommandContext } from "@inko/shared";
+import type { CommandContext } from "@inko/shared";
 import { z } from "zod";
 import { numbersSaid } from "../actions/numbers";
-import { readToolCall, TOOLS, type RawAction } from "../actions/tools";
+import { readToolCall, TOOLS, VOICE_EXERCISES, type RawAction } from "../actions/tools";
 import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
 
 /**
@@ -9,7 +9,7 @@ import { postToSarvam, SarvamError, type SarvamOptions } from "./client";
  * Docs: https://docs.sarvam.ai/api-reference/chat/chat-completions-v2
  */
 
-const exerciseList = EXERCISES.map(
+const exerciseList = VOICE_EXERCISES.map(
   (e) => `${e.id}: ${[e.name, ...e.aliases].join(", ")}`,
 ).join("\n");
 

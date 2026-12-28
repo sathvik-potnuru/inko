@@ -31,7 +31,7 @@ export const STATIONS: readonly Station[] = [
   { id: "rack", label: "Barbells", name: "barbells", equipment: ["barbell", "ez_bar", "t_bar", "smith"], x: 84, y: 0, height: 66 },
   { id: "cable", label: "Cables", name: "cables", equipment: ["cable"], x: 168, y: 0, height: 72 },
   { id: "dumbbells", label: "Dumbbells", name: "dumbbells", equipment: ["dumbbell", "kettlebell"], x: 0, y: 94, height: 34 },
-  { id: "legs", label: "Machines", name: "machines", equipment: ["leg_press", "leg_machine", "machine"], x: 84, y: 94, height: 46 },
+  { id: "legs", label: "Machines", name: "machines", equipment: ["leg_press", "leg_machine", "machine", "treadmill", "bike"], x: 84, y: 94, height: 46 },
   { id: "mat", label: "Mat and ball", name: "a mat", equipment: ["mat", "ball", "ab_wheel"], x: 168, y: 94, height: 12 },
 ];
 

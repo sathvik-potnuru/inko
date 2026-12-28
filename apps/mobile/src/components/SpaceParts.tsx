@@ -5,7 +5,7 @@ import { ActivityIndicator, View } from "react-native";
 import type { MuscleGroup } from "@inko/shared";
 import { initials, timeAgo } from "../lib/community";
 import { exerciseById, MUSCLE_GROUPS } from "../lib/exercises";
-import { formatDuration, formatVolume, formatWeight } from "../lib/format";
+import { formatDuration, formatSeconds, formatVolume, formatWeight } from "../lib/format";
 import { FEED_PAGE, loadFeed, SpaceProblem, type BestSet, type Space, type SpaceWorkout } from "../lib/spaces";
 import { onSyncStatus } from "../lib/sync";
 import type { Unit } from "../lib/types";
@@ -28,7 +28,7 @@ export function Avatar({ id, name, size = 40 }: { id: string; name: string; size
 }
 
 function bestText(best: BestSet, unit: Unit): string {
-  if (best.seconds) return `${best.seconds} sec`;
+  if (best.seconds) return formatSeconds(best.seconds);
   const reps = best.reps ?? 0;
   return best.weight_kg ? `${formatWeight(best.weight_kg, unit)} × ${reps}` : `${reps} reps`;
 }

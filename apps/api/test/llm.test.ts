@@ -1,5 +1,6 @@
 import type { CommandContext } from "@inko/shared";
 import { afterEach, expect, it, vi } from "vitest";
+import { TOOLS, VOICE_EXERCISES } from "../src/actions/tools";
 import { chooseActions, type TokenUsage } from "../src/sarvam/llm";
 
 /** Builds an answer the way Sarvam sends it: arguments are JSON text. */
@@ -92,4 +93,11 @@ it.each([
   const actions = await chooseActions("hata do", { apiKey: "test-key", fetchFn: sarvam, onUsage: (u) => reported.push(u) });
   expect(actions).toEqual([{ type: "undo_last" }]);
   expect(reported).toEqual(expected);
+});
+
+// Voice can't save time yet, and a longer list made 105B misread other sets.
+it("doesn't offer cardio to 105B", () => {
+  expect(VOICE_EXERCISES.map((e) => e.id)).toContain("plank");
+  expect(VOICE_EXERCISES.filter((e) => e.muscleGroup === "cardio")).toEqual([]);
+  expect(JSON.stringify(TOOLS)).not.toContain("treadmill");
 });

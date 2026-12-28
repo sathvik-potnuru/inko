@@ -15,7 +15,7 @@ enough. For the flowcharts, see [FLOW.md](FLOW.md).
 | Part | Why |
 |---|---|
 | Instructions | For example, "use only numbers the speaker said" |
-| Our 121 exercises and their other names | So "bench" becomes `flat_barbell_bench` |
+| Our 121 exercises, without cardio, and their other names | So "bench" becomes `flat_barbell_bench` |
 | Today's sets, goals and the last entry | So "10 reps the" knows what to fix. The app sends this from the current workout |
 | The sentence, and the numbers our code found in it | Our code reads words like "saath" (60) more reliably than the model |
 

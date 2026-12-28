@@ -136,7 +136,7 @@ centred. Under 768 px it becomes the app version.
 3. A ring with the workout's sets done ("3/8") is on the scene. The exercise name and muscle are between
    the scene and the sets. Hands-free and the mic are at the bottom.
 
-- The more sets, the shorter the scene, so the current set is always visible. With the keypad open the
+- The more sets, the shorter the scene (never under 110 px), so all the sets are visible when they fit. With the keypad open the
   page scrolls to the number being typed.
 - Swiping up and down between exercises stays (decision 31), with something to tap as well.
 - Custom exercises have no figure: show their equipment large in the same light.

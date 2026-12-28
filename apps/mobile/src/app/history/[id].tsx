@@ -9,7 +9,7 @@ import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
-import { formatDate, formatDuration, formatNumber, formatVolume, toDisplayWeight } from "../../lib/format";
+import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
 import { confirm, notify } from "../../lib/platform";
 import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
@@ -19,7 +19,7 @@ import { colors, font, muscleColors, radius, space, themedStyles } from "../../t
 
 function setText(s: WorkoutSet, exerciseId: string, unit: Unit): string {
   const kind = exerciseKind(exerciseId);
-  if (kind === "duration") return `${s.seconds ?? 0}s`;
+  if (kind === "duration") return formatSeconds(s.seconds ?? 0);
   if (kind === "reps") return `${s.reps ?? 0} reps`;
   return `${formatNumber(toDisplayWeight(s.weightKg ?? 0, unit))} ${unit} × ${s.reps ?? 0}`;
 }

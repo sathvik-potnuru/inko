@@ -49,6 +49,16 @@ export function formatDuration(totalSeconds: number): string {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
+/**
+ * How long a set took: "45s", "20 min", "2 min 30s". Under two minutes it stays in
+ * seconds, which is how people count a plank.
+ */
+export function formatSeconds(seconds: number): string {
+  if (seconds < 120) return `${seconds}s`;
+  const rest = seconds % 60;
+  return `${Math.floor(seconds / 60)} min${rest ? ` ${rest}s` : ""}`;
+}
+
 /** 90 → "1:30", 0 → "Off". */
 export function formatRest(seconds: number): string {
   return seconds === 0 ? "Off" : formatClock(seconds);

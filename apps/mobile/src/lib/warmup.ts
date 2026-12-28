@@ -65,8 +65,8 @@ export const warmupById = (id: string) => WARMUPS.find((w) => w.id === id) ?? nu
 /** The moves for a workout with these exercises, or a mix for an empty one. */
 export function warmupFor(exerciseIds: readonly string[], injuries: readonly BodyArea[]): WarmupMove[] {
   const muscles = exerciseIds.map((id) => exerciseById(id).muscleGroup);
-  const lower = muscles.includes("legs");
-  const upper = muscles.some((m) => m !== "legs" && m !== "core");
+  const lower = muscles.includes("legs") || muscles.includes("cardio");
+  const upper = muscles.some((m) => m !== "legs" && m !== "core" && m !== "cardio");
   const any = lower === upper;
   return WARMUPS.filter((w) => (any || w.suits.includes(lower ? "lower" : "upper")) && !w.loads.some((a) => injuries.includes(a))).slice(0, 5);
 }

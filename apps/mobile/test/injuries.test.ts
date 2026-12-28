@@ -24,7 +24,7 @@ describe("warnings", () => {
   it("only names exercises that exist, and every part has some", () => {
     // injuriesHit looks ids up in the map, so a wrong id would lower these counts.
     const counts = Object.fromEntries(BODY_AREAS.map((a) => [a, EXERCISES.filter((e) => injuriesHit(e.id, [a]).length).length]));
-    expect(counts).toEqual({ shoulder: 52, elbow: 24, wrist: 28, neck: 10, lower_back: 31, hip: 33, knee: 21, ankle: 17 });
+    expect(counts).toEqual({ shoulder: 52, elbow: 24, wrist: 28, neck: 10, lower_back: 31, hip: 34, knee: 23, ankle: 18 });
   });
 
   it("warns once by voice, when the exercise is new", () => {
