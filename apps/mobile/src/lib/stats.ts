@@ -34,7 +34,8 @@ export function weekStart(iso: string | Date): Date {
   return monday;
 }
 
-function weekKey(iso: string | Date): string {
+/** The Monday of the training week a moment belongs to, as "2026-12-21". */
+export function weekKey(iso: string | Date): string {
   return keyOf(weekStart(iso));
 }
 
@@ -278,20 +279,112 @@ export function streakHint(streak: number, daysDone: number, goal: number): stri
   return `${left} more ${left === 1 ? "day" : "days"} to start a streak`;
 }
 
-/** Volume and workout count for each of the last `weeks` weeks, oldest first. */
-export function weeklyTotals(workouts: Workout[], weeks = 8, now = new Date()) {
+/**
+ * Volume, workouts and ticked sets for each of the last `weeks` weeks, oldest first.
+ *
+ * @param muscle counts only the sets for this muscle
+ */
+export function weeklyTotals(workouts: Workout[], weeks = 8, now = new Date(), muscle?: MuscleGroup) {
   const start = weekStart(now);
   return Array.from({ length: weeks }, (_, i) => {
     const from = new Date(start);
     from.setDate(from.getDate() - 7 * (weeks - 1 - i));
     const key = keyOf(from);
-    const inWeek = finished(workouts).filter((w) => weekKey(w.startedAt) === key);
+    const inWeek = workoutsWhere(workouts, { week: key, muscle });
     return {
+      key,
       weekStart: from,
+      sets: inWeek.reduce((n, w) => n + muscleSets(w, muscle), 0),
       volumeKg: inWeek.reduce((v, w) => v + workoutVolume(w), 0),
       workouts: inWeek.length,
     };
   });
+}
+
+/** Ticked sets in one workout, for one muscle or for all of them. */
+export function muscleSets(w: Workout, muscle?: MuscleGroup): number {
+  return w.exercises.reduce((n, e) => n + (!muscle || exerciseById(e.exerciseId).muscleGroup === muscle ? doneSets(e.sets).length : 0), 0);
+}
+
+export interface WorkoutFilter {
+  /** A training day, like "2026-12-26". */
+  day?: string;
+  /** The Monday of a week, like "2026-12-21". */
+  week?: string;
+  /** Only workouts with a ticked set for this muscle. */
+  muscle?: MuscleGroup;
+}
+
+/** Finished workouts that match every part of the filter, in the order they came. */
+export function workoutsWhere(workouts: Workout[], { day, week, muscle }: WorkoutFilter): Workout[] {
+  return finished(workouts).filter(
+    (w) => (!day || dayKey(w.startedAt) === day) && (!week || weekKey(w.startedAt) === week) && (!muscle || muscleSets(w, muscle) > 0),
+  );
+}
+
+export interface DoneExercise {
+  exerciseId: string;
+  /** How many workouts had it. */
+  workouts: number;
+  lastAt: string;
+}
+
+/**
+ * The exercises someone really did, the most often done first. Exercises done
+ * equally often are ordered by the latest one.
+ */
+export function exercisesDone(workouts: Workout[], { muscle, since }: { muscle?: MuscleGroup; since?: Date } = {}): DoneExercise[] {
+  const found = new Map<string, DoneExercise>();
+  for (const w of finished(workouts)) {
+    if (since && new Date(w.startedAt) < since) continue;
+    // A Set, because the same exercise can be in a workout twice.
+    const ids = new Set(w.exercises.filter((e) => doneSets(e.sets).length > 0).map((e) => e.exerciseId));
+    for (const exerciseId of ids) {
+      if (muscle && exerciseById(exerciseId).muscleGroup !== muscle) continue;
+      const before = found.get(exerciseId);
+      found.set(exerciseId, {
+        exerciseId,
+        workouts: (before?.workouts ?? 0) + 1,
+        lastAt: before && before.lastAt > w.startedAt ? before.lastAt : w.startedAt,
+      });
+    }
+  }
+  return [...found.values()].sort((a, b) => b.workouts - a.workouts || b.lastAt.localeCompare(a.lastAt));
+}
+
+/**
+ * The exercise done most for each muscle, in at least two workouts, so there is
+ * something to compare. One per muscle, because a routine's exercises are all done
+ * equally often and one leg day would fill the list.
+ */
+export function mainLifts(workouts: Workout[], since: Date): DoneExercise[] {
+  const seen = new Set<MuscleGroup>();
+  return exercisesDone(workouts, { since }).filter((e) => {
+    const muscle = exerciseById(e.exerciseId).muscleGroup;
+    if (e.workouts < 2 || seen.has(muscle)) return false;
+    seen.add(muscle);
+    return true;
+  });
+}
+
+/** The moment `days` days before `now`. */
+export function daysBefore(days: number, now = new Date()): Date {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+/**
+ * PRs of one exercise in one workout, together. A heavier set usually breaks three
+ * records at once, and three rows with the same name hid the other exercises.
+ */
+export function groupPRs(prs: PersonalRecord[]): PersonalRecord[][] {
+  const groups = new Map<string, PersonalRecord[]>();
+  for (const pr of prs) {
+    const key = `${pr.workoutId} ${pr.exerciseId}`;
+    groups.set(key, [...(groups.get(key) ?? []), pr]);
+  }
+  return [...groups.values()];
 }
 
 /** Ticked sets per muscle group, for workouts since `since`. */

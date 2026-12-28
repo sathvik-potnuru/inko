@@ -15,7 +15,7 @@ import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
 import { confirm, notify } from "../../lib/platform";
-import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
+import { doneSets, formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
 import type { Unit, WorkoutSet } from "../../lib/types";
 import { useStore } from "../../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
@@ -52,7 +52,7 @@ export default function WorkoutDetail() {
   const muscles = new Map<string, number>();
   for (const e of workout.exercises) {
     const m = exerciseById(e.exerciseId).muscleGroup;
-    muscles.set(m, (muscles.get(m) ?? 0) + e.sets.length);
+    muscles.set(m, (muscles.get(m) ?? 0) + doneSets(e.sets).length);
   }
   const goals = workoutGoals(workout);
   const totalSets = workoutSetCount(workout);

@@ -166,7 +166,19 @@ export function SectionTitle({ children, right }: { children: string; right?: Re
   );
 }
 
-export function Stat({ label, value, accent, style, ref }: { label: string; value: string; accent?: boolean; style?: StyleProp<ViewStyle>; ref?: Ref<HostInstance> }) {
+/** @param onPress opens what the number is made of. An arrow shows that it can be tapped. */
+export function Stat({ label, value, accent, style, ref, onPress }: { label: string; value: string; accent?: boolean; style?: StyleProp<ViewStyle>; ref?: Ref<HostInstance>; onPress?: () => void }) {
+  if (onPress) {
+    return (
+      <Pressable ref={ref} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.stat, pressed && styles.pressed, style]}>
+        <View style={styles.statHead}>
+          <Text style={[styles.statLabel, { flexShrink: 1 }]}>{label}</Text>
+          <Icon name="chevron-forward" size={14} color={colors.textMuted} />
+        </View>
+        <Text style={[styles.statValue, accent && { color: colors.accent }]}>{value}</Text>
+      </Pressable>
+    );
+  }
   return (
     <View ref={ref} style={[styles.stat, style]}>
       <Text style={styles.statLabel}>{label}</Text>
@@ -249,6 +261,7 @@ export const styles = themedStyles(() => ({
   iconButton: { padding: 6, borderRadius: radius.sm },
   section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: space.md, minHeight: 28 },
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 4 },
+  statHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   statValue: { fontSize: 28, letterSpacing: -0.8, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
   chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },

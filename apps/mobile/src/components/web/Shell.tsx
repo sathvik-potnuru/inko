@@ -22,7 +22,7 @@ import { Icon, IconButton, type IconName } from "../ui";
 const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that belong to it. */ also?: string[] }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/train", label: "Train", icon: "barbell", also: ["/routine", "/exercise", "/workout", "/equipment", "/warmup", "/plan"] },
-  { href: "/progress", label: "Progress", icon: "stats-chart", also: ["/history"] },
+  { href: "/progress", label: "Progress", icon: "stats-chart", also: ["/history", "/muscle", "/records"] },
   { href: "/community", label: "Community", icon: "people", also: ["/space"] },
   { href: "/me", label: "Me", icon: "person" },
 ];

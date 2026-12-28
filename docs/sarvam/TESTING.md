@@ -107,6 +107,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 | A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
 | Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
+| Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
+| On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
+| A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
 
 ### Login and protecting our Sarvam credits
 
