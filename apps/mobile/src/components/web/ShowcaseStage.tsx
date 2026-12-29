@@ -12,11 +12,12 @@ import { bodyLines, LifterLines } from "./ShowcaseLines";
 import { useScrub } from "./scrub";
 
 /** The phone is drawn at this size, then made smaller to fit the window. */
-const SCREEN = { width: 375, height: 780 };
-const BEZEL = 12;
+/** A little narrower than most phones, so the app's words come out larger once the phone is scaled. */
+const SCREEN = { width: 360, height: 760 };
+const BEZEL = 10;
 const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
 /** The bar at the top, the switch over the phone and the words under it. */
-const AROUND_PHONE = 64 + 56 + 68;
+const AROUND_PHONE = 64 + 56 + 60;
 /** Flicking past chapters shouldn't open each one's screen. */
 const SETTLE_MS = 140;
 
@@ -186,7 +187,7 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
             </div>
           </div>
           {wide ? (
-            <p className={styles.stageNote}>The real app with a made-up gym. Nothing here is saved.</p>
+            <p className={styles.stageNote}>Sample data from a made-up gym. Nothing you do here is saved.</p>
           ) : null}
         </aside>
       </div>
@@ -198,7 +199,8 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
 function usePhoneScale(wide: boolean): number {
   const fit = () =>
     wide
-      ? Math.min(1, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / FRAME.height), (window.innerWidth * 0.29) / FRAME.width)
+      ? // Up to 1.2, so on a tall window the app is as easy to read as on a real phone.
+        Math.min(1.2, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / FRAME.height), (window.innerWidth * 0.32) / FRAME.width)
       : Math.min(0.75, (window.innerHeight * 0.5) / FRAME.height, (window.innerWidth * 0.54) / FRAME.width);
   const [scale, setScale] = useState(fit);
   useEffect(() => {
