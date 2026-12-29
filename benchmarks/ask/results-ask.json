@@ -1,0 +1,334 @@
+{
+ "date": "2026-12-28",
+ "rows": [
+  {
+   "said": "Show my last workout",
+   "kind": "first",
+   "right": true,
+   "ms": 1403,
+   "got": "last - any"
+  },
+  {
+   "said": "What did I do yesterday?",
+   "kind": "first",
+   "right": true,
+   "ms": 1428,
+   "got": "done - yesterday"
+  },
+  {
+   "said": "What was my workout on Monday?",
+   "kind": "first",
+   "right": true,
+   "ms": 393,
+   "got": "done - monday"
+  },
+  {
+   "said": "How much weight did I lift last week?",
+   "kind": "first",
+   "right": true,
+   "ms": 469,
+   "got": "volume - last_week"
+  },
+  {
+   "said": "Total volume this month",
+   "kind": "first",
+   "right": true,
+   "ms": 471,
+   "got": "volume - month"
+  },
+  {
+   "said": "Is my bench press improving?",
+   "kind": "first",
+   "right": true,
+   "ms": 429,
+   "got": "progress flat_barbell_bench any"
+  },
+  {
+   "said": "Am I getting stronger in deadlift?",
+   "kind": "first",
+   "right": true,
+   "ms": 322,
+   "got": "progress deadlift any"
+  },
+  {
+   "said": "How many chest sets did I do this week?",
+   "kind": "first",
+   "right": true,
+   "ms": 404,
+   "got": "sets chest week"
+  },
+  {
+   "said": "What are my records this month?",
+   "kind": "first",
+   "right": true,
+   "ms": 403,
+   "got": "records - month"
+  },
+  {
+   "said": "Which muscle have I not trained?",
+   "kind": "first",
+   "right": true,
+   "ms": 801,
+   "got": "neglected - any"
+  },
+  {
+   "said": "What's my strongest lift?",
+   "kind": "first",
+   "right": true,
+   "ms": 528,
+   "got": "best - any"
+  },
+  {
+   "said": "What's my best squat?",
+   "kind": "first",
+   "right": true,
+   "ms": 92,
+   "got": "best back_squat any"
+  },
+  {
+   "said": "When did I last train legs?",
+   "kind": "first",
+   "right": true,
+   "ms": 8,
+   "got": "last legs any"
+  },
+  {
+   "said": "How was last week?",
+   "kind": "first",
+   "right": true,
+   "ms": 416,
+   "got": "summary - last_week"
+  },
+  {
+   "said": "bench pr",
+   "kind": "first",
+   "right": true,
+   "ms": 374,
+   "got": "best flat_barbell_bench any"
+  },
+  {
+   "said": "How many days did I go to the gym in last 30 days?",
+   "kind": "first",
+   "right": true,
+   "ms": 422,
+   "got": "count - days:30"
+  },
+  {
+   "said": "मैंने कल क्या किया था?",
+   "kind": "first",
+   "right": true,
+   "ms": 464,
+   "got": "done - yesterday"
+  },
+  {
+   "said": "मेरा bench बढ़ रहा है क्या?",
+   "kind": "first",
+   "right": true,
+   "ms": 520,
+   "got": "progress flat_barbell_bench any"
+  },
+  {
+   "said": "நேத்து என்ன workout பண்ணேன்?",
+   "kind": "first",
+   "right": true,
+   "ms": 419,
+   "got": "done - yesterday"
+  },
+  {
+   "said": "போன வாரம் எவ்வளவு weight தூக்கினேன்?",
+   "kind": "first",
+   "right": true,
+   "ms": 413,
+   "got": "volume - last_week"
+  },
+  {
+   "said": "நான் கடைசியா எப்போ chest பண்ணேன்?",
+   "kind": "first",
+   "right": true,
+   "ms": 421,
+   "got": "last chest any"
+  },
+  {
+   "said": "నేను నిన్న ఏం చేశాను?",
+   "kind": "first",
+   "right": true,
+   "ms": 364,
+   "got": "done - yesterday"
+  },
+  {
+   "said": "Bench 60 kilo, 8 reps",
+   "kind": "first",
+   "right": true,
+   "ms": 367,
+   "got": "off_topic"
+  },
+  {
+   "said": "What should I eat today?",
+   "kind": "first",
+   "right": true,
+   "ms": 374,
+   "got": "off_topic"
+  },
+  {
+   "said": "What's the weather?",
+   "kind": "first",
+   "right": true,
+   "ms": 411,
+   "got": "off_topic"
+  },
+  {
+   "said": "Which workout did I do on Friday?",
+   "kind": "new",
+   "right": true,
+   "ms": 415,
+   "got": "done - friday"
+  },
+  {
+   "said": "How many kilos did I lift in November?",
+   "kind": "new",
+   "right": true,
+   "ms": 441,
+   "got": "volume - 11"
+  },
+  {
+   "said": "How often did I train back last month?",
+   "kind": "new",
+   "right": true,
+   "ms": 7,
+   "got": "count back last_month"
+  },
+  {
+   "said": "Have my shoulders got stronger?",
+   "kind": "new",
+   "right": true,
+   "ms": 325,
+   "got": "progress shoulders any"
+  },
+  {
+   "said": "did I hit any PRs last week",
+   "kind": "new",
+   "right": true,
+   "ms": 343,
+   "got": "records - last_week"
+  },
+  {
+   "said": "How has my training been over the last 3 months?",
+   "kind": "new",
+   "right": true,
+   "ms": 317,
+   "got": "summary - days:90"
+  },
+  {
+   "said": "Which body part should I train next?",
+   "kind": "new",
+   "right": true,
+   "ms": 323,
+   "got": "neglected - any"
+  },
+  {
+   "said": "Did I work out today?",
+   "kind": "new",
+   "right": true,
+   "ms": 356,
+   "got": "done - today"
+  },
+  {
+   "said": "When was my last deadlift?",
+   "kind": "new",
+   "right": true,
+   "ms": 28,
+   "got": "last deadlift any"
+  },
+  {
+   "said": "squat max",
+   "kind": "new",
+   "right": true,
+   "ms": 350,
+   "got": "best back_squat any"
+  },
+  {
+   "said": "How many sets did I do yesterday?",
+   "kind": "new",
+   "right": true,
+   "ms": 366,
+   "got": "sets - yesterday"
+  },
+  {
+   "said": "Lat pulldown progress in last 2 months",
+   "kind": "new",
+   "right": true,
+   "ms": 371,
+   "got": "progress lat_pulldown days:60"
+  },
+  {
+   "said": "पिछले हफ्ते कितने सेट किए?",
+   "kind": "new",
+   "right": true,
+   "ms": 645,
+   "got": "sets - last_week"
+  },
+  {
+   "said": "कौन सी muscle मैंने miss की है?",
+   "kind": "new",
+   "right": true,
+   "ms": 643,
+   "got": "neglected - any"
+  },
+  {
+   "said": "இந்த மாசம் எத்தனை நாள் gym போனேன்?",
+   "kind": "new",
+   "right": true,
+   "ms": 397,
+   "got": "count - month"
+  },
+  {
+   "said": "నా best deadlift ఎంత?",
+   "kind": "new",
+   "right": true,
+   "ms": 106,
+   "got": "best deadlift any"
+  },
+  {
+   "said": "என் squat improve ஆகுதா?",
+   "kind": "new",
+   "right": true,
+   "ms": 419,
+   "got": "progress back_squat any"
+  },
+  {
+   "said": "Is creatine safe?",
+   "kind": "new",
+   "right": true,
+   "ms": 459,
+   "got": "off_topic"
+  },
+  {
+   "said": "What did I do last Friday?",
+   "kind": "new",
+   "right": true,
+   "ms": 489,
+   "got": "done - friday"
+  },
+  {
+   "said": "How was my workout last Tuesday",
+   "kind": "new",
+   "right": true,
+   "ms": 651,
+   "got": "summary - tuesday"
+  },
+  {
+   "said": "மூணு மாசத்துல என் bench எவ்வளவு ஏறிருக்கு?",
+   "kind": "new",
+   "right": false,
+   "ms": 638,
+   "got": "best flat_barbell_bench last_month"
+  },
+  {
+   "said": "పోయిన శుక్రవారం ఏ workout చేశాను?",
+   "kind": "new",
+   "right": true,
+   "ms": 357,
+   "got": "done - friday"
+  }
+ ]
+}

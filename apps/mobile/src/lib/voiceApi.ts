@@ -84,15 +84,26 @@ async function post(path: string, body: FormData | string, signal: AbortSignal):
  * @param exerciseIds the workout's exercises, so their names are heard better
  */
 export async function sendClip(uri: string, context: CommandContext, doubleCheck: boolean, exerciseIds: readonly string[] = []): Promise<VoiceReply> {
+  return command({ clip: uri }, context, doubleCheck, exerciseIds);
+}
+
+/**
+ * Sends a question about past workouts, asked outside a workout. The server only says what
+ * was asked. There is no set to check, so it skips the double-check.
+ */
+export const sendQuestion = (words: Words, unit: "kg" | "lb", exerciseIds: readonly string[]): Promise<VoiceReply> =>
+  command(words, { today: [], goals: [], last_command: null, inko_just_asked: null, open_exercise: null, unit }, false, exerciseIds, "ask");
+
+async function command(words: Words, context: CommandContext, doubleCheck: boolean, exerciseIds: readonly string[], mode: "command" | "ask" = "command"): Promise<VoiceReply> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   try {
-    const form = new FormData();
+    const form = await wordsForm(words);
     form.append("id", newId());
-    form.append("audio", await readClip(uri), Platform.OS === "web" ? "clip" : "clip.m4a");
     form.append("context", JSON.stringify(context));
     form.append("double_check", doubleCheck ? "on" : "off");
     form.append("exercises", exerciseIds.join(","));
+    form.append("mode", mode);
     const response = await post("/v1/commands", form, stop.signal);
     const body = (await response.json()) as CommandResult | CommandError;
     if ("error" in body) return { ok: false, code: body.error.code, transcript: body.transcript };
