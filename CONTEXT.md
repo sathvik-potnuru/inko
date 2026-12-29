@@ -209,6 +209,8 @@ server. The plan behind accounts and the voice server is
 **Test site:** merging a branch into `staging` puts it on https://staging.inko-gym.pages.dev, with
 its own voice server and lower limits but the same Supabase. Pull requests to `main` come from the
 feature branch, not from `staging` ([how](docs/guides/HOW_WE_DEPLOYED.md#trying-a-branch-before-it-goes-live)).
+**A link for one branch:** `ui-revamp` is on https://ui-revamp.inko-gym.pages.dev, without voice
+([how](docs/guides/HOW_WE_DEPLOYED.md#a-link-for-one-branch)).
 `npm run deploy:web` and `npm run deploy:api` do it from your computer.
 
 See the README. In short: `npm install`, then `npm run dev:mobile` for the app

@@ -147,6 +147,10 @@ In our next test run other sentences went wrong, so we removed it and used code.
 - **29 app tests failed at once with timeouts.** Two type-checks, three test runs and a browser were running
   together. Nothing was broken: `npx vitest run --maxWorkers=4` alone passed.
 
+- **A new link looked broken: an empty page.** The connection was slow and the first visit took about 25
+  seconds to download. The live site was just as empty after 10. Opened again, it took 1.3 seconds. Before
+  looking for a bug, compare with the live site and check how long the files took.
+
 ## Results
 
 | Test | Result |
