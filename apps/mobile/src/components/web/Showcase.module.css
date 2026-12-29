@@ -366,14 +366,181 @@
 /* ----------------------------------------------------------------------------------------- */
 /* Features: plain sections with a hairline between them, no cards */
 
-.features {
+/* One idea per section. On a laptop each is a screen tall and the page settles on it. */
+.chapter {
+  padding: 72px 0;
   border-top: 1px solid var(--line);
 }
 
-.feature,
-.how {
-  padding: 72px 0;
-  border-bottom: 1px solid var(--line);
+.kicker {
+  margin: 0 0 12px;
+  font-family: var(--body-strong);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.kickerNumber {
+  color: var(--accent);
+}
+
+.chapterArt:empty {
+  display: none;
+}
+
+.offline {
+  margin: 28px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 34em;
+}
+
+@media (min-width: 960px) {
+  .page {
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 64px;
+  }
+
+  .hero,
+  .chapter {
+    scroll-snap-align: start;
+  }
+
+  .chapter {
+    min-height: calc(100dvh - 64px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 48px 0;
+  }
+}
+
+/* Where you are: the section's name in the bar, and a step for each section under it. */
+.nowShowing {
+  display: none;
+  align-items: baseline;
+  gap: 10px;
+  margin-right: 12px;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.nowNumber {
+  font-family: var(--body-strong);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 720px) {
+  .nowShowing {
+    display: inline-flex;
+  }
+}
+
+.rail {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: -1px;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail li {
+  flex: 1;
+}
+
+.railStep {
+  display: block;
+  width: 100%;
+  height: 12px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.railStep::before {
+  content: "";
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--line);
+  transition: background-color 200ms ease;
+}
+
+.railDone::before {
+  background: var(--accent);
+}
+
+.railStep:hover::before {
+  background: var(--muted);
+}
+
+.railDone:hover::before {
+  background: var(--text);
+}
+
+/* The demo's records */
+.records {
+  margin-top: 24px;
+}
+
+.recordsCount {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.recordsCount span {
+  font-family: var(--plate);
+  font-size: 44px;
+  line-height: 1;
+  color: var(--accent);
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recordsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recordsList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name value" "kind value";
+  column-gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.recordName {
+  grid-area: name;
+  font-family: var(--body-strong);
+  color: var(--text);
+}
+
+.recordKind {
+  grid-area: kind;
+  font-size: 13px;
+  color: var(--faint);
+}
+
+.recordValue {
+  grid-area: value;
+  align-self: center;
+  font-family: var(--plate);
+  font-size: 28px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .featureTitle {
@@ -1221,8 +1388,8 @@
 
 .storyCard {
   position: relative;
-  width: min(100%, 340px);
-  aspect-ratio: 9 / 15;
+  width: min(100%, 320px);
+  aspect-ratio: 9 / 14;
   padding: 18px 22px 22px;
   border-radius: 22px;
   background: var(--card);
@@ -1701,8 +1868,7 @@
     padding: 48px 0 64px;
   }
 
-  .feature,
-  .how {
+  .chapter {
     padding: 56px 0;
   }
 }
@@ -1748,6 +1914,7 @@
     animation: none !important;
   }
 
+  .railStep::before,
   .chartLine,
   .chart .chartDot,
   .chart .chartLast,

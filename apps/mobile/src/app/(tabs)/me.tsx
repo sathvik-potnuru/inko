@@ -227,7 +227,7 @@ export default function Me() {
       id: "greeter",
       view: (
         <PinCard icon="paw-outline" title="Inko's cat">
-          <Toggle label="Say hello" hint="Once a day, when you open Inko" on={greeter.on} onChange={(on) => useStore.setState({ greeter: { ...greeter, on } })} />
+          <Toggle label="Say hello" hint="Once a day, when you open Inko" on={greeter.on} onChange={(on) => useStore.setState({ greeter: { ...greeter, on, chosen: true } })} />
         </PinCard>
       ),
     },

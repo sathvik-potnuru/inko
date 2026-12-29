@@ -15,7 +15,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { communityFeed } from "../../lib/community";
 import { dayFrom } from "../../lib/dayLog";
-import { MUSCLE_LABEL } from "../../lib/exercises";
+import { exerciseById, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatVolume } from "../../lib/format";
 import { dayPart, helloWords, talkMs } from "../../lib/greeter";
 import { GREETINGS } from "../../lib/greetings";
@@ -24,7 +24,7 @@ import { readFromPhone, readToPhone, type ToPhone } from "../../lib/phoneBridge"
 import { mostlyFor } from "../../lib/plates";
 import { keyNow, makeRecap, type Recap, type Scene as StoryScene } from "../../lib/recap";
 import { sampleGym } from "../../lib/sampleGym";
-import { dayKey, estimatedMax, exerciseHistory, monthOf } from "../../lib/stats";
+import { allPRs, dayKey, estimatedMax, exerciseHistory, formatPR, monthOf, PR_LABEL } from "../../lib/stats";
 import { useStore } from "../../store";
 import { darkColors, darkMuscles, enamel, inkOn, platePaint } from "../../theme";
 import { GymCat } from "../GymCat";
@@ -71,10 +71,19 @@ export function Showcase() {
   const scroller = useRef<HTMLDivElement>(null);
 
   useFollow(phone, wide);
+  const active = useActiveChapter(scroller);
+  const current = CHAPTERS.find((c) => c.id === active) ?? null;
 
   const startLabel = started ? "Open Inko" : "Start training";
   const start = () => router.push(started ? "/" : "/welcome");
-  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  // Scrolls only the page itself: scrollIntoView would also move the app's frame around it and hide the top bar.
+  const goTo = (id: string) => {
+    const page = scroller.current;
+    const to = document.getElementById(id);
+    if (!page || !to) return;
+    const top = to.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - TOP_BAR;
+    page.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+  };
 
   useEffect(() => {
     document.title = "Inko: log your gym sets by saying them";
@@ -87,16 +96,28 @@ export function Showcase() {
           inko
         </a>
         <nav className={styles.nav} aria-label="On this page">
-          <button type="button" className={styles.navLink} onClick={() => goTo("features")}>
-            Features
-          </button>
-          <button type="button" className={styles.navLink} onClick={() => goTo("how")}>
-            How it works
-          </button>
+          <span className={styles.nowShowing} aria-live="polite">
+            {current ? (
+              <>
+                <span className={styles.nowNumber}>{String(CHAPTERS.findIndex((c) => c.id === current.id) + 1).padStart(2, "0")}</span>
+                {current.label}
+              </>
+            ) : null}
+          </span>
           <button type="button" className={styles.buttonSmall} onClick={start}>
             {startLabel}
           </button>
         </nav>
+        <ol className={styles.rail} aria-label="Sections">
+          {CHAPTERS.map((c, i) => {
+            const at = CHAPTERS.findIndex((x) => x.id === active);
+            return (
+              <li key={c.id}>
+                <button type="button" className={`${styles.railStep} ${i <= at ? styles.railDone : ""}`} aria-current={c.id === active ? "true" : undefined} aria-label={c.label} title={c.label} onClick={() => goTo(c.id)} />
+              </li>
+            );
+          })}
+        </ol>
       </header>
 
       <div className={styles.split}>
@@ -105,86 +126,7 @@ export function Showcase() {
             <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onGuide={() => phone.send({ from: "inko-showcase", action: "guide" })} />
           </div>
 
-          <div id="features" className={styles.features}>
-            <Feature
-              title="It follows your workout"
-              lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough. Tap the mic once: it closes when you stop talking, and opens by itself when Inko asks you something."
-              action={wide ? { label: "Start Push 1 on the phone", ask: { from: "inko-showcase", action: "workout" } } : null}
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <Talk />
-            </Feature>
-
-            <Feature
-              title="Checked before it's saved"
-              lead="Speech models slip on numbers. Inko places each number by the word beside it, and Sarvam Prism scores the whole set against what you said. If it doesn't fit, Inko asks you to say it again instead of guessing."
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <Checked still={still} />
-            </Feature>
-
-            <Feature title="Answers in your language" lead="Turn on spoken replies and Inko confirms every set out loud, in a male or female voice, in any of these." send={phone.send}>
-              <Languages />
-            </Feature>
-
-            <Feature
-              title="Hands-free between sets"
-              lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <HandsFree still={still} />
-            </Feature>
-
-            <Feature
-              title="Progress you can read"
-              lead="Records, estimated max, weekly volume and what to lift next time. The calendar is painted in the colour of the muscle you trained most each day, and every chart draws itself as you reach it. All of it comes from the sets you logged."
-              action={wide ? { label: "Open Progress on the phone", ask: { from: "inko-showcase", action: "open", page: "/progress" } } : null}
-              follow={{ from: "inko-showcase", action: "open", page: "/progress" }}
-              send={phone.send}
-            >
-              <PaintedMonth still={still} />
-              <BenchChart still={still} />
-            </Feature>
-
-            <Feature
-              title="Your week, as a story"
-              lead="On Sunday evening, or after a workout if you like, Inko plays your week back: what you lifted, the muscles you worked, your protein, the lift that grew most, and the days you showed up. It says what each one does for your body, and never claims more than it can know."
-              action={wide ? { label: "Play the story on the phone", ask: { from: "inko-showcase", action: "open", page: "/recap" } } : null}
-              follow={{ from: "inko-showcase", action: "open", page: "/recap" }}
-              send={phone.send}
-            >
-              <Story still={still} />
-            </Feature>
-
-            <Feature
-              title="Train with your people"
-              lead="Add friends with your personal code; a friend sees only your name until you both say yes to a space. In a space for your gym group or your family, you see each other's workouts and who kept to their weekly goal. Nobody outside it does."
-              action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
-              follow={{ from: "inko-showcase", action: "open", page: "/community" }}
-              send={phone.send}
-            >
-              <SpaceBoard still={still} />
-            </Feature>
-
-            <Feature
-              title="A hello from Inko's cat"
-              lead="Once a day, Inko's cat pops up in a corner, waves, and says good morning, afternoon or evening by your name, in your language. It never shows during a workout, it only speaks when you tap it, and Me has a switch."
-              send={phone.send}
-            >
-              <CatHello still={still} />
-            </Feature>
-
-            <Feature
-              title="Works without signal"
-              lead="Everything is saved on your phone first, so a basement gym with no network is fine. Inko uploads your workouts when you're back online."
-              send={phone.send}
-            />
-          </div>
-
-          <How />
+          <Chapters still={still} wide={wide} send={phone.send} />
 
           <footer className={styles.end}>
             <p className={styles.endLine}>Your next set is the first one Inko logs.</p>
@@ -206,6 +148,137 @@ export function Showcase() {
 
         {wide ? <Stage phone={phone} /> : null}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sections: one idea each, a screen tall on a laptop, so the page reads one step at a time.
+
+const CHAPTERS = [
+  { id: "follows", label: "It follows your workout" },
+  { id: "checked", label: "Checked before it's saved" },
+  { id: "languages", label: "Answers in your language" },
+  { id: "hands-free", label: "Hands-free" },
+  { id: "records", label: "Records" },
+  { id: "calendar", label: "Your month" },
+  { id: "story", label: "Your week, as a story" },
+  { id: "people", label: "Train with your people" },
+  { id: "cat", label: "Inko's cat" },
+  { id: "how", label: "How it works" },
+] as const;
+type ChapterId = (typeof CHAPTERS)[number]["id"];
+
+/** The section in the middle of the window, or null on the opening. */
+function useActiveChapter(scroller: RefObject<HTMLDivElement | null>): ChapterId | null {
+  const [active, setActive] = useState<ChapterId | null>(null);
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActive((e.target.id as ChapterId) || null);
+      },
+      { root, rootMargin: "-45% 0px -50% 0px" },
+    );
+    root.querySelectorAll("[data-chapter]").forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [scroller]);
+  return active;
+}
+
+function Chapters({ still, wide, send }: { still: boolean; wide: boolean; send: (ask: ToPhone) => void }) {
+  const phoneButton = (label: string, ask: ToPhone) => (wide ? { label, ask } : null);
+  return (
+    <>
+      <Chapter id="follows" title="Say it like you would to a friend" lead="Inko knows the exercise on the screen and whether you're resting, so a few words are enough." follow={{ from: "inko-showcase", action: "workout" }} action={phoneButton("Start Push 1 on the phone", { from: "inko-showcase", action: "workout" })} send={send}>
+        <Talk />
+      </Chapter>
+
+      <Chapter id="checked" title="Checked before it's saved" lead="Every number must match a word you said, and Sarvam Prism scores the set. If it doesn't fit, Inko asks again." follow={{ from: "inko-showcase", action: "workout" }} send={send}>
+        <Checked still={still} />
+      </Chapter>
+
+      <Chapter id="languages" title="Answers in your language" lead="Inko says each set back out loud, in a male or female voice." send={send}>
+        <Languages />
+      </Chapter>
+
+      <Chapter id="hands-free" title="Hands-free between sets" lead="Phone on the bench. Inko listens, logs, counts your rest, and listens again." follow={{ from: "inko-showcase", action: "workout" }} send={send}>
+        <HandsFree still={still} />
+      </Chapter>
+
+      <Chapter id="records" title="Every record, found for you" lead="Inko spots each PR as you lift, and your estimated max shows where you're heading." follow={{ from: "inko-showcase", action: "open", page: "/progress" }} action={phoneButton("Open Progress on the phone", { from: "inko-showcase", action: "open", page: "/progress" })} send={send}>
+        <Records />
+        <BenchChart still={still} />
+      </Chapter>
+
+      <Chapter id="calendar" title="Your month, painted" lead="Each training day takes the colour of the muscle you worked most." follow={{ from: "inko-showcase", action: "open", page: "/progress" }} send={send}>
+        <PaintedMonth still={still} />
+      </Chapter>
+
+      <Chapter id="story" title="Your week, as a story" lead="On Sunday evening, Inko plays your week back and says what each part does for your body." follow={{ from: "inko-showcase", action: "open", page: "/recap" }} action={phoneButton("Play the story on the phone", { from: "inko-showcase", action: "open", page: "/recap" })} send={send}>
+        <Story still={still} />
+      </Chapter>
+
+      <Chapter id="people" title="Train with your people" lead="A space for your gym group or family. Friends see only your name until you share." follow={{ from: "inko-showcase", action: "open", page: "/community" }} action={phoneButton("Open Community on the phone", { from: "inko-showcase", action: "open", page: "/community" })} send={send}>
+        <SpaceBoard still={still} />
+      </Chapter>
+
+      <Chapter id="cat" title="A hello from Inko's cat" lead="Turn it on in Me, and once a day it says hello by your name, in your language. Never during a workout." send={send}>
+        <CatHello still={still} />
+      </Chapter>
+
+      <How />
+    </>
+  );
+}
+
+function Chapter({ id, title, lead, action, follow: screen, send, children }: { id: ChapterId; title: string; lead: string; action?: PhoneAction | null; follow?: ToPhone; send: (ask: ToPhone) => void; children?: ReactNode }) {
+  const number = String(CHAPTERS.findIndex((c) => c.id === id) + 1).padStart(2, "0");
+  return (
+    <section id={id} data-chapter className={styles.chapter} aria-labelledby={`${id}-title`} data-follow={screen ? follow(screen) : undefined}>
+      <p className={styles.kicker} aria-hidden="true">
+        <span className={styles.kickerNumber}>{number}</span> / {String(CHAPTERS.length).padStart(2, "0")}
+      </p>
+      <h2 id={`${id}-title`} className={styles.featureTitle}>
+        {title}
+      </h2>
+      <p className={styles.body}>{lead}</p>
+      <div className={styles.chapterArt}>{children}</div>
+      {action ? (
+        <button type="button" className={styles.phoneLink} onClick={() => send(action.ask)}>
+          <PhoneIcon />
+          {action.label}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/** The demo's records: how many in its eight weeks, and the newest few. */
+function Records() {
+  const { count, newest } = useMemo(() => {
+    const prs = allPRs(sampleGym().workouts).filter((r) => r.kind === "heaviest" || r.kind === "estimated_max");
+    const latest = [...prs].sort((a, b) => (a.at < b.at ? 1 : -1));
+    const seen = new Set<string>();
+    const newest = latest.filter((r) => (seen.has(r.exerciseId) ? false : (seen.add(r.exerciseId), true))).slice(0, 3);
+    return { count: prs.length, newest };
+  }, []);
+  if (!newest.length) return null;
+  return (
+    <div className={styles.records}>
+      <p className={styles.recordsCount}>
+        <span>{count}</span> records in eight weeks
+      </p>
+      <ul className={styles.recordsList}>
+        {newest.map((r) => (
+          <li key={`${r.exerciseId}-${r.kind}`}>
+            <span className={styles.recordName}>{exerciseById(r.exerciseId)?.name ?? r.exerciseId}</span>
+            <span className={styles.recordKind}>{PR_LABEL[r.kind]}</span>
+            <span className={styles.recordValue}>{formatPR(r, "kg")}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -328,7 +401,7 @@ function Hero({ still, wide, startLabel, onStart, onGuide }: { still: boolean; w
         Log every set by saying it.
       </h1>
       <p className={styles.lead}>
-        Inko is a gym log you talk to between sets. Say the exercise, weight and reps in English, Hindi, Telugu or the mix you use at the gym, and Inko fills in the set.
+        Say the exercise, weight and reps between sets, in English, Hindi, Telugu or a mix. Inko fills in the set.
       </p>
       <div className={styles.actions}>
         <button type="button" className={styles.button} onClick={onStart}>
@@ -368,25 +441,6 @@ interface PhoneAction {
 /**
  * @param follow the screen the phone shows while this part of the page is in the middle of the window
  */
-function Feature({ title, lead, action, follow: screen, send, children }: { title: string; lead: string; action?: PhoneAction | null; follow?: ToPhone; send: (ask: ToPhone) => void; children?: ReactNode }) {
-  const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
-  return (
-    <section className={styles.feature} aria-labelledby={id} data-follow={screen ? follow(screen) : undefined}>
-      <h2 id={id} className={styles.featureTitle}>
-        {title}
-      </h2>
-      <p className={styles.body}>{lead}</p>
-      {children}
-      {action ? (
-        <button type="button" className={styles.phoneLink} onClick={() => send(action.ask)}>
-          <PhoneIcon />
-          {action.label}
-        </button>
-      ) : null}
-    </section>
-  );
-}
-
 function PhoneIcon() {
   return (
     <svg className={styles.phoneIcon} viewBox="0 0 16 16" aria-hidden="true">
@@ -1034,7 +1088,10 @@ const STEPS: { title: string; body: string }[] = [
 
 function How() {
   return (
-    <section id="how" className={styles.how} aria-labelledby="how-title">
+    <section id="how" data-chapter className={styles.chapter} aria-labelledby="how-title">
+      <p className={styles.kicker} aria-hidden="true">
+        <span className={styles.kickerNumber}>{String(CHAPTERS.length).padStart(2, "0")}</span> / {String(CHAPTERS.length).padStart(2, "0")}
+      </p>
       <h2 id="how-title" className={styles.featureTitle}>
         How a set gets logged
       </h2>
@@ -1046,6 +1103,7 @@ function How() {
           </li>
         ))}
       </ol>
+      <p className={styles.offline}>No signal in the gym? Everything is saved on the phone first and uploads when you're back online.</p>
     </section>
   );
 }
