@@ -481,7 +481,8 @@ export function VoiceBar({
           >
             <Icon name="headset" size={22} color={handsFree ? colors.onSuccess : colors.accent} />
             {left ? (
-              handsFree ? <Text style={s.handsStop}>Stop</Text> : null
+              // While resting the timer needs the room; the green button already says it's on.
+              handsFree && left !== "resting" ? <Text style={s.handsStop}>Stop</Text> : null
             ) : (
               <View style={{ flexShrink: 1 }}>
                 <Text style={s.handsTitle} numberOfLines={1}>
