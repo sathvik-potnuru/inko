@@ -9,6 +9,7 @@ import { DemoFrame } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
+import { Greeter } from "../components/Greeter";
 import { Guide } from "../components/Guide";
 import { loadFont, startFonts } from "../components/fonts";
 import { setLettering, Text } from "../components/Text";
@@ -119,6 +120,7 @@ export default function RootLayout() {
           </Shell>
         </DemoFrame>
         <Guide />
+        <Greeter />
         <Keypad />
         <DemoHost />
         <AskHost />

@@ -77,7 +77,7 @@ export default function WorkoutDetail() {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 80 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingBottom: 80 }}>
         {summary ? (
           <View style={s.hero}>
             <Icon name="trophy" size={40} color={colors.accent} />

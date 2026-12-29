@@ -85,6 +85,7 @@ export default function Me() {
   const [choosing, setChoosing] = useState(false);
   const speakReplies = useStore((s) => s.speakReplies);
   const voice = useStore((s) => s.voice);
+  const greeter = useStore((s) => s.greeter);
   const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   /** Account and data are about the real person, so the demo doesn't show them. */
@@ -222,6 +223,14 @@ export default function Me() {
       ),
     },
     canRemind && !demo && { id: "reminders", wideOnPhone: true, view: <ReminderCard /> },
+    {
+      id: "greeter",
+      view: (
+        <PinCard icon="paw-outline" title="Inko's cat">
+          <Toggle label="Say hello" hint="Once a day, when you open Inko" on={greeter.on} onChange={(on) => useStore.setState({ greeter: { ...greeter, on } })} />
+        </PinCard>
+      ),
+    },
     {
       id: "recap",
       view: (
