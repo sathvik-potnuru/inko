@@ -1,5 +1,6 @@
 /**
- * Copies changes from the phone to Supabase in the background.
+ * Copies changes from the phone to Supabase in the background, then brings in what
+ * the person's other devices changed (pull.ts).
  *
  * The store keeps a queue of things that changed. Sending reads the latest
  * version from the store, so ten edits to one routine send it once. If a thing
@@ -11,8 +12,11 @@ import { AppState } from "react-native";
 import { useStore } from "../store";
 import { dayColumns, noTableYet } from "./dayLog";
 import { isDemo } from "./demoMode";
+import { joinExercises, parseCustomExercises } from "./exercises";
+import { pull } from "./pull";
 import { deleteAllPhotos, deletePost, PostRefused, savePost } from "./posts";
 import { ensureLogin, SignedOut, supabase } from "./supabase";
+import { alone } from "./tabs";
 import type { Routine, SyncOp, Workout } from "./types";
 
 export type SyncStatus =
@@ -99,7 +103,13 @@ async function send(op: SyncOp, userId: string): Promise<void> {
   };
 
   if (op.kind === "profile") {
-    const p = state.profile;
+    // The profile is sent whole. Another device may have added an exercise this one
+    // hasn't seen, so join them first or it would be erased.
+    const saved = await db.from("profiles").select("custom_exercises").eq("id", userId).maybeSingle();
+    check(saved);
+    const inAccount = parseCustomExercises((saved.data as { custom_exercises?: unknown } | null)?.custom_exercises);
+    if (inAccount.length) useStore.setState((s) => ({ customExercises: joinExercises(s.customExercises, inAccount) }));
+    const { profile: p, customExercises } = useStore.getState();
     check(
       await db.from("profiles").upsert({
         id: userId,
@@ -107,7 +117,7 @@ async function send(op: SyncOp, userId: string): Promise<void> {
         weekly_goal: p.weeklyGoal,
         unit: p.unit,
         default_rest_seconds: p.defaultRestSeconds,
-        custom_exercises: state.customExercises,
+        custom_exercises: customExercises,
         updated_at: new Date().toISOString(),
       }),
     );
@@ -147,7 +157,12 @@ export async function checkLogin(): Promise<void> {
   }
 }
 
+/** On the website only one tab at a time sends, downloads or changes whose data this is. */
+const LOCK = "inko-sync";
+
 let running: Promise<void> | null = null;
+/** Set while changes are being downloaded. Sending and downloading never overlap. */
+let pulling: Promise<void> | null = null;
 let paused = false;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -155,10 +170,40 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 export async function flush(): Promise<void> {
   // A thing in the queue that the store doesn't have is deleted online, so the demo must never send.
   if (!supabase || paused || isDemo()) return;
-  running ??= sendQueue().finally(() => (running = null));
+  while (pulling) await pulling;
+  if (paused || isDemo()) return;
+  running ??= alone(LOCK, sendQueue).finally(() => (running = null));
   await running;
   // Changes made while sending wait for the next round.
   if (status.state === "synced" && useStore.getState().syncQueue.length > 0 && someoneIsHere()) void flush();
+}
+
+/**
+ * Sends this device's changes, then downloads what other devices changed. Sending
+ * goes first, so what was just done here is never replaced by an older copy.
+ *
+ * Only for accounts: a guest has one device. If it fails, nothing changes here and
+ * the next round tries again.
+ */
+export async function sync(): Promise<void> {
+  await flush();
+  // Whoever is already downloading is doing it for us too.
+  if (pulling) return pulling;
+  while (running) await running;
+  if (!supabase || paused || isDemo() || pulling || !someoneIsHere() || !useStore.getState().accountEmail) return;
+  const db = supabase;
+  pulling = alone(LOCK, () => getChanges(db)).finally(() => (pulling = null));
+  await pulling;
+}
+
+async function getChanges(db: NonNullable<typeof supabase>): Promise<void> {
+  try {
+    // Without a login, Supabase answers with no rows instead of an error, which would look like everything was deleted.
+    if (await ensureLogin()) await pull(db);
+  } catch (e) {
+    if (e instanceof SignedOut) setStatus({ state: "signed_out" });
+    else console.warn("Couldn't get changes from other devices", e);
+  }
 }
 
 /**
@@ -218,10 +263,11 @@ export async function withSyncPaused<T>(task: () => Promise<T>): Promise<T> {
   paused = true;
   try {
     await running;
-    return await task();
+    await pulling;
+    return await alone(LOCK, task);
   } finally {
     paused = false;
-    void flush();
+    void sync();
   }
 }
 
@@ -238,10 +284,13 @@ export async function deleteCloudAccount(userId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** Starts background syncing. Returns a function that stops it. */
+/** How often to look for changes while the app is open. Each look is four small requests. */
+const SYNC_EVERY_MS = 60_000;
+
+/** Starts background syncing: now, when the app is opened again, when the internet comes back, and every minute. Returns a function that stops it. */
 export function startSync(): () => void {
   if (!supabase) return () => {};
-  void flush();
+  void sync();
   let debounce: ReturnType<typeof setTimeout> | null = null;
   const unsubscribe = useStore.subscribe((s, prev) => {
     if (s.syncQueue === prev.syncQueue || s.syncQueue.length === 0) return;
@@ -249,9 +298,19 @@ export function startSync(): () => void {
     debounce = setTimeout(() => void flush(), 1500);
   });
   const appState = AppState.addEventListener("change", (s) => {
-    if (s === "active") void flush();
+    if (s === "active") void sync();
   });
+  // A hidden tab or a phone in a pocket doesn't need it.
+  const timer = setInterval(() => {
+    if (AppState.currentState === "active") void sync();
+  }, SYNC_EVERY_MS);
+  // Browsers say when the internet is back. On a phone, the retry and the timer do it.
+  const backOnline = () => void sync();
+  const browser = typeof window !== "undefined" && typeof window.addEventListener === "function" ? window : null;
+  browser?.addEventListener("online", backOnline);
   return () => {
+    clearInterval(timer);
+    browser?.removeEventListener("online", backOnline);
     unsubscribe();
     appState.remove();
     if (debounce) clearTimeout(debounce);

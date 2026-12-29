@@ -135,7 +135,7 @@ signing in need internet.
 Today the app only uploads, so without this a new phone would be empty.
 
 1. Get the profile, routines and workouts. The database returns only the person's own.
-2. Save them all to SQLite in one step, so a lost connection never leaves half.
+2. Save them all to the device's database in one step, so a lost connection never leaves half.
 3. If a guest signs in to an existing account, ask whether to add this phone's
    workouts to it. Added ones get **new IDs**, because the old rows belong to the
    guest and the database would refuse changes to them.
@@ -423,7 +423,7 @@ the token check and limits.** The app works without voice; it just has no mic bu
   forgets their password can't get back in.
 - **Emails aren't confirmed yet,** so someone could sign up with an address that isn't
   theirs.
-- Data downloads at sign in only. Two phones used at the same time don't update each other.
+- Data downloaded at sign in only in this plan. Devices now keep up with each other: see decision 55 in CONTEXT.md.
 - When a guest signs in to an existing account, the guest's old copy stays in Supabase,
   where nobody can reach it.
 - After "Delete my account", a token that was already given out works on the voice server

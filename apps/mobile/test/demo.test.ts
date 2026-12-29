@@ -15,6 +15,8 @@ const fake = vi.hoisted(() => ({
   os: "ios",
   /** Everything that would have reached Supabase's tables: "save_workout", "delete workouts"… */
   sent: [] as string[],
+  /** Tables that were read. */
+  read: [] as string[],
   sessions: new Map<string, { user: { id: string }; access_token: string }>(),
   guests: 0,
   opened: 0,
@@ -44,7 +46,15 @@ vi.mock("@supabase/supabase-js", () => ({
     };
     return {
       rpc: (name: string) => note(name),
-      from: (table: string) => ({ upsert: () => note(`save ${table}`), delete: () => ({ eq: () => note(`delete ${table}`) }) }),
+      from: (table: string) => ({
+        upsert: () => note(`save ${table}`),
+        delete: () => ({ eq: () => note(`delete ${table}`) }),
+        // Only the profile is ever read here: without one, nothing else is downloaded.
+        select: () => {
+          const read = async () => (fake.read.push(table), { data: null, error: null });
+          return { eq: () => ({ maybeSingle: read }), maybeSingle: read };
+        },
+      }),
       auth: {
         getSession: async () => ({ data: { session: fake.sessions.get(slot) ?? null }, error: null }),
         refreshSession: async () => ({ data: { session: fake.sessions.get(slot) ?? null }, error: null }),
@@ -79,7 +89,7 @@ const { enterDemo, leaveDemo, resetDemo, start } = await import("../src/lib/demo
 const { isDemo, markSteps, nextTip, skipStep, useDemo } = await import("../src/lib/demoMode");
 const { createSpace } = await import("../src/lib/spaces");
 const { ensureLogin, renewToken } = await import("../src/lib/supabase");
-const { flush, uploadAll } = await import("../src/lib/sync");
+const { flush, sync, uploadAll } = await import("../src/lib/sync");
 const { useStore } = await import("../src/store");
 
 const count = (table: string) => (raw.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -113,6 +123,7 @@ function useIt() {
 
 beforeEach(() => {
   fake.sent = [];
+  fake.read = [];
   fake.swept = 0;
 });
 
@@ -155,6 +166,18 @@ describe("the demo in the installed app", () => {
     expect(everything()).toBe(before);
     expect(fake.sent).toEqual([]);
     expect(fake.swept).toBe(0);
+  });
+
+  it("doesn't download anyone's workouts into it", async () => {
+    await sync();
+    expect(fake.read).toEqual(["profiles"]); // For real use it does look.
+    fake.read = [];
+    await enterDemo();
+    const before = useStore.getState();
+    useStore.setState({ accountEmail: "asha@example.com" }); // Even if an account were set.
+    await sync();
+    expect(fake.read).toEqual([]);
+    expect(useStore.getState().workouts).toBe(before.workouts);
   });
 
   it("gives everything back on Exit, and then saves again", async () => {

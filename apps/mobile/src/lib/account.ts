@@ -10,7 +10,7 @@ import { forgetSpaces, leaveSpacesAsGuest } from "./spaces";
 import { sampleRoutines } from "./sampleRoutines";
 import { MIN_PASSWORD, SIGN_IN_TEXT, type SignInProblem } from "./signInText";
 import { supabase, temporaryClient } from "./supabase";
-import { deleteCloudAccount, flush, uploadAll, withSyncPaused } from "./sync";
+import { deleteCloudAccount, sync, uploadAll, withSyncPaused } from "./sync";
 
 export type AccountResult = { ok: true } | { ok: false; message: string; /** Set when it can be shown in other languages. */ problem?: SignInProblem };
 
@@ -143,8 +143,8 @@ export async function moveIn(
 
 /**
  * For when this phone's own account has to type its password again. The phone
- * already has this person's data, so nothing is downloaded or swapped, and
- * changes that were waiting are sent.
+ * already has this person's data, so nothing is swapped. Changes that were
+ * waiting are sent, and ones from other devices come in.
  */
 export async function signInAgain(password: string): Promise<AccountResult> {
   const email = useStore.getState().accountEmail;
@@ -152,7 +152,7 @@ export async function signInAgain(password: string): Promise<AccountResult> {
   try {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return explain(error);
-    await flush();
+    await sync();
     return { ok: true };
   } catch (error) {
     return explain(error);

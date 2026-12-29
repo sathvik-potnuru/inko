@@ -21,10 +21,12 @@ export interface CloudData {
   customExercises?: CustomExercise[];
   /** Body and food. Missing if the account has none. */
   days?: DayLog[];
+  /** When each thing last changed in Supabase (see `cloudSeen` in store.ts). */
+  seen?: Record<string, string>;
 }
 
 /** Supabase sends at most 1,000 rows at a time, so we ask page by page. */
-const PAGE = 500;
+export const PAGE = 500;
 
 interface ExerciseRow {
   id: string;
@@ -33,8 +35,9 @@ interface ExerciseRow {
   rest_seconds: number;
   notes: string;
 }
-interface WorkoutRow {
+export interface WorkoutRow {
   id: string;
+  updated_at: string;
   routine_id: string | null;
   name: string;
   notes: string;
@@ -56,8 +59,10 @@ interface WorkoutRow {
     }[];
   })[];
 }
-interface RoutineRow {
+export type LogRow = DayRow & { updated_at: string };
+export interface RoutineRow {
   id: string;
+  updated_at: string;
   name: string;
   notes: string;
   created_at: string;
@@ -84,6 +89,64 @@ async function everyRow<T>(page: (from: number, to: number) => Page): Promise<T[
   }
 }
 
+export const WORKOUT_COLUMNS =
+  "id, updated_at, routine_id, name, notes, started_at, ended_at, goal_sets, workout_exercises(id, position, exercise_id, rest_seconds, notes, workout_sets(id, position, set_type, weight_kg, reps, seconds, done, goal_weight_kg, goal_reps, goal_seconds))";
+export const ROUTINE_COLUMNS = "id, updated_at, name, notes, created_at, routine_exercises(id, position, exercise_id, rest_seconds, notes, sets)";
+export const LOG_COLUMNS = `day, updated_at, ${DAY_COLUMNS.join(", ")}`;
+
+export const workoutFromRow = (w: WorkoutRow): Workout => ({
+  id: w.id,
+  routineId: w.routine_id,
+  name: w.name,
+  notes: w.notes,
+  startedAt: isoTime(w.started_at),
+  endedAt: isoTime(w.ended_at),
+  ...(w.goal_sets == null ? {} : { goalSets: w.goal_sets }),
+  exercises: inOrder(w.workout_exercises).map((e) => ({
+    id: e.id,
+    exerciseId: e.exercise_id,
+    restSeconds: e.rest_seconds,
+    notes: e.notes,
+    sets: inOrder(e.workout_sets).map((s) => ({
+      id: s.id,
+      type: s.set_type,
+      weightKg: s.weight_kg,
+      reps: s.reps,
+      seconds: s.seconds,
+      done: s.done,
+      ...goalFrom(s),
+    })),
+  })),
+});
+
+export const routineFromRow = (r: RoutineRow): Routine => ({
+  id: r.id,
+  name: r.name,
+  notes: r.notes,
+  createdAt: isoTime(r.created_at),
+  exercises: inOrder(r.routine_exercises).map((e) => ({
+    id: e.id,
+    exerciseId: e.exercise_id,
+    restSeconds: e.rest_seconds,
+    notes: e.notes,
+    sets: e.sets.map((s): PlannedSet => ({ type: s.type, weightKg: s.weight_kg, reps: s.reps, seconds: s.seconds })),
+  })),
+});
+
+/** The profile row and what sits on it. @throws if it couldn't be read */
+export async function downloadProfile(db: SupabaseClient): Promise<{ profile: Profile; customExercises: CustomExercise[]; updatedAt: string } | null> {
+  const { data, error } = await db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds, custom_exercises, updated_at").maybeSingle();
+  if (error) throw new Error(error.message);
+  const p = data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number; custom_exercises?: unknown; updated_at: string } | null;
+  return (
+    p && {
+      profile: { name: p.display_name, weeklyGoal: p.weekly_goal, unit: p.unit, defaultRestSeconds: p.default_rest_seconds },
+      customExercises: parseCustomExercises(p.custom_exercises),
+      updatedAt: p.updated_at,
+    }
+  );
+}
+
 /**
  * Gets everything the signed-in person has saved. The database only ever returns
  * their own rows.
@@ -92,75 +155,31 @@ async function everyRow<T>(page: (from: number, to: number) => Page): Promise<T[
  */
 export async function download(db: SupabaseClient): Promise<CloudData> {
   const [profile, workouts, routines, days] = await Promise.all([
-    db.from("profiles").select("display_name, weekly_goal, unit, default_rest_seconds, custom_exercises").maybeSingle(),
+    downloadProfile(db),
     // Sorted by id too, or two workouts with the same time could swap between pages.
     everyRow<WorkoutRow>((from, to) =>
-      db
-        .from("workouts")
-        .select(
-          "id, routine_id, name, notes, started_at, ended_at, goal_sets, workout_exercises(id, position, exercise_id, rest_seconds, notes, workout_sets(id, position, set_type, weight_kg, reps, seconds, done, goal_weight_kg, goal_reps, goal_seconds))",
-        )
-        .order("started_at", { ascending: false })
-        .order("id")
-        .range(from, to),
+      db.from("workouts").select(WORKOUT_COLUMNS).order("started_at", { ascending: false }).order("id").range(from, to),
     ),
-    everyRow<RoutineRow>((from, to) =>
-      db
-        .from("routines")
-        .select("id, name, notes, created_at, routine_exercises(id, position, exercise_id, rest_seconds, notes, sets)")
-        .order("created_at")
-        .order("id")
-        .range(from, to),
-    ),
-    everyRow<DayRow>(async (from, to) => {
-      const page = await db.from("day_logs").select(`day, ${DAY_COLUMNS.join(", ")}`).order("day", { ascending: false }).range(from, to);
+    everyRow<RoutineRow>((from, to) => db.from("routines").select(ROUTINE_COLUMNS).order("created_at").order("id").range(from, to)),
+    everyRow<LogRow>(async (from, to) => {
+      const page = await db.from("day_logs").select(LOG_COLUMNS).order("day", { ascending: false }).range(from, to);
       return noTableYet(page.error) ? { data: [], error: null } : page;
     }),
   ]);
-  if (profile.error) throw new Error(profile.error.message);
-  const p = profile.data as { display_name: string; weekly_goal: number; unit: Unit; default_rest_seconds: number; custom_exercises?: unknown } | null;
 
   return {
-    profile: p && { name: p.display_name, weeklyGoal: p.weekly_goal, unit: p.unit, defaultRestSeconds: p.default_rest_seconds },
-    customExercises: parseCustomExercises(p?.custom_exercises),
+    profile: profile && profile.profile,
+    customExercises: profile?.customExercises ?? [],
     days: days.map(dayFromRow),
-    workouts: workouts.map((w) => ({
-      id: w.id,
-      routineId: w.routine_id,
-      name: w.name,
-      notes: w.notes,
-      startedAt: isoTime(w.started_at),
-      endedAt: isoTime(w.ended_at),
-      ...(w.goal_sets == null ? {} : { goalSets: w.goal_sets }),
-      exercises: inOrder(w.workout_exercises).map((e) => ({
-        id: e.id,
-        exerciseId: e.exercise_id,
-        restSeconds: e.rest_seconds,
-        notes: e.notes,
-        sets: inOrder(e.workout_sets).map((s) => ({
-          id: s.id,
-          type: s.set_type,
-          weightKg: s.weight_kg,
-          reps: s.reps,
-          seconds: s.seconds,
-          done: s.done,
-          ...goalFrom(s),
-        })),
-      })),
-    })),
-    routines: routines.map((r) => ({
-      id: r.id,
-      name: r.name,
-      notes: r.notes,
-      createdAt: isoTime(r.created_at),
-      exercises: inOrder(r.routine_exercises).map((e) => ({
-        id: e.id,
-        exerciseId: e.exercise_id,
-        restSeconds: e.rest_seconds,
-        notes: e.notes,
-        sets: e.sets.map((s): PlannedSet => ({ type: s.type, weightKg: s.weight_kg, reps: s.reps, seconds: s.seconds })),
-      })),
-    })),
+    workouts: workouts.map(workoutFromRow),
+    routines: routines.map(routineFromRow),
+    // Remembered, so the next sync doesn't download all of this again.
+    seen: {
+      ...(profile ? { profile: profile.updatedAt } : {}),
+      ...Object.fromEntries(workouts.map((w) => [`workout:${w.id}`, w.updated_at])),
+      ...Object.fromEntries(routines.map((r) => [`routine:${r.id}`, r.updated_at])),
+      ...Object.fromEntries(days.map((d) => [`day:${d.day}`, d.updated_at])),
+    },
   };
 }
 
@@ -250,6 +269,7 @@ export function joinData(cloud: CloudData, phone: StoreData, addPhone: boolean, 
     voice: phone.voice,
     doubleCheck: phone.doubleCheck,
     accountEmail,
+    cloudSeen: cloud.seen ?? {},
     days: body.days,
     proteinGoal: phone.proteinGoal,
     // Never uploaded, so the phone's list is the only one.

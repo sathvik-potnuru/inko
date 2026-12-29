@@ -44,6 +44,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "~6.0.3"
   },
   "scripts": {

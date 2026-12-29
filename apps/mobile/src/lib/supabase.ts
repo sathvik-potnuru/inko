@@ -1,8 +1,8 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
-import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
 import { useStore } from "../store";
 import { isDemo } from "./demoMode";
+import { loginStorage } from "./loginStorage";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 // The publishable (anon) key. It's safe in the app because row-level security
@@ -17,7 +17,7 @@ const connect = (auth: SupabaseClientOptions<"public">["auth"]) => (url && key ?
  */
 export const supabase: SupabaseClient | null = connect({
   // The login is kept in SQLite's key-value store; the web build uses the browser's own storage.
-  storage: Platform.OS === "web" ? undefined : Storage,
+  storage: loginStorage,
   persistSession: true,
   autoRefreshToken: true,
   detectSessionInUrl: false,
@@ -41,7 +41,7 @@ let demo: SupabaseClient | null = null;
  */
 function demoClient(): SupabaseClient | null {
   demo ??= connect({
-    storage: Platform.OS === "web" ? undefined : Storage,
+    storage: loginStorage,
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,

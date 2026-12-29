@@ -1,4 +1,5 @@
-// Metro settings for expo-sqlite on web: it loads SQLite as WebAssembly and
+// Metro settings for expo-sqlite on web, which now only moves old data to IndexedDB
+// (src/db/open.web.ts). It loads SQLite as WebAssembly and
 // needs SharedArrayBuffer, which browsers only allow with these two headers.
 // "require-corp" and not "credentialless", because Safari doesn't know that one.
 // The same headers are set for the hosted web app in public/_headers.

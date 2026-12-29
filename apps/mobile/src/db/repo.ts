@@ -1,5 +1,5 @@
 /**
- * Inko's on-device database (SQLite). The tables match the Supabase ones in
+ * The installed app's database (SQLite). The website uses idb.ts. The tables match the Supabase ones in
  * supabase/migrations, so syncing is a straight copy.
  *
  * These functions take a small `Db` interface instead of expo-sqlite directly,
@@ -414,10 +414,32 @@ export interface Everything {
   injuries: readonly string[];
   customExercises: readonly object[];
   posts: Post[];
+  cloudSeen: Record<string, string>;
   days: DayLog[];
   proteinGoal: number | null;
   plan: object | null;
   planDraft: object | null;
+}
+
+/** The bits of app state in `data`, as they're saved. null means it isn't there. */
+export function stateOf(data: Everything): Record<string, string | null> {
+  const json = (value: object | null) => (value ? JSON.stringify(value) : null);
+  return {
+    rest: json(data.rest),
+    routine_draft: json(data.routineDraft),
+    plan: json(data.plan),
+    plan_draft: json(data.planDraft),
+    cloud_seen: JSON.stringify(data.cloudSeen),
+    protein_goal: data.proteinGoal === null ? null : String(data.proteinGoal),
+    theme: data.theme,
+    looks: JSON.stringify(data.looks),
+    lettering: JSON.stringify(data.lettering),
+    language: data.language,
+    hands_free: data.handsFree ? "1" : null,
+    account_email: data.accountEmail,
+    injuries: JSON.stringify(data.injuries),
+    custom_exercises: JSON.stringify(data.customExercises),
+  };
 }
 
 /**
@@ -444,19 +466,7 @@ export async function replaceAll(db: Db, data: Everything): Promise<void> {
     for (const d of data.days) await saveDay(inside, d);
     await saveProfile(inside, data.profile);
     await saveQueue(inside, data.syncQueue);
-    await saveState(inside, "rest", data.rest ? JSON.stringify(data.rest) : null);
-    await saveState(inside, "routine_draft", data.routineDraft ? JSON.stringify(data.routineDraft) : null);
-    await saveState(inside, "plan", data.plan ? JSON.stringify(data.plan) : null);
-    await saveState(inside, "plan_draft", data.planDraft ? JSON.stringify(data.planDraft) : null);
-    await saveState(inside, "protein_goal", data.proteinGoal === null ? null : String(data.proteinGoal));
-    await saveState(inside, "theme", data.theme);
-    await saveState(inside, "looks", JSON.stringify(data.looks));
-    await saveState(inside, "lettering", JSON.stringify(data.lettering));
-    await saveState(inside, "language", data.language);
-    await saveState(inside, "hands_free", data.handsFree ? "1" : null);
-    await saveState(inside, "account_email", data.accountEmail);
-    await saveState(inside, "injuries", JSON.stringify(data.injuries));
-    await saveState(inside, "custom_exercises", JSON.stringify(data.customExercises));
+    for (const [key, value] of Object.entries(stateOf(data))) await saveState(inside, key, value);
   });
 }
 

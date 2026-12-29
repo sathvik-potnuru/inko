@@ -4,7 +4,7 @@ The decisions the team has made, the tech stack, and what we've agreed to build
 later. Read this before changing the app. If a decision changes, update this
 file in the same commit.
 
-Last updated 28 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in on the website, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode, guide with tips, themes and your own colours, fonts, page protection). Branch: `demo-guide`.
+Last updated 29 Dec 2026 (accounts, voice settings, double-check with Prism, injuries, set goals, hands-free, new look, exercise figures, custom exercises, sign-in pages, website layout, gym floor, warm-up, calisthenics, workout scene, photos after a workout, goals from a photo or PDF, spaces for friends and family, posts in spaces, today's suggestion, forgot password, Google sign-in on the website, "repeat", goals and questions by voice, the week in a space, body and food, meals, body reports and machines from a photo, routines by voice, demo mode, guide with tips, themes and your own colours, fonts, page protection, two-way sync, IndexedDB on the website). Branch: `web-indexeddb`.
 
 ---
 
@@ -27,8 +27,8 @@ touch does.
 | Part | Tool | Job |
 |---|---|---|
 | App | Expo (React Native) + TypeScript, Expo Router | One codebase for Android and web |
-| Offline database | SQLite on the phone (`expo-sqlite`, `apps/mobile/src/db`) | Holds workouts, routines, the workout in progress and the sync queue; works with no internet |
-| App state | Zustand (`apps/mobile/src/store.ts`) | What the screens read; loaded from SQLite at start and written back on every change |
+| Offline database | SQLite in the installed app (`expo-sqlite`), IndexedDB on the website (both in `apps/mobile/src/db`) | Holds workouts, routines, the workout in progress and the sync queue; works with no internet |
+| App state | Zustand (`apps/mobile/src/store.ts`) | What the screens read; loaded from the database at start and written back on every change |
 | Backend for Sarvam | Hono on Cloudflare Workers (`apps/api`) | Checks the login and daily limits, holds the Sarvam key, turns speech into text, picks the action, speaks the reply, and reads uploaded plans and photos |
 | Database and login | Supabase (Postgres + Auth) | Email accounts and guests; keeps a copy of every workout and routine |
 | Shared code | `packages/shared` | Exercise list and the types the app and server both use |
@@ -38,8 +38,9 @@ touch does.
 ### How data moves
 
 ```
-Screens <-> Zustand store <-> SQLite on the phone   <- source of truth, works offline
-                  |  when online, in the background
+Screens <-> Zustand store <-> SQLite (app) or IndexedDB (website)   <- source of truth, works offline
+                  ^
+                  |  when online, in the background: send first, then get changes
    v
 Supabase (save_workout / save_routine functions, row-level security)
    ^
@@ -47,12 +48,14 @@ Supabase (save_workout / save_routine functions, row-level security)
 Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 ```
 
-- **SQLite on the phone is the source of truth.** The app works with no
-  internet at the gym and never waits for the network. Its tables match the
-  Supabase ones, so syncing is a straight copy.
+- **The database on the device is the source of truth.** The app works with no
+  internet at the gym and never waits for the network. It's SQLite in the installed
+  app, with the same tables as Supabase, and IndexedDB on the website (14).
 - **Supabase keeps a copy.** Each change goes into a queue that is sent when
   the app is online and Supabase keys are set. Without keys, the app runs
   fully on the phone. That's how it runs until the Supabase account exists.
+- **Other devices' changes come back** when the app opens, when you return to it,
+  when the internet is back, and every minute (`apps/mobile/src/lib/pull.ts`).
 - **Voice changes are made on the phone.** The app sends a clip and a short
   description of the workout. The server answers with actions, and the app
   applies them (`apps/mobile/src/lib/voice.ts`). The server saves only how many
@@ -68,8 +71,8 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Workouts | **Sessions, like Hevy**: start, log sets, finish. Not one log per day. This replaces the day-based `workouts` table in `docs/plan/INKO_BUILD_PLAN.md`. |
-| 2 | Where data lives | **SQLite on the phone** first, then copied to Supabase when online. The app writes to Supabase directly. Hono handles only Sarvam. |
-| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; two phones don't update each other live. **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
+| 2 | Where data lives | **On the device** first (SQLite in the installed app, IndexedDB on the website), then copied to Supabase when online, and changes from the person's other devices come back (59). The app writes to Supabase directly. Hono handles only Sarvam. |
+| 3 | Login | **Google (website only for now), email and password, or continue as guest** (Supabase Auth). The Google button shows only when the Supabase project has Google on. Adding Google to an account that has a password ends that password and its logins and turns off sharing in spaces, because emails aren't confirmed and a stranger may have made the account (`..._google_accounts.sql`, `src/lib/google.ts`). **Delete my account** removes the user itself with their email, not only their rows. The database function `delete_my_account` does it, so the app needs no secret key. A guest who creates an account keeps the same user ID and workouts. Removing the app or clearing the browser loses a guest's data. Signing in downloads everything once; after that, devices keep up with each other (55). **"Forgot password?"** (`src/app/reset.tsx`) is built but shows only when `EXPO_PUBLIC_EMAIL_READY` is 1, which needs an email service (LAUNCH.md). Its link opens the website, the answer never tells whether an email has an account, and a new password signs every phone out. |
 | 4 | Build order | Touch first, voice after. |
 | 5 | Features | Hevy's core features: routines, rest timer, workout summary, exercise history, PRs, calendar, stats. |
 | 6 | Theme | Dark, light or auto (follows the phone), chosen in Me. **Dark**: black with ivory `#F2E2C0`. **Light**: white and ivory with bronze `#6B5524`. The accent is for the main action, the current set and charts. **Green** is a small signal for done or better, never a large area. These are the default; people can choose others (56). |
@@ -80,7 +83,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | 11 | Exercises | 123 built-in ones (`packages/shared/src/exercises.ts`), plus **the person's own**: name, muscle, equipment, and what to count. Theirs have ids starting `custom_`, sync with the profile, and are hidden rather than deleted, so past workouts keep their names. **Voice doesn't know them yet**, so they're logged by touch. Never change an id once sets are saved against it. Saaras takes only **50 hint words**, so the workout's exercises are sent first, then "Bench", then the names in `ALWAYS_HINTED` (`apps/api/src/sarvam/saaras.ts`). **Treadmill and Cycling** are their own group, Cardio. They're typed and shown in minutes and saved in seconds. Voice can't log time yet, so neither 105B question lists them: a longer list made it misread other sets (`VOICE_EXERCISES`). **Search** (`src/lib/search.ts`) ignores spaces, hyphens and plurals, knows "abs", and forgives a spelling mistake when nothing else fits. |
 | 12 | Entering numbers | Like Hevy: weight, reps and time are tap targets that open Inko's own keypad (digits, ± step of 2.5 kg / 5 lb / 1 rep, Next). No phone keyboard. An empty number shows faintly what ticking the set will save: its goal, then last time's, then **today's weight from the set before** (`src/lib/nextSet.ts`). Reps aren't copied from the set before, and a warm-up or drop set never passes its weight on. |
 | 13 | Sample routines | New installs start with **Push 1**, **Pull 1** and **Legs** (`src/lib/sampleRoutines.ts`). Reps are set, weights are left empty, **rest is 30 s between sets**. Deleted ones don't come back. **Calisthenics** is offered on Train and added only when tapped. The default rest for new exercises (Me) stays 1:30. |
-| 14 | Web storage | SQLite runs on web too (WebAssembly). It needs the COOP/COEP headers in `metro.config.js` and `public/_headers`. |
+| 14 | Web storage | The website keeps its data in **IndexedDB** (`src/db/idb.ts`), because SQLite in a browser opens in only one tab. `src/db/storage.ts` lists what both databases can do, and Metro picks `open.ts` or `open.web.ts`. **Data from before is moved once**: copied, read back and compared, and only then used. The SQLite file stays as a spare until the person logs out or changes account. If an old tab still holds it, Inko asks to close that tab and never starts empty. **Several tabs work together** (`src/lib/tabs.web.ts`): each change shows in the others, only one tab at a time talks to Supabase, and signing in or out reloads the others. If two tabs change the same thing at the same moment, the last one saved wins. Going back to a version with SQLite would show the data from before the move, so fix forward. The COOP/COEP headers in `metro.config.js` and `public/_headers` are still needed for the move. |
 | 15 | Web layout | **The website isn't the phone app.** In a browser every page uses the whole window (up to 1440 px, but Me fills any width): a menu on the left, a top bar to search exercises or ask Inko (`/`), and cards in a 12-column grid. The menu shows only icons from 768 px. Below that, in a phone's browser, the five pages are **icons at the bottom** (`hasBottomBar` in `src/lib/layout.ts`), except on pages with their own buttons there. The installed app keeps its own layout with bottom tabs. `src/lib/layout.ts` decides, `components/web` holds the frame, grid and the website's Home, and both share the same routes and data. **Welcome, sign in and create account** have the gym picture on the left and the form on the right from 768 px (`components/SignInFrame.tsx`). `EXPO_PUBLIC_LAYOUT=app` shows the phone layout in a browser, for testing. |
 | 16 | Confirmations | Inko's own pop-up (`components/Dialog.tsx`), never the browser's. It asks before cancelling a routine (always for a new one, only if changed for an existing one), deleting a routine, and discarding a workout. |
 | 17 | Discard | A workout can be discarded from the page after the last exercise, from the shrunk bar above the tabs, or when Finish finds no ticked sets. |
@@ -125,6 +128,7 @@ Hono on Cloudflare  ->  Sarvam (Saaras, 105B, Prism, Bulbul, Vision)
 | 56 | Themes | **Me → Appearance** (`src/app/appearance.tsx`) has six ready-made themes (Inko, Dracula, Catppuccin, Nord, Gruvbox, Tokyo Night) and **your own colours**: accent, background and text. Light and dark are chosen apart. Tokyo Night is dark only. A person picks three colours and Inko works out the rest (`src/lib/themes.ts`); Inko's own two themes stay as they were chosen by hand. **No choice can make the app unreadable:** weak colours are moved towards black or white until they reach a contrast of 4.5 (7 for text on the page), and the page says so. A dark theme keeps a dark background. The codes on the page are always the colours in use, also when Inko had to change one. Green still means done and red still means danger. A colour is picked in a panel with a square, a hue bar, six swatches and a code. It shows in a sample there and is used when the panel closes, because a new theme redraws every screen. **Font** (Noto Sans, System, Inter, Nunito, Poppins, Lora), **font style** (light, normal, bold) and **font size** (90 to 120%) are on the same page and apply to both light and dark (`src/lib/lettering.ts`, `components/Text.tsx`). Indian scripts always use Noto, because the other fonts don't have the letters. A font is loaded only when chosen. The "inko" logo never changes. All of it stays on the phone, like light and dark, and through logging out. `test/themes.test.ts` checks every theme. |
 | 57 | Who can open which page | **Someone who is in never sees Welcome, and someone who isn't sees only the sign-in pages and the demo.** Being in means having a name, so guests and the demo count. The lists are in `src/lib/routes.ts` and the root layout turns them into Expo Router's guards, so typed addresses, refresh and the back button follow them too. Logging out opens Welcome from any page. The account page stays open to guests, and to an account only with `?mode=again`, when its login ended. `/google` and `/reset` are always open, because people come back to them from Google or an email. A new page must be added to a list; `test/routes.test.ts` checks that. This only decides what's shown; row-level security protects the data. |
 | 58 | Ask Inko | Questions about past workouts can be asked **outside a workout** too: in the website's search bar ("Search exercises or ask Inko") and on a card on Progress ("Ask Inko about your training"), typed or spoken. The answer opens in **one pop-up in the middle** (`AskHost` in `components/AskInko.tsx`): the main number, what and when it's about, a few more numbers, a chart, and the real workouts or sets, each of which opens its page. It knows ten kinds of question: what I did, when last, best, how many days, sets, volume, progress, records, the muscle that waited longest, and how it's going (`src/lib/askAnswer.ts`), for a day, a weekday, a week, a month, a year or the last days. **Everything here is a question, so it isn't read like a set**: the app sends `mode=ask`, our rules answer the plainest ones, and one small 105B question sorts the rest (`apps/api/src/sarvam/pastQuestion.ts`). The server says only what was asked (`asked`); the phone works out the answer. The pop-up always shows which time it used, because a misread time would otherwise look right. **The examples are made from the person's own workouts and answered on the phone**, without credits. Nothing asked here changes a workout. A spoken question is answered aloud, a typed one isn't. In the search bar exercise names still search. The bar has no mic during a workout, because the workout has its own, which still knows only the questions in 47 and 48. |
+| 59 | Two devices | With an account, each device **sends its own changes first, then downloads what the others changed** (`src/lib/sync.ts`, `src/lib/pull.ts`). It asks for ids and times (`updated_at`), then downloads only what's new. What's still waiting to be sent is never replaced. Something missing from Supabase was deleted on another device, so it goes here too, except when the account has no profile or the login has ended. If two devices change the same routine or the same day's numbers, **the last one sent wins**. The person's own exercises are joined, so neither device erases the other's. **A workout in progress shows elsewhere only after Finish.** Injuries, the plan, the protein goal and voice settings stay on their device, and a post is listed under the person's own posts only where it was made. Guests have one device, so nothing is downloaded for them. |
 
 ## App layout
 
@@ -167,7 +171,7 @@ screen and can be shrunk to a bar above the tabs.
 - Voice for custom exercises, and a figure for them.
 - Google sign-in in the installed app. Confirming emails (needs our own email service). Signing in with a phone number.
 - Reminders and buddy alerts.
-- Fetching new workouts when the app opens, so two devices show the same data. In its own branch.
+- Remove SQLite and its headers from the website, once people's data has moved.
 - A contrast slider, and copying a theme to share it.
 - Supersets, plate calculator, warm-up calculator.
 

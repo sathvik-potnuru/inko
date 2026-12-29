@@ -44,6 +44,19 @@ export function setCustomExercises(list: readonly CustomExercise[]): void {
   custom = new Map(list.map((e) => [e.id, { ...e, aliases: [], bodyweight: BODYWEIGHT.includes(e.equipment) }]));
 }
 
+/**
+ * Joins this device's own exercises with the account's, so one device can't erase
+ * what another one added. This device wins when both have one, but one that was
+ * taken off the list anywhere stays off.
+ */
+export function joinExercises(mine: readonly CustomExercise[], account: readonly CustomExercise[]): CustomExercise[] {
+  const removed = new Set(account.filter((e) => e.removed).map((e) => e.id));
+  return [
+    ...mine.map((e) => (removed.has(e.id) && !e.removed ? { ...e, removed: true } : e)),
+    ...account.filter((e) => !mine.some((m) => m.id === e.id)),
+  ];
+}
+
 export const isCustom = (id: string) => id.startsWith("custom_");
 export const customExercise = (id: string): CustomExercise | undefined => custom.get(id);
 
