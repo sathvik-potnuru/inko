@@ -174,7 +174,7 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 ## Not solved yet
 
 - **Voice on a network that blocks `workers.dev`.** On our office network the app loads, but neither
-  voice server can be reached, so every voice request fails. Mobile data should work (not tried yet). Our own domain for
+  voice server can be reached, so every voice request fails. On mobile data, voice worked on the `ui-revamp` link (29 Dec 2026). Our own domain for
   the voice server would probably fix it.
 - **Many requests at once.** Sarvam limits how fast one key can ask, and everyone using Inko shares
   ours. We saw "Rate limit exceeded" when we ran two sets of test sentences together. Inko tries
