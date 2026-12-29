@@ -35,10 +35,21 @@ so name a colour by its job and never count on it being ivory or black:
 In Inko's own theme, black and ivory lead. Green is a small signal: if a screen looks green, it's wrong.
 Colour never carries meaning alone: add a tick, a sign or a word.
 
+**Paint** (`enamel` and `platePaint` in `theme.ts`) is for gym things only: routine cards and plates.
+It's the same in every theme. Never paint a button, a page or a heading.
+
+## Lettering
+
+- Page titles, routine names and big numbers use `...plate`: tall, narrow letters, like the ones on a weight plate.
+  Section headings use `font.section`. Everything else stays in the reading font.
+- Always give it a `fontSize` and a `lineHeight`. Never use it below 18, for sentences people must read
+  carefully, or in all capitals.
+- Another chosen font or an Indian script replaces it by itself. Check that the words still fit.
+
 ## Layout
 
-- **One bold thing per screen.** Home: the Start button. Workout: the numbers. Progress: the chart.
-- **Few cards.** Lists are plain rows with a hairline between them. Never a card in a card.
+- **One bold thing per screen.** Home: what to train next. Workout: the numbers. Progress: the chart.
+- **Few cards.** Lists are plain rows with a hairline between them. Never a card in a card. Routines are the exception: painted cards.
 - Corners: 5 for small, 8 for buttons, chips and inputs, 10 for cards. Only round things (avatars, days, play) are round.
 - On the website, sections are ruled: a line on top and no box around them.
 - One mark from the gym: a hand-drawn chalk line under a page's greeting (`components/Chalk.tsx`). One per page at most.
@@ -55,9 +66,14 @@ Colour never carries meaning alone: add a tick, a sign or a word.
 
 ## Motion
 
-- Movement explains a change, takes under 200 ms, and is skipped when the phone asks for less motion.
+- Movement that answers a tap explains a change, takes under 200 ms, and is skipped when the phone asks for less motion.
 - Tabs and lists just appear.
-- The one longer animation is Inko's opening on Home (`InkoIntro.tsx`): 2.3 seconds, once per app start, and nothing waits for it.
+- **Charts draw themselves once, when they're scrolled into view**, in about a second. Use `useDrawIn`, and
+  `CountUp` for a page's own big number. Not in lists or feeds, and never for a number someone is typing.
+- They end on the real values, keep their full size from the start so nothing around them moves, and are
+  complete at once with less motion.
+- A page that's loading shows `Loader`. A button that's working keeps its small spinner.
+- The longest animation is Inko's opening on Home (`InkoIntro.tsx`): 2.3 seconds, once per app start, and nothing waits for it.
 
 ## Ours, not Hevy's
 

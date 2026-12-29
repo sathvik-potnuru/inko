@@ -1,9 +1,10 @@
 /** Where Google sends people back to. It finishes signing in, then opens Home or goes back to the form. */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { askAboutPhoneWorkouts } from "../components/askAboutPhoneWorkouts";
 import { SignInFrame } from "../components/SignInFrame";
+import { Loader } from "../components/Loader";
 import { Text } from "../components/Text";
 import { finishGoogle, type GoogleReturn } from "../lib/google";
 import { notify } from "../lib/platform";
@@ -63,7 +64,7 @@ export default function Google() {
   return (
     <SignInFrame>
       <View style={{ alignItems: "center", gap: space.lg, paddingVertical: space.xxl }}>
-        <ActivityIndicator color={colors.accent} />
+        <Loader />
         <Text style={font.body}>Signing you in…</Text>
       </View>
     </SignInFrame>

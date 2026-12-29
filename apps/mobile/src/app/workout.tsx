@@ -33,7 +33,7 @@ import type { Unit, Workout, WorkoutExercise } from "../lib/types";
 import { voiceAvailable } from "../lib/voiceApi";
 import { ADD, firstPage, pageAfterChange, setCounts, type SetCounts } from "../lib/workoutPages";
 import { useStore } from "../store";
-import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
+import { colors, font, MAX_PAGE, plate, radius, space, themedStyles } from "../theme";
 
 const REST_CHOICES = [0, 30, 60, 90, 120, 150, 180, 240, 300];
 
@@ -666,7 +666,7 @@ const s = themedStyles(() => ({
   body: { flexGrow: 1, gap: space.lg, paddingHorizontal: space.lg, paddingTop: space.sm },
   sets: { gap: space.lg },
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  exName: { color: colors.text, fontSize: 28, lineHeight: 36, fontWeight: "800", letterSpacing: -0.6 },
+  exName: { color: colors.text, ...plate, fontSize: 42, lineHeight: 44 },
   careful: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -space.sm },
   carefulText: { flex: 1, color: colors.warmup, fontSize: 13, fontWeight: "600" },
   menu: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
@@ -701,7 +701,7 @@ const s = themedStyles(() => ({
   restStepText: { color: colors.text, fontSize: 14, fontWeight: "700" },
   restSkip: { backgroundColor: colors.cardRaised },
   restMain: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 4 },
-  restClock: { color: colors.success, fontSize: 18, lineHeight: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  restClock: { color: colors.success, ...plate, fontSize: 30, lineHeight: 32, fontVariant: ["tabular-nums"] },
   restTrack: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: "hidden" },
   restFill: { height: 4, borderRadius: 2, backgroundColor: colors.success },
 }));

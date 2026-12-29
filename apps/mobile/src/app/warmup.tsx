@@ -9,7 +9,7 @@ import { Button, Icon, IconButton, usePageStyle } from "../components/ui";
 import { useOpenWorkout } from "../lib/useStartWorkout";
 import { warmupFor } from "../lib/warmup";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 
 export default function Warmup() {
   const { routineId, planDayId, listen, skipInjured } = useLocalSearchParams<{ routineId?: string; planDayId?: string; listen?: string; skipInjured?: string }>();
@@ -93,7 +93,7 @@ const s = themedStyles(() => ({
   body: { width: "100%", maxWidth: 480, alignSelf: "center", padding: space.lg, gap: space.lg },
   now: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.card },
   words: { padding: space.lg, gap: 4 },
-  name: { color: colors.text, fontSize: 24, fontWeight: "800" },
+  name: { color: colors.text, ...plate, fontSize: 40, lineHeight: 42 },
   amount: { color: colors.accent, fontSize: 16, fontWeight: "700" },
   row: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.md },
   bottom: { width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: space.lg, paddingTop: space.md },

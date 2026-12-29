@@ -139,6 +139,14 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Safari doesn't support one of the headers our web database needs | We use `require-corp` instead of `credentialless`. It works in a Chromium browser. Not yet tested in Safari |
 | Someone already signed in could open the welcome and sign-in pages by their address, and someone who wasn't could open pages such as a workout or an exercise | One list says who may open each page, and the app sends everyone else to Home or Welcome |
 
+- **A counting number pushed its neighbours around.** On a laptop, "12,300 kg" broke onto two lines while it
+  counted up. The finished number now holds its place, invisible, and the counting one is drawn over it.
+- **Animations looked frozen in the test browser.** A browser pane in the background draws only about two
+  pictures a second. We read the bars' heights from the page instead: they grew one by one and ended on
+  the real values. This can't show how smooth they are.
+- **29 app tests failed at once with timeouts.** Two type-checks, three test runs and a browser were running
+  together. Nothing was broken: `npx vitest run --maxWorkers=4` alone passed.
+
 ## Results
 
 | Test | Result |
@@ -210,6 +218,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
   Mac's computer-made voices, were answered correctly in the browser. We haven't tried real voices
   or the installed app.
 - **Talking while Inko talks.** The mic is off while Inko speaks, so "again" said over a reply is lost.
+- **The new look and moving charts on a real phone.** We tested them in a browser, also with the installed
+  app's layout. The installed app notices scrolling in another way (`components/useDrawIn.ts`), and we
+  haven't seen that run or judged how smooth it is.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

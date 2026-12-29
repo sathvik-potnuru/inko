@@ -6,8 +6,9 @@ import { formatDate, formatNumber, formatSeconds, formatThousands, formatWeight,
 import { exerciseHistory, exerciseTrend, suggestNext, type Metric } from "../lib/stats";
 import type { WorkoutSet } from "../lib/types";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 import { Sparkline } from "./charts";
+import { CountUp } from "./CountUp";
 import { Text } from "./Text";
 
 const TABS = {
@@ -61,7 +62,7 @@ export function ExerciseTrend({ exerciseId, plain = false }: { exerciseId: strin
         ))}
       </View>
       <View style={s.head}>
-        <Text style={s.value}>{trend.set ? set(trend.set) : amount(trend.value)}</Text>
+        <CountUp style={s.value} value={trend.set ? set(trend.set) : amount(trend.value)} />
         {/* The best set's own change is weight × reps, which would look like kilos lifted. */}
         {metric !== "best" && change !== 0 ? (
           <Text style={[s.change, change > 0 && { color: colors.success }]}>
@@ -89,7 +90,7 @@ const s = themedStyles(() => ({
   tab: { minHeight: 34, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md },
   tabText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
   head: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: space.sm },
-  value: { fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8, color: colors.text, fontVariant: ["tabular-nums"] },
+  value: { ...plate, fontSize: 54, lineHeight: 56, color: colors.text, fontVariant: ["tabular-nums"] },
   change: { fontSize: 15, fontWeight: "700", color: colors.textMuted, fontVariant: ["tabular-nums"] },
   foot: { flexDirection: "row", alignItems: "center", gap: space.md },
   next: { fontSize: 13, fontWeight: "700", color: colors.success },

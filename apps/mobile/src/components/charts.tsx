@@ -1,9 +1,11 @@
-/** Simple charts drawn with SVG, sized to their container. */
+/** Simple charts drawn with SVG, sized to their container. Each draws itself when it's scrolled into view. */
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Text } from "./Text";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
+import { inTurn, lineUpTo, settle } from "../lib/drawIn";
 import { colors, font } from "../theme";
+import { useDrawIn, useGlide } from "./useDrawIn";
 
 function useWidth() {
   const [width, setWidth] = useState(0);
@@ -15,9 +17,9 @@ function useWidth() {
 export function Ring({ value, max, size = 76, stroke = 8, label }: { value: number; max: number; size?: number; stroke?: number; label: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const done = Math.min(1, max > 0 ? value / max : 0);
+  const { ref, value: done } = useGlide(Math.min(1, max > 0 ? value / max : 0));
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <View ref={ref} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.border} strokeWidth={stroke} fill="none" />
         {done > 0 ? (
@@ -46,13 +48,18 @@ export function Donut({ parts, size = 132, stroke = 18 }: { parts: { value: numb
   const total = parts.reduce((n, p) => n + p.value, 0);
   const gap = parts.length > 1 ? 3 : 0;
   let from = 0;
+  const { ref, t } = useDrawIn(parts.map((p) => p.value).join());
+  const drawn = settle(t) * c;
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <View ref={ref} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
         {parts.map((p, i) => {
           const length = (p.value / total) * c;
           const start = from;
           from += length;
+          // One sweep around the ring, from part to part.
+          const shown = Math.min(Math.max(1, length - gap), drawn - start);
+          if (shown <= 0) return null;
           return (
             <Circle
               key={i}
@@ -62,14 +69,14 @@ export function Donut({ parts, size = 132, stroke = 18 }: { parts: { value: numb
               stroke={p.color}
               strokeWidth={stroke}
               fill="none"
-              strokeDasharray={`${Math.max(1, length - gap)} ${c}`}
+              strokeDasharray={`${shown} ${c}`}
               strokeDashoffset={-start}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
             />
           );
         })}
       </Svg>
-      <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: "800", color: colors.text }}>{total}</Text>
+      <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: "800", color: colors.text }}>{Math.round(total * settle(t))}</Text>
       <Text style={font.tiny}>sets</Text>
     </View>
   );
@@ -104,6 +111,7 @@ export function BarChart({
   start?: number;
 }) {
   const { width, onLayout } = useWidth();
+  const { ref, t } = useDrawIn(values.join());
   const max = Math.max(1, ...values);
   const gap = 8;
   const barWidth = values.length ? (width - gap * (values.length - 1)) / values.length : 0;
@@ -124,7 +132,7 @@ export function BarChart({
   };
   const week = (i: number) => (i === last ? "This week" : i === last - 1 ? "Last week" : `Week of ${labels[i]}`);
   return (
-    <View onLayout={onLayout}>
+    <View ref={ref} onLayout={onLayout}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: action ? 36 : undefined, marginBottom: 8 }}>
         <Text style={[font.small, { flexShrink: 1 }]}>
           {week(shown)}: {format(values[shown] ?? 0)}
@@ -135,7 +143,7 @@ export function BarChart({
         <View>
           <Svg width={width} height={height}>
             {values.map((v, i) => {
-              const h = Math.max(v > 0 ? 4 : 2, (v / max) * (height - 4));
+              const h = Math.max(v > 0 ? 4 : 2, (v / max) * (height - 4) * inTurn(t, i, values.length));
               return (
                 <Rect
                   key={i}
@@ -182,6 +190,7 @@ export function BarChart({
 /** A line with dots, oldest point on the left. */
 export function LineChart({ points, height = 140, format }: { points: number[]; height?: number; format: (n: number) => string }) {
   const { width, onLayout } = useWidth();
+  const { ref, t } = useDrawIn(points.join());
   if (points.length === 0) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -190,7 +199,7 @@ export function LineChart({ points, height = 140, format }: { points: number[]; 
   const x = (i: number) => (points.length === 1 ? width / 2 : pad + (i * (width - pad * 2)) / (points.length - 1));
   const y = (v: number) => pad + (1 - (v - min) / span) * (height - pad * 2);
   return (
-    <View onLayout={onLayout}>
+    <View ref={ref} onLayout={onLayout}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
         <Text style={font.tiny}>Low {format(min)}</Text>
         <Text style={font.tiny}>High {format(max)}</Text>
@@ -199,10 +208,12 @@ export function LineChart({ points, height = 140, format }: { points: number[]; 
         <Svg width={width} height={height}>
           <Line x1={0} x2={width} y1={y(max)} y2={y(max)} stroke={colors.border} strokeDasharray="4 4" />
           <Line x1={0} x2={width} y1={y(min)} y2={y(min)} stroke={colors.border} strokeDasharray="4 4" />
-          <Polyline points={points.map((p, i) => `${x(i)},${y(p)}`).join(" ")} fill="none" stroke={colors.accent} strokeWidth={2.5} />
-          {points.map((p, i) => (
-            <Circle key={i} cx={x(i)} cy={y(p)} r={i === points.length - 1 ? 5 : 3.5} fill={colors.accent} />
-          ))}
+          <Polyline points={lineUpTo(points.map((p, i) => [x(i), y(p)] as const), settle(t)).join(" ")} fill="none" stroke={colors.accent} strokeWidth={2.5} />
+          {points.map((p, i) => {
+            // Each point grows as the line reaches it.
+            const reached = Math.min(1, Math.max(0, settle(t) * (points.length - 1) - i + 1));
+            return reached > 0 ? <Circle key={i} cx={x(i)} cy={y(p)} r={(i === points.length - 1 ? 5 : 3.5) * reached} fill={colors.accent} /> : null;
+          })}
         </Svg>
       ) : (
         <View style={{ height }} />
@@ -214,24 +225,31 @@ export function LineChart({ points, height = 140, format }: { points: number[]; 
 /** A plain line with a dot on the latest point: green, or `plain` for numbers that aren't good or bad, like body weight. No axes: the number above it says the rest. */
 export function Sparkline({ points, height = 72, plain }: { points: number[]; height?: number; plain?: boolean }) {
   const { width, onLayout } = useWidth();
+  const { ref, t } = useDrawIn(points.join(), 1300);
   const min = Math.min(...points);
   const span = Math.max(...points) - min;
   const pad = 7;
   const x = (i: number) => pad + (i * (width - pad * 2)) / Math.max(1, points.length - 1);
   const y = (v: number) => (span === 0 ? height / 2 : pad + (1 - (v - min) / span) * (height - pad * 2));
+  // The point travels along the line, which grows behind it. Once there, a ring leaves it and fades.
+  const line = lineUpTo(points.map((p, i) => [x(i), y(p)] as const), settle(t / 0.8));
+  const [tipX, tipY] = line.at(-1)!;
+  const ring = Math.max(0, (t - 0.8) / 0.2);
+  const dot = plain ? colors.accent : colors.success;
   return (
-    <View onLayout={onLayout} style={{ height }}>
+    <View ref={ref} onLayout={onLayout} style={{ height }}>
       {width > 0 ? (
         <Svg width={width} height={height}>
           <Polyline
-            points={points.map((p, i) => `${x(i)},${y(p)}`).join(" ")}
+            points={line.join(" ")}
             fill="none"
             stroke={colors.accent}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-          <Circle cx={x(points.length - 1)} cy={y(points.at(-1)!)} r={6} fill={plain ? colors.accent : colors.success} />
+          {ring > 0 && ring < 1 ? <Circle cx={tipX} cy={tipY} r={6 + ring * 12} fill={dot} opacity={0.4 * (1 - ring)} /> : null}
+          <Circle cx={tipX} cy={tipY} r={6} fill={dot} />
         </Svg>
       ) : null}
     </View>

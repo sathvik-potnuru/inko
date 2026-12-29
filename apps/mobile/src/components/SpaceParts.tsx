@@ -1,7 +1,7 @@
 /** The parts Community and a space's page share: a member's workout, the feed, and the sharing switch. */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import type { MuscleGroup } from "@inko/shared";
 import { initials, timeAgo } from "../lib/community";
 import { exerciseById, MUSCLE_GROUPS } from "../lib/exercises";
@@ -13,6 +13,7 @@ import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 import { EquipmentBadge } from "./ExerciseDemo";
 import { SharedPhotos } from "./PostPhotos";
+import { Loader } from "./Loader";
 import { Text } from "./Text";
 import { confirm } from "../lib/platform";
 import { Button, Icon, IconButton, Toggle } from "./ui";
@@ -179,7 +180,7 @@ export function Board({ rows }: { rows: BoardRow[] }) {
 /** Loading, a problem, or the button for older workouts. */
 export function FeedEnd({ feed }: { feed: ReturnType<typeof useSpaceFeed> }) {
   if (feed.problem) return <Problem text={feed.problem} onRetry={feed.reload} />;
-  if (!feed.items) return <ActivityIndicator color={colors.accent} style={{ marginVertical: space.xl }} />;
+  if (!feed.items) return <Loader />;
   return feed.more ? <Button label={feed.loadingOlder ? "Loading…" : "Show older"} onPress={feed.older} disabled={feed.loadingOlder} /> : null;
 }
 

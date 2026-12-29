@@ -99,12 +99,12 @@ export default function WorkoutDetail() {
           <Cell wide={5}>
             <View>
               <View style={s.stats}>
-                <Stat label="Duration" value={formatDuration(workoutDurationSeconds(workout))} />
-                <Stat label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
+                <Stat live label="Duration" value={formatDuration(workoutDurationSeconds(workout))} />
+                <Stat live label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
               </View>
               <View style={[s.stats, { marginTop: space.sm }]}>
-                <Stat label="Sets" value={String(totalSets)} />
-                <Stat ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
+                <Stat live label="Sets" value={String(totalSets)} />
+                <Stat live ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
               </View>
 
               {goals ? (

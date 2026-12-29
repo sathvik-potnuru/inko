@@ -71,14 +71,14 @@ export default function Progress() {
         </Cell>
         <Cell wide={6}>
           <View style={[s.stats, app && { marginTop: space.sm }]}>
-            <Stat label="All workouts" value={String(workouts.length)} onPress={() => router.push("/history")} />
-            <Stat label="PRs, last 30 days" value={String(data.prsThisMonth)} accent onPress={() => router.push("/records")} />
+            <Stat live label="All workouts" value={String(workouts.length)} onPress={() => router.push("/history")} />
+            <Stat live label="PRs, last 30 days" value={String(data.prsThisMonth)} accent onPress={() => router.push("/records")} />
           </View>
         </Cell>
         <Cell wide={6}>
           <View style={[s.stats, app && { marginTop: space.sm }]}>
-            <Stat label="Workouts, last 30 days" value={String(data.workoutsThisMonth)} />
-            <Stat label="Average time" value={formatDuration(data.avgDuration)} />
+            <Stat live label="Workouts, last 30 days" value={String(data.workoutsThisMonth)} />
+            <Stat live label="Average time" value={formatDuration(data.avgDuration)} />
           </View>
         </Cell>
 

@@ -16,8 +16,10 @@ import { guideRef } from "../lib/guideTargets";
 import { suggestedNumbers } from "../lib/nextSet";
 import { buzz } from "../lib/platform";
 import type { PlannedSet, SetGoal, SetType, Unit, WorkoutSet } from "../lib/types";
-import { colors, radius, space, themedStyles } from "../theme";
+import { colors, plate, radius, space, themedStyles } from "../theme";
 import { closeKeypad, openKeypad, useKeypadEditing } from "./Keypad";
+import { platesFor } from "../lib/plates";
+import { SetPlates } from "./Barbell";
 import { Text } from "./Text";
 import { Icon } from "./ui";
 
@@ -220,6 +222,7 @@ export function SetRows(props: {
         const hint = hintFor(rows, i, previous);
         const result = goalResult(r as WorkoutSet);
         const optionsOpen = current && showOptions;
+        const loaded = workout && current && !r.done ? platesFor(exerciseId, read(r, "weight", unit) ?? read(hint, "weight", unit), unit) : null;
         return (
           <View key={i} style={[s.set, r.done && s.setDone]}>
             <View ref={workout && i === lastDone ? guideRef("doneSet") : workout && i === nextToDo ? guideRef("set") : undefined} style={s.row}>
@@ -270,6 +273,12 @@ export function SetRows(props: {
               </Text>
             ) : null}
             {workout && r.done && result?.met && current ? <Text style={[s.caption, { color: colors.success }]}>Goal reached</Text> : null}
+
+            {loaded ? (
+              <View style={s.plates}>
+                <SetPlates loaded={loaded} unit={unit} />
+              </View>
+            ) : null}
 
             {workout && current && !r.done ? (
               <View style={s.hints}>
@@ -364,22 +373,23 @@ const s = themedStyles(() => ({
     alignItems: "baseline",
     justifyContent: "center",
     gap: 5,
-    paddingTop: 11,
+    paddingTop: 10,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: "transparent",
   },
-  boxCurrent: { height: 64, paddingTop: 12, backgroundColor: colors.card },
+  boxCurrent: { height: 68, paddingTop: 9, backgroundColor: colors.card },
   /** In the routine editor, every number is there to be changed. */
   boxPlan: { backgroundColor: colors.cardRaised },
   boxEditing: { borderColor: colors.accent },
-  number: { fontSize: 19, lineHeight: 26, fontWeight: "700", color: colors.text, fontVariant: ["tabular-nums"] },
-  numberCurrent: { fontSize: 28, lineHeight: 36, fontWeight: "800", letterSpacing: -0.6 },
+  number: { ...plate, fontSize: 30, lineHeight: 32, color: colors.text, fontVariant: ["tabular-nums"] },
+  numberCurrent: { fontSize: 48, lineHeight: 50 },
   unit: { fontSize: 13, color: colors.textMuted },
   tick: { width: 48, height: 48, marginRight: 4, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   tickCurrent: { backgroundColor: colors.accent },
   tickDone: { backgroundColor: colors.success },
   caption: { marginLeft: 44, marginBottom: 6, fontSize: 13, fontWeight: "600" },
+  plates: { marginLeft: 44, marginTop: 6, marginBottom: -4 },
   hints: { flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: 4, marginLeft: 44, paddingVertical: space.sm },
   hint: { fontSize: 13, color: colors.textMuted },
   hintStrong: { fontSize: 13, fontWeight: "700", color: colors.accent },

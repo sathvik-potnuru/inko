@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { MuscleGroup } from "@inko/shared";
 import { exerciseById, exerciseKind, MUSCLE_GROUPS, MUSCLE_LABEL } from "../lib/exercises";
 import { formatDate, formatDuration, formatRelativeDay, formatSeconds, formatThousands, formatVolume, formatWeight, toDisplayWeight } from "../lib/format";
+import { inTurn } from "../lib/drawIn";
 import { workoutGoals } from "../lib/goals";
 import {
   exerciseTrend,
@@ -26,6 +27,7 @@ import { EquipmentBadge } from "./ExerciseDemo";
 import { MonthCalendar } from "./MonthCalendar";
 import { Text } from "./Text";
 import { Button, Icon } from "./ui";
+import { useDrawIn } from "./useDrawIn";
 
 /**
  * Eight weeks as bars, with a way to that week's workouts.
@@ -85,7 +87,10 @@ export function TrainingCalendar() {
 export function MuscleBars({ sets }: { sets: Record<MuscleGroup, number> }) {
   const router = useRouter();
   const most = Math.max(1, ...Object.values(sets));
-  return MUSCLE_GROUPS.map((m) => (
+  const { ref, t } = useDrawIn(Object.values(sets).join());
+  return (
+    <View ref={ref}>
+      {MUSCLE_GROUPS.map((m, i) => (
     <Pressable
       key={m}
       accessibilityRole="button"
@@ -95,12 +100,14 @@ export function MuscleBars({ sets }: { sets: Record<MuscleGroup, number> }) {
     >
       <Text style={[font.small, { width: 80, color: colors.text }]}>{MUSCLE_LABEL[m]}</Text>
       <View style={s.track}>
-        <View style={[s.fill, { width: `${(sets[m] / most) * 100}%`, backgroundColor: muscleColors[m] }]} />
+        <View style={[s.fill, { width: `${(sets[m] / most) * 100 * inTurn(t, i, MUSCLE_GROUPS.length)}%`, backgroundColor: muscleColors[m] }]} />
       </View>
       <Text style={[font.small, font.number, { width: 32, textAlign: "right" }]}>{sets[m]}</Text>
       <Icon name="chevron-forward" size={14} color={colors.textMuted} />
     </Pressable>
-  ));
+      ))}
+    </View>
+  );
 }
 
 const TREND_NAME = { weight_reps: "Est. max", reps: "Most reps", duration: "Longest" } as const;

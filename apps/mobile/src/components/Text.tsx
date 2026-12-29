@@ -6,8 +6,8 @@
  */
 import { createContext, useContext, type ReactNode } from "react";
 import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from "react-native";
-import { fontOf, INKO_LETTERING, sized, weightFor, type FontId, type Lettering } from "../lib/lettering";
-import { face } from "./fonts";
+import { fontOf, INKO_LETTERING, PLATE, PLATE_FALLBACK, sized, usesPlate, weightFor, type FontId, type Lettering } from "../lib/lettering";
+import { face, PLATE_FACE } from "./fonts";
 
 let current: Lettering = INKO_LETTERING;
 
@@ -32,6 +32,14 @@ const unmeasured = (flat: TextStyle) => (flat.fontSize !== undefined && !(Number
 
 const wordsIn = (children: ReactNode) => [children].flat().filter((c) => typeof c === "string").join(" ");
 
+/** Works out a style that asks for the plate lettering: that font, or the usual one at a size that fits in the same place. */
+function lettered(asked: TextStyle, words: string, font?: FontId): { flat: TextStyle; plate: boolean } {
+  if (asked.fontFamily !== PLATE) return { flat: asked, plate: false };
+  const { fontFamily: _, ...flat } = asked;
+  if (usesPlate(words, font ?? current.font)) return { flat, plate: true };
+  return { flat: { ...flat, ...(flat.fontSize ? { fontSize: flat.fontSize * PLATE_FALLBACK } : null) }, plate: false };
+}
+
 // Text inside Text inherits its parent's font unless it sets its own weight.
 const Nested = createContext(false);
 
@@ -42,12 +50,12 @@ const Nested = createContext(false);
  */
 export function Text({ style, font, brand, steady, ...rest }: TextProps & { font?: FontId; brand?: boolean; steady?: boolean }) {
   const nested = useContext(Nested);
-  const flat = StyleSheet.flatten(style) ?? {};
+  const { flat, plate } = lettered(StyleSheet.flatten(style) ?? {}, wordsIn(rest.children), font);
   // The phone's own font size setting mustn't change these either: the logo is placed by its measurements.
   if (brand) return <RNText {...rest} allowFontScaling={false} style={[flat, face("noto", weightFor(flat.fontWeight, "normal")), unmeasured(flat)]} />;
   const words = wordsIn(rest.children);
   const own = flat.fontWeight != null || !nested || fontOf(words, "inter") !== "inter";
-  const text = <RNText {...rest} allowFontScaling={!steady} style={[flat, !steady && sizes(flat, nested ? undefined : 14), own && faceFor(flat.fontWeight, words, font), unmeasured(flat)]} />;
+  const text = <RNText {...rest} allowFontScaling={!steady} style={[flat, !steady && sizes(flat, nested ? undefined : 14), plate ? PLATE_FACE : own && faceFor(flat.fontWeight, words, font), unmeasured(flat)]} />;
   return nested ? text : <Nested.Provider value={true}>{text}</Nested.Provider>;
 }
 

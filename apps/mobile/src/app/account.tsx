@@ -171,7 +171,7 @@ function AccountForm() {
 }
 
 const s = themedStyles(() => ({
-  title: { ...font.title, fontSize: 28, lineHeight: 38 },
+  title: { ...font.title, fontSize: 48, lineHeight: 50 },
   body: { ...font.small, fontSize: 15, lineHeight: 24 },
   wrong: { borderColor: colors.danger },
   label: { color: colors.text, fontSize: 15, fontWeight: "600", marginTop: space.lg, marginBottom: space.sm },

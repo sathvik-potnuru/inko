@@ -4,7 +4,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { exerciseById } from "../lib/exercises";
 import { communityFeed, initials, timeAgo, type FeedPost } from "../lib/community";
 import { useDemo } from "../lib/demoMode";
@@ -13,6 +13,7 @@ import { formatDuration, formatVolume } from "../lib/format";
 import { KIND, loadSpaces, spacesAvailable, useSpaces, type Space } from "../lib/spaces";
 import { useStore } from "../store";
 import { colors, muscleColors, radius, space, themedStyles } from "../theme";
+import { Loader } from "./Loader";
 import { Text } from "./Text";
 import { confirm } from "../lib/platform";
 import { workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../lib/stats";
@@ -56,7 +57,7 @@ function RealFeed() {
 
   return (
     <View>
-      {waiting && !problem ? <ActivityIndicator color={colors.accent} style={{ marginVertical: space.xl }} /> : null}
+      {waiting && !problem ? <Loader /> : null}
       <FriendRequests />
       {waiting ? null : <Spaces list={mine} />}
       {waiting ? (

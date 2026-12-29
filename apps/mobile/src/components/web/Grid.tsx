@@ -54,7 +54,7 @@ export function Section({
   return (
     <View style={[s.panel, fill && { flexGrow: 1 }]}>
       <View style={s.head}>
-        <Text style={[font.heading, { flexShrink: 1 }]} accessibilityRole="header">
+        <Text style={[font.section, { flexShrink: 1 }]} accessibilityRole="header">
           {title}
         </Text>
         {right}

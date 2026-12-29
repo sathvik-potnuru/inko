@@ -5,7 +5,7 @@ import { AppState, Linking, Pressable, View } from "react-native";
 import { askToNotify, mayNotify } from "../lib/notifications";
 import { EARLIEST, formatTime, LATEST, TIME_STEP, type Reminders } from "../lib/reminders";
 import { useStore } from "../store";
-import { colors, font, space, themedStyles } from "../theme";
+import { colors, font, plate, space, themedStyles } from "../theme";
 import { PinCard } from "./PinBoard";
 import { Text } from "./Text";
 import { Button, Icon, Toggle } from "./ui";
@@ -110,6 +110,6 @@ const s = themedStyles(() => ({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   day: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
   letter: { color: colors.textMuted, fontSize: 15, fontWeight: "700" },
-  time: { color: colors.text, fontSize: 28, lineHeight: 38, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  time: { color: colors.text, ...plate, fontSize: 44, lineHeight: 46, fontVariant: ["tabular-nums"] },
   step: { width: 64, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
 }));
