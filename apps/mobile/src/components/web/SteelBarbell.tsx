@@ -18,14 +18,8 @@ interface Plate {
   ring?: boolean;
 }
 
-/** Leaves the middle free for the phone in front of it. */
-const BEHIND_PHONE: readonly Plate[] = [
-  { width: 21, height: 150, of: "rubber", ring: true },
-  { width: 18, height: 150, of: "rubber" },
-  { width: 12, height: 112, of: "bronze" },
-];
 /** One pair for each step of "How a set gets logged". */
-const FIVE: readonly Plate[] = [
+const PLATES: readonly Plate[] = [
   { width: 21, height: 150, of: "rubber", ring: true },
   { width: 19, height: 150, of: "rubber" },
   { width: 15, height: 122, of: "bronze" },
@@ -107,14 +101,15 @@ export function useBarBend(ref: RefObject<HTMLElement | null>, pairs: number): (
 
 export const plateName = (i: number, side: number) => `${side < 0 ? "left" : "right"}${i}`;
 
-/** @param set "phone" for the one behind the phone, "steps" for five pairs that can be moved one by one */
-export function SteelBarbell({ set }: { set: "phone" | "steps" }) {
+/** How far from the middle the collars are. */
+const COLLAR = 88;
+
+/** Five pairs of plates that can be moved one by one. */
+export function SteelBarbell() {
   const id = `b${useId().replace(/\W/g, "")}`;
-  const plates = set === "phone" ? BEHIND_PHONE : FIVE;
-  const collar = set === "phone" ? 122 : 88;
-  const starts = plates.map((_, i) => collar + 6 + plates.slice(0, i).reduce((sum, p) => sum + p.width + GAP, 0));
-  const end = starts[plates.length - 1]! + plates[plates.length - 1]!.width;
-  const straight = barShape(CENTRE, Y, collar, 0).shaft;
+  const starts = PLATES.map((_, i) => COLLAR + 6 + PLATES.slice(0, i).reduce((sum, p) => sum + p.width + GAP, 0));
+  const end = starts[PLATES.length - 1]! + PLATES[PLATES.length - 1]!.width;
+  const straight = barShape(CENTRE, Y, COLLAR, 0).shaft;
   // Light comes from the left and above, as in the video.
   const across = (name: string, [high, mid, low]: readonly string[]) => (
     <linearGradient id={`${id}${name}`}>
@@ -136,14 +131,14 @@ export function SteelBarbell({ set }: { set: "phone" | "steps" }) {
     <rect x={side < 0 ? CENTRE - from - width : CENTRE + from} y={Y - height / 2} width={width} height={height} rx={rx} fill={`url(#${id}${fill})`} />
   );
   return (
-    <svg className={styles.steelBarbell} viewBox="0 0 390 160" aria-hidden="true" {...barData(CENTRE, Y, collar)}>
+    <svg className={styles.steelBarbell} viewBox="0 0 390 160" aria-hidden="true" {...barData(CENTRE, Y, COLLAR)}>
       <defs>
         {across("rubber", art.rubber)}
         {across("bronze", art.bronze)}
         {across("iron", art.iron)}
         {down("steel", art.steel)}
         {/* Keeps the knurling to two places, whatever the bar's shape. */}
-        <linearGradient id={`${id}knurl`} gradientUnits="userSpaceOnUse" x1={CENTRE - collar} x2={CENTRE + collar} y1="0" y2="0">
+        <linearGradient id={`${id}knurl`} gradientUnits="userSpaceOnUse" x1={CENTRE - COLLAR} x2={CENTRE + COLLAR} y1="0" y2="0">
           {KNURL.map(([at, on], i) => (
             <stop key={i} offset={at} stopColor={art.dark} stopOpacity={on} />
           ))}
@@ -159,13 +154,13 @@ export function SteelBarbell({ set }: { set: "phone" | "steps" }) {
         <path data-shaft d={straight} stroke={art.steel[2]} strokeWidth={2.4} transform="translate(0 2.3)" />
         <path data-shaft d={straight} stroke={art.steel[0]} strokeWidth={1.6} transform="translate(0 -1.6)" />
         {/* The rough part for the hands. */}
-        <path data-shaft d={straight} pathLength={100} stroke={`url(#${id}knurl)`} strokeOpacity={0.45} strokeWidth={7} strokeDasharray={`${90 / collar / 2} ${150 / collar / 2}`} />
+        <path data-shaft d={straight} pathLength={100} stroke={`url(#${id}knurl)`} strokeOpacity={0.45} strokeWidth={7} strokeDasharray={`${90 / COLLAR / 2} ${150 / COLLAR / 2}`} />
       </g>
       {[-1, 1].map((side) => (
         <g key={side} data-sleeve={side}>
-          {rect(side, collar, end - collar + 10, 11, "steel")}
-          {rect(side, collar, 5, 25, "steel", 1.5)}
-          {plates.map((p, i) => (
+          {rect(side, COLLAR, end - COLLAR + 10, 11, "steel")}
+          {rect(side, COLLAR, 5, 25, "steel", 1.5)}
+          {PLATES.map((p, i) => (
             <g key={i} data-plate={plateName(i, side)}>
               {rect(side, starts[i]!, p.width, p.height, p.of, 4)}
               {p.ring ? <rect x={side < 0 ? CENTRE - starts[i]! - 11 : CENTRE + starts[i]! + 6} y={Y - p.height / 2} width={5} height={p.height} fill={darkColors.accent} /> : null}
@@ -186,7 +181,7 @@ export function SteelLine() {
 }
 
 /** How far the plates hang below a straight bar at full bend, as a share of the drawing's height. */
-export const HANG = (Math.tan(FULL_BEND) * (88 / 2 + 45)) / (2 * Y);
+export const HANG = (Math.tan(FULL_BEND) * (COLLAR / 2 + 45)) / (2 * Y);
 
 /**
  * The end of the page: the loaded bar comes off the floor as the last words arrive. As in a real
@@ -207,7 +202,7 @@ export function LastBar() {
   return (
     <div ref={box} className={styles.lastBar}>
       <div ref={bar}>
-        <SteelBarbell set="steps" />
+        <SteelBarbell />
       </div>
     </div>
   );

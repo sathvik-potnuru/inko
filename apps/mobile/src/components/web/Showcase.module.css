@@ -1494,7 +1494,7 @@
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* Narrow windows: the phone and the barbell above, the words below them */
+/* Narrow windows: the set above, the words below it */
 
 @media (max-width: 959px) {
   /* Calmer than the laptop's: one weight lighter, so large words don't shout on a small screen. */
@@ -1520,7 +1520,7 @@
   /* The whole barbell, a little wider than the window, fading into the page on every side. */
   .heroPicture {
     flex: none;
-    height: min(34dvh, 78vw);
+    height: min(26dvh, 78vw);
     margin: 0 calc(-1 * var(--gutter)) 8px;
     -webkit-mask-image: linear-gradient(to bottom, transparent, black 30%, black 62%, transparent);
     mask-image: linear-gradient(to bottom, transparent, black 30%, black 62%, transparent);
@@ -1528,6 +1528,10 @@
 
   .voice {
     margin-bottom: 28px;
+  }
+
+  .title {
+    text-wrap: balance;
   }
 
   .said {
@@ -1560,69 +1564,135 @@
     background: none;
   }
 
-  .stage[data-opening="yes"] .phoneSide {
-    visibility: hidden;
+  .features {
+    /* Where the chapter's words stay. The set is just above them, and the longest words still fit. */
+    --words: min(60dvh, 100dvh - 236px);
+    position: relative;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
   }
 
-  .phoneSide {
-    top: 16px;
-    bottom: auto;
-    left: 0;
-    right: 0;
+  .setStage {
+    position: sticky;
+    top: 64px;
+    height: calc(100dvh - 64px);
+    padding: 0 var(--gutter);
+    overflow: hidden;
   }
 
-  /* The barbell behind the phone. Its middle is at the height of the lifter's hands. */
-  .gear {
-    position: absolute;
-    z-index: 1;
-    inset: 16px 0 0;
-    pointer-events: none;
-    transition: opacity 240ms ease;
-  }
-
-  .stage[data-opening="yes"] .gear {
-    opacity: 0;
-  }
-
-  .gearBar {
-    width: 100%;
-    max-width: 560px;
-    /* Half of its own height, so overhead stays inside the window. */
-    margin: 0 auto;
-    padding: 0;
-  }
-
-  .repBar {
-    position: absolute;
-    left: 50%;
+  /* Ends just above the words, whatever is on it. */
+  .board {
     display: flex;
-    gap: 5px;
-    transform: translateX(-50%);
-    transition: opacity 240ms ease;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 14px;
+    height: calc(var(--words) - 64px - 40px);
+    max-width: 440px;
+    margin: 0 auto;
+    animation: boardIn 260ms ease both;
   }
 
-  .repBar span {
+  .boardName {
+    margin: 0;
+    font-family: var(--body-strong);
+    font-size: 17px;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  /* Far enough apart that 65 and 5 never read as 655. */
+  .boardNumbers {
+    display: flex;
+    gap: min(15vw, 72px);
+  }
+
+  .boardTotals {
+    gap: min(7vw, 40px);
+  }
+
+  .big {
+    font-family: var(--display);
+    font-size: min(34vw, 17dvh, 150px);
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    transition: color 260ms ease;
+  }
+
+  .boardTotals .big {
+    font-size: min(21vw, 15dvh, 100px);
+  }
+
+  .big small {
+    display: block;
+    margin-top: 10px;
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+
+  /* The weight is only planned until the set is said. */
+  .big[data-waiting] {
+    color: var(--quiet);
+  }
+
+  .big[data-changed] {
+    color: var(--accent);
+  }
+
+  .boardNote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--muted);
+  }
+
+  .boardOpen {
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--faint);
+    border-radius: 999px;
+  }
+
+  .boardWeeks {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: min(24dvh, 190px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* The weeks grow one after another. */
+  .boardWeeks i {
     flex: 1;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--line);
-    transition: background-color 160ms ease, opacity 240ms ease;
+    border-radius: 4px 4px 0 0;
+    background: var(--quiet);
+    transform: scaleY(clamp(0, var(--grow, 1) * 10 - var(--i), 1));
+    transform-origin: bottom;
   }
 
-  .repBar span[data-on="yes"] {
+  .boardWeeks i:last-child {
     background: var(--accent);
   }
 
-  .repBar span[data-extra="yes"] {
-    opacity: 0;
+  .chapterText {
+    top: var(--words);
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
   }
 
-  .chapterText {
-    top: calc(min(58dvh, 100dvh - 290px, 138.5vw) + 64px + 68px);
-    width: 100%;
-    max-width: 480px;
-    margin: 0 auto;
-    text-align: center;
+  /* The first words come in with the set, so they start as far below it as they stay. */
+  .chapterLong {
+    box-sizing: border-box;
+    padding-top: calc(var(--words) - 64px);
   }
 
   .chapterText .bigTitle {
@@ -1637,10 +1707,10 @@
 
   .chapterText .body {
     max-width: 30em;
-    margin: 0 auto;
+    margin: 0;
     font-size: 16px;
     line-height: 1.5;
-    text-wrap: balance;
+    text-wrap: pretty;
   }
 
   .steelLine {
@@ -1727,6 +1797,12 @@
   }
 }
 
+@keyframes boardIn {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 720px) {
   .navLink {
     display: none;
@@ -1778,6 +1854,7 @@
 
   .feedLineIn,
   .memberOn .avatar,
+  .board,
   .liveDot,
   .wave span {
     animation: none !important;

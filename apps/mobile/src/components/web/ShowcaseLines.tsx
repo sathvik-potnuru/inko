@@ -96,7 +96,7 @@ export function LoadedBar({ title, steps, wide }: { wide: boolean; title: string
               ))}
             </svg>
           ) : (
-            <SteelBarbell set="steps" />
+            <SteelBarbell />
           )}
         </div>
         <ol ref={list} className={styles.barSteps}>

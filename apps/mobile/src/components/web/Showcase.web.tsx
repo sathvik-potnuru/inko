@@ -1,8 +1,9 @@
 /**
  * The website's showcase page (`/about`), for visitors who haven't started yet.
  * It tells the story of one set. While the opening and five chapters scroll, a
- * phone with the real demo stays in view and plays each step, beside a lifter the
- * scroll moves (`ShowcaseStage.tsx`). Below it are the other features, joined by a
+ * phone with the real demo stays in view and plays each step, beside a barbell the
+ * scroll lifts (`ShowcaseStage.tsx`). A narrow window has only the set
+ * itself, large (`ShowcaseSet.tsx`). Below it are the other features, joined by a
  * line that draws gym equipment (`ShowcaseLines.tsx`).
  *
  * Everything that moves with the scroll also moves back (`scrub.tsx`).
@@ -28,8 +29,10 @@ import { useStore } from "../../store";
 import { darkColors, darkMuscles, equipmentArt } from "../../theme";
 import styles from "./Showcase.module.css";
 import { GymLine, LoadedBar } from "./ShowcaseLines";
+import { SetStage } from "./ShowcaseSet";
 import { Stage, usePhone, usePlay } from "./ShowcaseStage";
 import { LastBar, SteelLine } from "./SteelBarbell";
+import { Tick } from "./Tick";
 import { ScrubArea, useScrub, useScrubStyle } from "./scrub";
 
 const shown = {
@@ -54,7 +57,7 @@ const shown = {
   "--iron-low": equipmentArt.iron[2],
 } as CSSProperties;
 
-/** From this width the phone can be used, beside the words. Below it, it only plays. */
+/** From this width there's a phone to use beside the words. Below it, the visitor is probably holding one. */
 const SIDE_BY_SIDE = "(min-width: 960px)";
 
 // ---------------------------------------------------------------------------------------------
@@ -65,7 +68,7 @@ export function Showcase() {
   const started = useStore((st) => st.profile.name.length > 0);
   const wide = useMedia(SIDE_BY_SIDE);
   const still = useMedia("(prefers-reduced-motion: reduce)");
-  const phone = usePhone();
+  const phone = usePhone(wide);
   const [step, setStep] = useState<PlayStep>("home");
   const scroller = useRef<HTMLDivElement>(null);
   const show = useRef<HTMLDivElement>(null);
@@ -101,10 +104,12 @@ export function Showcase() {
       <ScrubArea root={scroller} still={still}>
         <main className={styles.main}>
           <div ref={show} className={styles.show}>
-            <Stage phone={phone} show={show} wide={wide} opening={step === "home"} onStep={setStep} />
+            {wide ? <Stage phone={phone} show={show} opening={step === "home"} onStep={setStep} /> : null}
             <div className={styles.words}>
               <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onWatch={() => goTo("features")} />
-              <div id="features">
+              <div id="features" className={styles.features}>
+                {/* Below the opening, not over it, so the two can never overlap. */}
+                {wide ? null : <SetStage show={show} step={step} onStep={setStep} />}
                 {STORY.map((c) => (
                   <Chapter key={c.title} {...c} />
                 ))}
@@ -348,15 +353,6 @@ function Hero({ still, wide, startLabel, onStart, onWatch }: { still: boolean; w
         </button>
       </div>
     </section>
-  );
-}
-
-function Tick() {
-  return (
-    <svg className={styles.tick} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="10" />
-      <path d="M5.8 10.4l2.7 2.7 5.7-6" />
-    </svg>
   );
 }
 
