@@ -51,7 +51,7 @@ export function PinBoard({ pins, scrolls = false, most = 4 }: { pins: Pin[]; scr
   const zoom = !wide ? 1 : less.size === size ? less.zoom : zoomFor(outside, below);
   const width = outside / zoom;
   const room = below / zoom;
-  const columns = layout !== "wide" ? 2 : width >= 1000 ? Math.min(4, most) : 3;
+  const columns = layout !== "wide" ? 2 : Math.min(most, width >= 1000 ? 4 : 3);
   const [over, setOver] = useState<string | null>(null);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const column = (width - gap * (columns - 1)) / columns;
@@ -105,7 +105,7 @@ export function PinBoard({ pins, scrolls = false, most = 4 }: { pins: Pin[]; scr
                       setHeights((old) => (old[p.id] === h ? old : { ...old, [p.id]: h }));
                     }}
                   >
-                    <Spare.Provider value={layout === "wide" && !p.picture ? places[i]!.height - cards[i]!.height : 0}>{p.view}</Spare.Provider>
+                    <Spare.Provider value={wide && !p.picture ? places[i]!.height - cards[i]!.height : 0}>{p.view}</Spare.Provider>
                   </View>
                 ) : null}
               </Card>

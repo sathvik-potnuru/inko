@@ -107,7 +107,7 @@ centred. Under 768 px it becomes the app version.
 - **Plan**: one dashed card to drop or choose a file, with one simple line drawing, then a pinboard that scrolls (`PinBoard scrolls`) with ready-made weeks as posters, each a button with its own figure that moves when pointed at. Then check it (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
-- **Progress**: "How you're doing" and "Ask Inko about your training" (side by side on wide), then one large chart, then plain rows. **Me**: the pinboard (section 7), two columns; the profile, injuries, account and data cards take the full width.
+- **Progress**: "How you're doing" and "Ask Inko about your training" (side by side on wide), then one large chart, then plain rows. **Me**: the same sections and menu as on the website (section 7), two columns; the profile, story, injuries, exercise picture, reminders, account and data cards take the full width.
 
 ## 5. The gym floor (Train)
 
@@ -172,8 +172,8 @@ light or dark, account. Each page keeps its own title below it.
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
-  Me: a pinboard (`components/PinBoard.tsx`): cards of different heights, each placed under the shortest column, then stretched so all columns end on one line. On wide that line is the bottom of the window: pictures take most of the extra height, and controls sit in the middle of theirs. Me uses the full width, and on screens larger than a laptop the whole board is enlarged (`zoomFor`), up to 1.5 times. Four columns on wide (three when tight), two below.
-  On wide it must fit a 1366 × 768 window without scrolling: titles sit beside their icons, tall cards go first, and the exercise picture shows only on taller windows.
+  Me: titled sections (You, Training, Voice, Display, Account), each with its own small pinboard (`PinBoard scrolls most={2}`): two cards per row at every width, stretched so both columns end on one line. The page scrolls and is as wide as the others.
+  The section names stay at the top as a menu (`components/SectionMenu.tsx`); the one being read is underlined. Every card belongs to a section in `SECTIONS`. Show one topic at a time: don't go back to one board with everything in view.
   One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an ivory plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
   exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.
 - Cards are allowed here because a wide screen shows many things at once. Still never a card in a card.
