@@ -1,7 +1,7 @@
 import { useFonts } from "expo-font";
 import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AskHost } from "../components/AskInko";
@@ -15,10 +15,20 @@ import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
+import { BEFORE_PAGES, INSIDE_PAGES, isIn, OPEN_PAGES } from "../lib/routes";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
 import type { FontId } from "../lib/lettering";
 import { colors, font, MAX_WIDTH, setTheme, themedStyles } from "../theme";
+
+/** How some pages open. The others slide in from the side. */
+const PAGE_OPTIONS: Record<string, ComponentProps<typeof Stack.Screen>["options"]> = {
+  welcome: { gestureEnabled: false, animation: "fade" },
+  account: { animation: "slide_from_bottom" },
+  workout: { animation: "slide_from_bottom", gestureEnabled: true },
+  exercises: { animation: "slide_from_bottom" },
+};
+const page = (name: string) => <Stack.Screen key={name} name={name} options={PAGE_OPTIONS[name]} />;
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
@@ -29,6 +39,7 @@ export default function RootLayout() {
   const scheme = choice === "auto" ? phone : choice;
   const look = useStore((st) => st.looks[scheme]);
   const lettering = useStore((st) => st.lettering);
+  const inside = useStore((st) => isIn(st.profile));
   // The font being drawn. A new one takes over once its files are here, so words never jump through a wrong font.
   const [ready, setReady] = useState<FontId | null>(null);
   const shown = { ...lettering, font: ready ?? "noto" };
@@ -93,11 +104,14 @@ export default function RootLayout() {
         <DemoFrame>
           <Shell>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
-              <Stack.Screen name="account" options={{ animation: "slide_from_bottom" }} />
-              <Stack.Screen name="workout" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
-              <Stack.Screen name="exercises" options={{ animation: "slide_from_bottom" }} />
+              {/* When someone comes in or logs out, the guards swap by themselves, so no page has to redirect. */}
+              <Stack.Protected guard={inside} redirectTo="welcome">
+                {INSIDE_PAGES.map(page)}
+              </Stack.Protected>
+              <Stack.Protected guard={!inside} redirectTo="(tabs)">
+                {BEFORE_PAGES.map(page)}
+              </Stack.Protected>
+              {OPEN_PAGES.map(page)}
             </Stack>
           </Shell>
         </DemoFrame>
