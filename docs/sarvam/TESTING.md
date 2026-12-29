@@ -126,6 +126,8 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | A tab that waited while another tab changed account would have sent the last person's changes with the next person's login (found by a test) | It stops and loads again. The database also refuses anything the last person's tab still tries to save |
 | Tests with two "tabs" passed although both shared the same code, because `vi.resetModules()` keeps mocked files | The files are mocked again for each tab, and a test checks that they're separate |
 | 14 database tests failed while the website was being built at the same time | The computer was busy. Alone, all 553 passed |
+| Jumping from a chapter of the About page straight to the top left its phone on the wrong screen | The page counts the chapters passed from their positions, not from which ones came into view |
+| At 1024 px the About page's barbell went under the phone | Its width is worked out from the phone's real size |
 
 ### Login and protecting our Sarvam credits
 
