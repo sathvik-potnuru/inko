@@ -423,7 +423,7 @@ the token check and limits.** The app works without voice; it just has no mic bu
   forgets their password can't get back in.
 - **Emails aren't confirmed yet,** so someone could sign up with an address that isn't
   theirs.
-- Data downloaded at sign in only in this plan. Devices now keep up with each other: see decision 55 in CONTEXT.md.
+- Data downloaded at sign in only in this plan. Devices now keep up with each other: see decision 59 in CONTEXT.md.
 - When a guest signs in to an existing account, the guest's old copy stays in Supabase,
   where nobody can reach it.
 - After "Delete my account", a token that was already given out works on the voice server
