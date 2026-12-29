@@ -15,6 +15,8 @@ import { Donut, Ring } from "../charts";
 import { ExerciseTrend } from "../ExerciseTrend";
 import { InkoIntro } from "../InkoIntro";
 import { PrList, TrainingCalendar, VolumeBars } from "../ProgressParts";
+import { ChalkLine, PlateLines } from "../Chalk";
+import { PreviousWorkouts } from "../PreviousWorkouts";
 import { Text } from "../Text";
 import { Button, Icon, Screen } from "../ui";
 import { Cell, Grid, Section } from "./Grid";
@@ -139,11 +141,16 @@ export function HomePage() {
         </Cell>
 
         <Cell wide={6} medium={6}>
+          <Section title="Previous workouts" right={workouts.length ? <Button small variant="ghost" label="See all" onPress={() => router.push("/history")} /> : undefined}>
+            {workouts.length ? <PreviousWorkouts /> : <Text style={font.small}>Finish a workout and its lifts show up here.</Text>}
+          </Section>
+        </Cell>
+        <Cell wide={6} medium={6}>
           <Section title="Recent PRs">
             <PrList prs={data.prs} />
           </Section>
         </Cell>
-        <Cell wide={6} medium={6}>
+        <Cell wide={12}>
           <Section title="Calendar">
             <TrainingCalendar trained={data.trained} />
           </Section>
@@ -172,13 +179,17 @@ function Hero({ prsThisWeek }: { prsThisWeek: number }) {
   ];
   return (
     <View style={[s.hero, beside && { flexDirection: "row-reverse", alignItems: "center" }]}>
+      <PlateLines color={scene.ball} opacity={0.14} size={beside ? 420 : 240} />
       <View style={beside ? { flex: 1, maxWidth: 560 } : { width: "100%" }}>
         <InkoIntro stay />
       </View>
       <View style={[s.heroText, beside && { flex: 1 }]}>
-        <Text style={s.hello} accessibilityRole="header">
-          {greeting(new Date().getHours())}, {profile.name}
-        </Text>
+        <View style={{ gap: space.xs }}>
+          <Text style={s.hello} accessibilityRole="header">
+            {greeting(new Date().getHours())}, {profile.name}
+          </Text>
+          <ChalkLine width={230} color={scene.ball} />
+        </View>
         <View style={{ gap: space.xs }}>
           <Text style={s.numberLabel}>This week</Text>
           <View style={s.numbers}>
@@ -227,7 +238,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: scene.ball,
   },
   startText: { flexShrink: 1, color: scene.bg, fontSize: 16, fontWeight: "700" },
@@ -237,7 +248,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: scene.line,
   },

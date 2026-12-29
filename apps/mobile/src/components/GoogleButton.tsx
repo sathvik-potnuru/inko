@@ -105,7 +105,7 @@ const s = themedStyles(() => ({
     justifyContent: "center",
     gap: space.md,
     minHeight: 50,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: space.lg,
   },

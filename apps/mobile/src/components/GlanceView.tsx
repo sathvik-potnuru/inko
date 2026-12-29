@@ -1,5 +1,5 @@
 /**
- * The exercise while hands-free is on, large enough to read from the bench: the
+ * The large view in hands-free, opened with a button. Large enough to read from the bench: the
  * figure, which set it is, and its numbers. While resting, the time left takes
  * their place. The sets themselves are one tap away.
  */

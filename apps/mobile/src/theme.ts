@@ -69,7 +69,7 @@ export const MAX_WIDTH = 440;
 export const MAX_PAGE = 1440;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+export const radius = { sm: 5, md: 8, lg: 10, pill: 999 } as const;
 
 export const font = themedStyles(() => ({
   title: { fontSize: 22, fontWeight: "800", color: colors.text, letterSpacing: -0.3 },

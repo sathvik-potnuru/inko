@@ -13,8 +13,9 @@ import { Guide } from "../components/Guide";
 import { loadFont, startFonts } from "../components/fonts";
 import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
+import { ViewSwitch } from "../components/web/ViewSwitch";
 import { start } from "../lib/demo";
-import { useLayout, usesWholeWindow } from "../lib/layout";
+import { hasMenu, useLayout, usesWholeWindow } from "../lib/layout";
 import { startReminders } from "../lib/notifications";
 import { BEFORE_PAGES, INSIDE_PAGES, isIn, OPEN_PAGES } from "../lib/routes";
 import { startSync } from "../lib/sync";
@@ -130,10 +131,18 @@ export default function RootLayout() {
 
 /** Keeps the installed app at phone width. The website uses the whole window. */
 function PhoneFrame({ children }: { children: ReactNode }) {
-  const whole = usesWholeWindow(useLayout(), usePathname());
+  const layout = useLayout();
+  const path = usePathname();
+  const whole = usesWholeWindow(layout, path);
   return (
     <GestureHandlerRootView style={s.outer}>
       <View style={[s.inner, whole && s.whole]}>{children}</View>
+      {/* The website's top bar has it too, but the phone app and the sign-in pages have no such bar. */}
+      {Platform.OS === "web" && !hasMenu(layout, path) ? (
+        <View style={s.view}>
+          <ViewSwitch />
+        </View>
+      ) : null}
     </GestureHandlerRootView>
   );
 }
@@ -149,5 +158,6 @@ const s = themedStyles(() => ({
     ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
   },
   whole: { maxWidth: "100%", borderLeftWidth: 0, borderRightWidth: 0 },
+  view: { position: "absolute", left: 16, bottom: 16 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },
 }));

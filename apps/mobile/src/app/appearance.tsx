@@ -343,6 +343,6 @@ const s = themedStyles(() => ({
   sample: { padding: space.sm, gap: space.sm, borderRadius: radius.md, borderWidth: 1 },
   set: { flexDirection: "row", alignItems: "center", minHeight: 42, paddingHorizontal: space.md, borderRadius: radius.sm },
   tick: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  main: { minHeight: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  main: { minHeight: 38, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   note: { flexDirection: "row", gap: space.sm },
 }));

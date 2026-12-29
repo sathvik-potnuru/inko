@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { useLayout } from "../../lib/layout";
-import { colors, font, radius, space, themedStyles } from "../../theme";
+import { colors, font, space, themedStyles } from "../../theme";
 import { Text } from "../Text";
 import { Card, SectionTitle } from "../ui";
 
@@ -19,13 +19,13 @@ export function Cell({ wide, medium = 12, children }: { wide: number; medium?: n
   if (layout === "app") return <>{children}</>;
   const columns = layout === "wide" ? wide : layout === "medium" ? medium : 12;
   return (
-    <View style={{ width: `${(columns / 12) * 100}%`, padding: space.sm }}>
+    <View style={{ width: `${(columns / 12) * 100}%`, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
       <View style={s.stack}>{children}</View>
     </View>
   );
 }
 
-/** A titled part of a page: a card with its title inside on the website, a title above its content in the app. */
+/** A titled part of a page: a ruled section on the website, a title above its content in the app. */
 export function Section({
   title,
   right,
@@ -65,8 +65,9 @@ export function Section({
 }
 
 const s = themedStyles(() => ({
-  grid: { flexDirection: "row", flexWrap: "wrap", margin: -space.sm },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.lg, marginVertical: -space.sm },
   stack: { flexGrow: 1, gap: space.lg },
-  panel: { padding: 20, borderRadius: radius.lg, backgroundColor: colors.card },
+  /** A line on top instead of a box, like the sections of a printed log. */
+  panel: { paddingTop: space.md, paddingBottom: space.xl, borderTopWidth: 1, borderColor: colors.border },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm, minHeight: 28, marginBottom: space.md },
 }));

@@ -6,6 +6,7 @@ import { isAuthApiError, isAuthRetryableFetchError, isAuthWeakPasswordError, typ
 import { replaceAll } from "../db/persist";
 import { INITIAL, useStore } from "../store";
 import { download, joinData, type CloudData } from "./download";
+import { forgetFriends } from "./friends";
 import { forgetSpaces, leaveSpacesAsGuest } from "./spaces";
 import { sampleRoutines } from "./sampleRoutines";
 import { MIN_PASSWORD, SIGN_IN_TEXT, type SignInProblem } from "./signInText";
@@ -136,6 +137,7 @@ export async function moveIn(
     return problem("notSaved");
   }
   forgetSpaces();
+  forgetFriends();
   // Nobody can get back into the guest, so it shouldn't stay in anyone's space.
   if (old.session?.user.is_anonymous) await leaveSpacesAsGuest(temporary, old.session);
   return { ok: true };
@@ -167,6 +169,7 @@ async function forgetPerson(): Promise<void> {
   const { theme, looks, lettering, language, speakReplies, voice, doubleCheck } = useStore.getState();
   await replaceAll({ ...INITIAL, theme, looks, lettering, language, speakReplies, voice, doubleCheck, routines, syncQueue: routines.map((r) => ({ kind: "routine", id: r.id })) });
   forgetSpaces();
+  forgetFriends();
   // "local" keeps their other phones signed in, and works without internet.
   await supabase?.auth.signOut({ scope: "local" });
 }

@@ -13,6 +13,7 @@ import { voiceAvailable } from "../../lib/voiceApi";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
 import { HomePage } from "../../components/web/HomePage";
 import { InkoIntro } from "../../components/InkoIntro";
+import { PreviousWorkouts } from "../../components/PreviousWorkouts";
 import { useStore } from "../../store";
 import { colors, font, radius, space, themedStyles } from "../../theme";
 
@@ -182,6 +183,13 @@ function HomeFeed() {
           </Pressable>
         ))
       )}
+
+      {workouts.length ? (
+        <>
+          <SectionTitle right={<Button small variant="ghost" label="See all" onPress={() => router.push("/history")} />}>Previous workouts</SectionTitle>
+          <PreviousWorkouts />
+        </>
+      ) : null}
     </>
   );
 }
@@ -194,7 +202,7 @@ const s = themedStyles(() => ({
     marginTop: space.md,
     paddingHorizontal: space.lg + 2,
     paddingVertical: space.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -223,9 +231,9 @@ const s = themedStyles(() => ({
   menuLabel: { color: colors.text, fontSize: 15, fontWeight: "700" },
   menuHint: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
   start: { flexDirection: "row", gap: space.sm, marginTop: space.lg },
-  startMain: { flex: 1, height: 56, alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.accent },
+  startMain: { flex: 1, height: 56, alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.accent },
   startText: { color: colors.onAccent, fontSize: 17, fontWeight: "700" },
-  startMic: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
+  startMic: { width: 56, height: 56, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   week: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: space.lg },
   weekCount: { color: colors.text, fontSize: 16, fontWeight: "800" },
   day: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "transparent" },

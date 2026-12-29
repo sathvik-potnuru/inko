@@ -15,6 +15,7 @@ import { SIGN_IN_TEXT } from "../lib/signInText";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, scene, space, themedStyles } from "../theme";
+import { ChalkLine, PlateLines } from "./Chalk";
 import { LanguageList } from "./LanguageList";
 import { Text } from "./Text";
 import { Icon, IconButton } from "./ui";
@@ -77,6 +78,7 @@ export function Greeting({ onPicture = false }: { onPicture?: boolean }) {
   return (
     <View style={s.greeting}>
       <Text style={[s.hello, onPicture && { color: scene.text }]}>{hello}</Text>
+      <ChalkLine width={170} color={onPicture ? scene.ball : colors.accent} />
       <Text style={[s.lead, onPicture && { color: scene.muted }]}>{lead}</Text>
     </View>
   );
@@ -177,6 +179,7 @@ export function SignInFrame({ children, greet = false, onClose }: {
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
+        <PlateLines />
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[{ flexGrow: 1, paddingBottom: insets.bottom + space.xl }, split && s.formHalf]}
@@ -208,7 +211,7 @@ const s = themedStyles(() => ({
     gap: space.sm,
     minHeight: 44,
     paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
@@ -219,7 +222,7 @@ const s = themedStyles(() => ({
   letters: { color: scene.text, fontWeight: "800" },
   dot: { position: "absolute", backgroundColor: scene.ball },
   /** Tall enough for the longest greeting, so the form below never moves. */
-  greeting: { minHeight: 162, gap: space.xs },
+  greeting: { minHeight: 176, gap: space.xs },
   hello: { color: colors.text, fontSize: 34, lineHeight: 52, fontWeight: "800" },
   lead: { color: colors.textMuted, fontSize: 16, lineHeight: 26 },
   hands: {

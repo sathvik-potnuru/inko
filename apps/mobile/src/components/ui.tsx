@@ -106,8 +106,11 @@ export function Button({
   style,
   small,
   disabled,
+  accessibilityLabel,
 }: {
   label: string;
+  /** When the words alone don't say whom or what it is for, as in a list. */
+  accessibilityLabel?: string;
   onPress: () => void;
   icon?: IconName;
   variant?: ButtonVariant;
@@ -119,6 +122,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -268,10 +272,10 @@ export const styles = themedStyles(() => ({
     gap: space.sm,
     minHeight: 54,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill },
+  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.md },
   buttonText: { fontSize: 16, fontWeight: "700" },
   iconButton: { padding: 6, borderRadius: radius.sm },
   section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: space.md, minHeight: 28 },
@@ -279,7 +283,7 @@ export const styles = themedStyles(() => ({
   statHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   statValue: { fontSize: 28, letterSpacing: -0.8, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
-  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
   track: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: colors.border },

@@ -79,6 +79,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 
 | Problem | Fix |
 |---|---|
+| Hands-free sometimes never noticed a short sentence, and sent it after 12 s or not at all. A tiny gap between two words restarted the count of loud time. With recorded clips, a short one was noticed 61% of the time in a quiet room | Loud time now adds up across gaps under 0.3 s: 100% in a quiet room. In made-up gym noise the shortest clip is still missed most of the time (13% noticed) |
 | Hands-free could log sets, but skipping the rest or opening the next exercise still needed a tap. We noticed it when we compared Inko with another gym app | Our own rules read these commands right after Saaras, without 105B |
 | "Complete the rest" got "How many? Say the whole set again", because our list didn't have "complete" and 105B knows nothing about the timer | We added more words for ending a rest. If a sentence is about the timer but we can't read it, Inko now says which words work |
 | "रेस्ट हटाना है" (remove the rest) was read as undo, which would have removed the last set | When a sentence is only about the timer, nothing 105B picks can change a set |
@@ -208,6 +209,7 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Asking outside a workout, with real voices.** One English and one Hindi question, spoken by the
   Mac's computer-made voices, were answered correctly in the browser. We haven't tried real voices
   or the installed app.
+- **Talking while Inko talks.** The mic is off while Inko speaks, so "again" said over a reply is lost.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

@@ -133,7 +133,7 @@ export function MenuItem({ label, hint, before, on, onPress, children }: { label
 }
 
 const s = themedStyles(() => ({
-  pill: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  pill: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   value: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
   panel: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: "hidden", boxShadow: "0px 8px 28px rgba(0, 0, 0, 0.35)" },
   sheet: { width: "100%", maxWidth: MAX_WIDTH, marginTop: "auto", alignSelf: "center", borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },

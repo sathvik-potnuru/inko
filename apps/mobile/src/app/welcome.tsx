@@ -101,14 +101,20 @@ function TryDemo() {
   const text = useSignInText();
   // On the website the page loads again. In the app, the demo has a name, so Home opens by itself.
   const open = () => void enterDemo();
+  const [over, setOver] = useState(false);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Try the demo" onPress={open} style={({ pressed }) => [s.demo, pressed && { opacity: 0.75 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Try the demo" onPress={open} onHoverIn={() => setOver(true)} onHoverOut={() => setOver(false)} onFocus={() => setOver(true)} onBlur={() => setOver(false)} style={({ pressed }) => [s.demo, over && { backgroundColor: colors.accentSoft }, pressed && { opacity: 0.75 }]}>
       <Icon name="play-circle-outline" size={24} color={colors.accent} />
       <View style={{ flex: 1 }}>
         <Text style={s.demoTitle}>Try the demo</Text>
         <Text style={s.hint}>{text.demo}</Text>
       </View>
       <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+      {over ? (
+        <View style={s.note} pointerEvents="none" role="tooltip">
+          <Text style={s.noteText}>This account has sample data: made-up workouts, past lifts and records.</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -139,6 +145,9 @@ const s = themedStyles(() => ({
   goalOn: { backgroundColor: colors.accent, borderColor: colors.accent, marginBottom: space.lg },
   goalText: { color: colors.text, fontSize: 17, fontWeight: "700" },
   demo: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, marginBottom: space.lg },
+  /** Above the button, so it covers nothing that can be pressed. */
+  note: { position: "absolute", left: -1, right: -1, bottom: "100%", marginBottom: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.text },
+  noteText: { color: colors.bg, fontSize: 13, lineHeight: 18, fontWeight: "600" },
   demoTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
   hint: { color: colors.textMuted, fontSize: 13, lineHeight: 21 },
 }));

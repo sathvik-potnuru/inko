@@ -29,6 +29,7 @@ export const INSIDE_PAGES = [
   "records",
   "history/index",
   "history/[id]",
+  "friends",
   "space/new",
   "space/[id]",
   "appearance",

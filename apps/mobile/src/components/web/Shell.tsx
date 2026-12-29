@@ -20,6 +20,7 @@ import { askAvailable, AskMic, askTyped, Examples, useExamples, worthAsking } fr
 import { EquipmentIcon } from "../EquipmentIcon";
 import { Text, TextInput } from "../Text";
 import { Icon, IconButton, type IconName } from "../ui";
+import { ViewSwitch } from "./ViewSwitch";
 
 const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that belong to it. */ also?: string[] }[] = [
   { href: "/", label: "Home", icon: "home" },
@@ -143,6 +144,7 @@ function TopBar({ path, narrow }: { path: string; narrow: boolean }) {
     <View style={[s.top, narrow && { paddingHorizontal: space.md }]}>
       <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search key={path} narrow={narrow} inWorkout={path === "/workout"} />}</View>
       {path === "/" || path === "/workout" ? null : <Resume small={narrow} />}
+      {narrow ? null : <ViewSwitch />}
       <IconButton
         name={isDark() ? "sunny-outline" : "moon-outline"}
         label={isDark() ? "Use light colours" : "Use dark colours"}
@@ -331,7 +333,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: colors.accent,
   },
   resumeText: { flexShrink: 1, color: colors.onAccent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
@@ -343,7 +345,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: colors.card,
   },
   searchInput: { flex: 1, minWidth: 0, height: 40, color: colors.text, fontSize: 15 },
