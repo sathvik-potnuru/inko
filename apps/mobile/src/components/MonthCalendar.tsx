@@ -12,6 +12,7 @@ import { Pressable, View } from "react-native";
 import { MUSCLE_LABEL } from "../lib/exercises";
 import { formatVolume, monthName } from "../lib/format";
 import { inTurn } from "../lib/drawIn";
+import { mostlyFor } from "../lib/plates";
 import { dayKey, monthOf, type MonthDay } from "../lib/stats";
 import { useStore } from "../store";
 import { colors, enamel, font, inkOn, plate, platePaint, radius, space, themedStyles } from "../theme";
@@ -49,6 +50,7 @@ export function MonthCalendar({ onPressDay }: { onPressDay: (dayKey: string) => 
     [String(met), met === 1 ? "week on goal" : "weeks on goal"],
   ] as const;
 
+  const fullBody = month.weeks.some((w) => w.days.some((d) => d && mostlyFor(d.muscles) === "full"));
   // The colours need their names beside them.
   const legend = month.muscles.length ? (
     <View style={s.legend}>
@@ -58,6 +60,12 @@ export function MonthCalendar({ onPressDay }: { onPressDay: (dayKey: string) => 
           <Text style={font.tiny}>{MUSCLE_LABEL[muscle]}</Text>
         </View>
       ))}
+      {fullBody ? (
+        <View style={s.legendItem}>
+          <View style={[s.dot, { backgroundColor: enamel.full }]} />
+          <Text style={font.tiny}>Full body</Text>
+        </View>
+      ) : null}
     </View>
   ) : null;
 
@@ -140,7 +148,7 @@ function Day({ day, roomy, today, month, shown, onPress }: DayProps) {
   }
   const what = day.names.length > 1 ? `${day.names.length} workouts` : day.names[0]!;
   const sets = `${day.sets} ${day.sets === 1 ? "set" : "sets"}`;
-  const paint = enamel[day.muscles[0]?.muscle ?? ""] ?? platePaint.black;
+  const paint = enamel[mostlyFor(day.muscles) ?? ""] ?? platePaint.black;
   const ink = { color: inkOn(paint) };
   return (
     <Pressable
@@ -154,7 +162,7 @@ function Day({ day, roomy, today, month, shown, onPress }: DayProps) {
       <View style={[s.paint, roomy && s.roomy, { backgroundColor: paint, opacity: shown, transform: [{ scale: 0.7 + 0.3 * shown }] }]}>
         <Text style={[s.number, ink]}>{number}</Text>
         {roomy ? (
-          <Text style={[s.name, ink]} numberOfLines={1}>
+          <Text style={[s.name, what.length > 8 && s.longName, ink]} numberOfLines={1}>
             {what}
           </Text>
         ) : null}
@@ -178,7 +186,7 @@ const s = themedStyles(() => ({
   totals: { gap: space.md },
   totalsRow: { flexDirection: "row", gap: space.sm, marginTop: space.sm, marginBottom: space.lg },
   total: { ...plate, color: colors.text, fontSize: 28, lineHeight: 32 },
-  totalBig: { fontSize: 46, lineHeight: 48 },
+  totalBig: { fontSize: 38, lineHeight: 40 },
   week: { flexDirection: "row", gap: 4, marginBottom: 4, alignItems: "center" },
   weekday: { flex: 1, textAlign: "center" },
   slot: { flex: 1, minWidth: 0, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
@@ -188,6 +196,8 @@ const s = themedStyles(() => ({
   paint: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, overflow: "hidden" },
   number: { color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
   name: { ...plate, fontSize: 28, lineHeight: 32, maxWidth: "100%" },
+  /** So a name like "Calisthenics" fits in the tile. */
+  longName: { fontSize: 20 },
   // Lines in the page's colour keep each muscle apart from the paint and from the next one.
   strip: { position: "absolute", left: 0, right: 0, bottom: 0, height: 8, paddingTop: 2, flexDirection: "row", gap: 2, backgroundColor: colors.bg },
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: 4, marginTop: space.sm },

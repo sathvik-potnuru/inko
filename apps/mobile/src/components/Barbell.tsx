@@ -1,6 +1,6 @@
 /**
  * Inko's own mark: a loaded barbell that says something true. For the week, each
- * training day is a plate in the paint of the muscle trained that day. For a set,
+ * training day is a plate in a colour of its own. For a set,
  * they're the real plates to put on each side.
  */
 import { useIsFocused } from "expo-router";
@@ -8,13 +8,11 @@ import { useEffect, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { loadingMs, plateOut, whip } from "../lib/barMotion";
-import { MUSCLE_LABEL } from "../lib/exercises";
-import type { Loaded } from "../lib/plates";
-import { weekPlates } from "../lib/plates";
+import { WEEK_PAINT, type Loaded } from "../lib/plates";
 import { useReducedMotion } from "../lib/platform";
 import { dayKey, weekDays } from "../lib/stats";
 import { useStore } from "../store";
-import { colors, enamel, equipmentArt as art, font, inkOn, platePaint, space, themedStyles } from "../theme";
+import { colors, equipmentArt as art, font, inkOn, platePaint, space, themedStyles } from "../theme";
 import { PLATE_FACE } from "./fonts";
 import { Text } from "./Text";
 import { useSeen } from "./useDrawIn";
@@ -117,14 +115,14 @@ export function WeekBarbell({ height = 96 }: { height?: number }) {
   const [plays, setPlays] = useState(0);
   const workouts = useStore((st) => st.workouts);
   const goal = useStore((st) => st.profile.weeklyGoal);
-  const days = weekPlates(workouts);
+  const days = weekDays(workouts).filter((d) => d.done);
   const today = weekDays(workouts).find((d) => d.key === dayKey(new Date()) && !d.done);
   const plates: Drawn[] = [
-    ...days.map((d) => ({ key: d.key, paint: enamel[d.muscle ?? ""] ?? platePaint.black, size: 1, letter: d.name.slice(0, 3) })),
+    ...days.map((d, i) => ({ key: d.key, paint: platePaint[WEEK_PAINT[i]!], size: 1, letter: d.name.slice(0, 3) })),
     // Today stands out only while the goal still needs it. A rest day is fine.
     ...Array.from({ length: Math.max(0, goal - days.length) }, (_, i) => ({ key: `left${i}`, size: 1, letter: i === 0 ? today?.name.slice(0, 3) : undefined })),
   ];
-  const said = days.map((d) => `${d.name}${d.muscle ? `, mostly ${MUSCLE_LABEL[d.muscle].toLowerCase()}` : ""}`).join("; ");
+  const said = days.map((d) => d.name).join(", ");
   // Seven plates on each side must still leave some bar in the middle on a small phone.
   const thick = Math.min(58, (width * 0.4) / Math.max(1, plates.length) - GAP);
   return (

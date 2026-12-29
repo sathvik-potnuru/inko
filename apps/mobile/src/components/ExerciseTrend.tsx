@@ -90,7 +90,7 @@ const s = themedStyles(() => ({
   tab: { minHeight: 34, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md },
   tabText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
   head: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: space.sm },
-  value: { ...plate, fontSize: 54, lineHeight: 56, color: colors.text, fontVariant: ["tabular-nums"] },
+  value: { ...plate, fontSize: 42, lineHeight: 44, color: colors.text, fontVariant: ["tabular-nums"] },
   change: { fontSize: 15, fontWeight: "700", color: colors.textMuted, fontVariant: ["tabular-nums"] },
   foot: { flexDirection: "row", alignItems: "center", gap: space.md },
   next: { fontSize: 13, fontWeight: "700", color: colors.success },

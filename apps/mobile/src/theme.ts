@@ -105,6 +105,8 @@ export const enamel: Readonly<Record<string, string>> = {
   arms: "#7A4BB0",
   core: "#1C8279",
   cardio: "#C24A78",
+  /** Workouts for the whole body: bronze, because no muscle has it. */
+  full: "#8F6223",
 };
 /** Weight plates by colour, as in competitions. */
 export const platePaint = { red: "#D0342C", blue: "#2F62B5", yellow: "#E8B021", green: "#3F7D3A", white: "#EDEAE2", black: "#4A4B52", steel: "#B9BBC4" } as const;

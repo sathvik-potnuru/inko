@@ -28,7 +28,7 @@ export function HowAmIDoing() {
   return (
     <Section title="How you're doing">
       <View ref={guideRef("doing")} collapsable={false}>
-        <Text style={[s.summary, wide && { fontSize: 52, lineHeight: 54 }]}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
+        <Text style={[s.summary, wide && { fontSize: 36, lineHeight: 42 }]}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
       </View>
     </Section>
   );
@@ -121,7 +121,7 @@ function BodyCard() {
 }
 
 const s = themedStyles(() => ({
-  summary: { ...plate, color: colors.text, fontSize: 38, lineHeight: 42 },
+  summary: { ...plate, color: colors.text, fontSize: 30, lineHeight: 36 },
   line: { flexDirection: "row", alignItems: "center", gap: space.md },
   value: { color: colors.text, ...plate, fontSize: 38, lineHeight: 40, fontVariant: ["tabular-nums"] },
 }));

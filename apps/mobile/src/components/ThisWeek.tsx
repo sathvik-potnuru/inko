@@ -44,8 +44,8 @@ export function ThisWeek() {
 const s = themedStyles(() => ({
   all: { gap: space.md },
   roomy: { flexDirection: "row", alignItems: "center", gap: space.xl },
-  big: { ...plate, fontSize: 46, lineHeight: 48, color: colors.text },
-  huge: { fontSize: 60, lineHeight: 60 },
+  big: { ...plate, fontSize: 40, lineHeight: 42, color: colors.text },
+  huge: { fontSize: 48, lineHeight: 50 },
   lifted: { flexDirection: "row", alignItems: "baseline", gap: 6 },
   liftedText: { ...plate, fontSize: 28, lineHeight: 30, color: colors.text },
 }));

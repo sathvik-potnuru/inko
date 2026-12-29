@@ -47,4 +47,4 @@ export function TodayCard() {
   );
 }
 
-const s = themedStyles(() => ({ name: { color: colors.text, ...plate, fontSize: 64, lineHeight: 62 } }));
+const s = themedStyles(() => ({ name: { color: colors.text, ...plate, fontSize: 48, lineHeight: 50 } }));

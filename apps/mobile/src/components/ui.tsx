@@ -265,7 +265,7 @@ export const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   /** The website's pages: the whole window, up to a limit. */
   webPage: { width: "100%", maxWidth: MAX_PAGE, alignSelf: "center" },
-  pageTitle: { fontSize: 60, lineHeight: 62 },
+  pageTitle: { fontSize: 44, lineHeight: 48 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.lg, minHeight: 40 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },
   pressed: { opacity: 0.75 },
@@ -286,7 +286,7 @@ export const styles = themedStyles(() => ({
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 4 },
   statHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
-  statValue: { ...plate, fontSize: 48, lineHeight: 50, color: colors.text, fontVariant: ["tabular-nums"] },
+  statValue: { ...plate, fontSize: 40, lineHeight: 42, color: colors.text, fontVariant: ["tabular-nums"] },
   chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },

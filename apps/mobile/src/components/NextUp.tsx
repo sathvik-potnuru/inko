@@ -14,7 +14,7 @@ import { Icon } from "./ui";
 
 /** Large, but close enough to the greeting that the two read together. Short names are the largest. Long ones, such as "Upper body strength", still fit in two lines. */
 const sizeFor = (title: string, wide: boolean) => {
-  const [short, medium, long] = wide ? [96, 80, 60] : [84, 64, 50];
+  const [short, medium, long] = wide ? [68, 60, 48] : [60, 50, 42];
   return title.length <= 8 ? short : title.length <= 16 ? medium : long;
 };
 
@@ -66,7 +66,7 @@ export function NextUp({ hello, onPicture = false }: { /** A greeting above the 
 
 const s = themedStyles(() => ({
   all: { gap: space.lg },
-  hello: { fontSize: 24, lineHeight: 32, fontWeight: "600", marginBottom: space.xs },
+  hello: { fontSize: 20, lineHeight: 28, fontWeight: "600", marginBottom: space.xs },
   title: { ...plate },
   reason: { fontSize: 16, lineHeight: 24, marginTop: space.xs },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

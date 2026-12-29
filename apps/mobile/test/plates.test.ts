@@ -1,6 +1,9 @@
 /** The plates drawn beside a set must be the ones to really put on the bar. */
-import { describe, expect, it } from "vitest";
-import { platesFor } from "../src/lib/plates";
+import { describe, expect, it, vi } from "vitest";
+import { mostlyFor, platesFor, routinePaint, WEEK_PAINT } from "../src/lib/plates";
+import { calisthenicsRoutine, sampleRoutines } from "../src/lib/sampleRoutines";
+
+vi.mock("../src/lib/id", () => ({ newId: () => crypto.randomUUID() }));
 
 const side = (weight: number | null, unit: "kg" | "lb" = "kg", id = "back_squat") => platesFor(id, weight, unit)?.side.map((p) => p.weight) ?? null;
 
@@ -25,5 +28,17 @@ describe("plates on the bar", () => {
     expect(side(60, "kg", "dumbbell_row")).toBeNull();
     expect(side(60, "kg", "leg_press")).toBeNull();
     expect(side(60, "kg", "trap_bar_deadlift")).toBeNull();
+  });
+});
+
+describe("paint", () => {
+  it("is the main muscle's for a routine, and its own for the whole body", () => {
+    expect(sampleRoutines().map(routinePaint)).toEqual(["chest", "back", "legs"]);
+    expect(routinePaint(calisthenicsRoutine())).toBe("full");
+    expect(mostlyFor([])).toBeNull();
+  });
+
+  it("differs for every day of the week's bar", () => {
+    expect(new Set(WEEK_PAINT).size).toBe(7);
   });
 });

@@ -411,7 +411,7 @@ function Stepper({ value, unit, less, more, inRow }: { inRow: boolean; value: st
   return (
     <View style={[{ gap: space.sm }, inRow && { flexDirection: "row", alignItems: "center" }]}>
       <View style={inRow && { flex: 1 }}>
-        <Text style={[s.big, inRow && { fontSize: 56, lineHeight: 58 }]}>{value}</Text>
+        <Text style={[s.big, inRow && { fontSize: 44, lineHeight: 46 }]}>{value}</Text>
         <Text style={font.small}>{unit}</Text>
       </View>
       <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -439,6 +439,6 @@ const s = themedStyles(() => ({
   themeIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
   step: { flex: 1, maxWidth: 88, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
   stepSmall: { flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: "auto", width: 44 },
-  big: { ...plate, fontSize: 68, lineHeight: 70, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
+  big: { ...plate, fontSize: 52, lineHeight: 54, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 }));

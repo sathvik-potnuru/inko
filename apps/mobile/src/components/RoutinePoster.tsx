@@ -1,7 +1,7 @@
 /**
  * A saved routine as a painted poster: its name in tall letters, and Inko's own
- * figure doing its first exercise. The paint is its main muscle's colour, the
- * same one that day gets on the week's barbell.
+ * figure doing its first exercise. The paint is its main muscle's colour, or
+ * bronze for the whole body. That day gets the same one in the calendar.
  */
 import { useIsFocused } from "expo-router";
 import { useId, useState } from "react";
@@ -10,7 +10,7 @@ import Svg, { Defs, Ellipse, LinearGradient, Stop } from "react-native-svg";
 import { exerciseById } from "../lib/exercises";
 import { MOVES } from "../lib/moves";
 import { useReducedMotion } from "../lib/platform";
-import { routineMuscle } from "../lib/plates";
+import { routinePaint } from "../lib/plates";
 import type { Routine } from "../lib/types";
 import { enamel, equipmentArt as art, inkOn, plate, platePaint, radius, space, themedStyles } from "../theme";
 import { DemoStage, FLOOR, useProgress } from "./ExerciseDemo";
@@ -23,7 +23,7 @@ import { Icon } from "./ui";
  */
 export function RoutinePoster({ routine, onOpen, onStart, openLabel, height = 148 }: { routine: Routine; onOpen: () => void; onStart?: () => void; openLabel: string; height?: number }) {
   const [plays, setPlays] = useState(0);
-  const paint = enamel[routineMuscle(routine) ?? ""] ?? platePaint.black;
+  const paint = enamel[routinePaint(routine) ?? ""] ?? platePaint.black;
   const ink = inkOn(paint);
   const shown = routine.exercises.find((e) => MOVES[e.exerciseId])?.exerciseId;
   const sets = routine.exercises.reduce((n, e) => n + e.sets.length, 0);
@@ -87,7 +87,7 @@ const s = themedStyles(() => ({
   poster: { borderRadius: radius.md, overflow: "hidden", flexGrow: 1 },
   figure: { position: "absolute", right: 44, bottom: 0, top: 6, width: "46%" },
   words: { flexGrow: 1, paddingLeft: space.lg, paddingVertical: space.md, paddingRight: "46%", gap: 4 },
-  name: { ...plate, fontSize: 52, lineHeight: 50 },
+  name: { ...plate, fontSize: 42, lineHeight: 42 },
   list: { fontSize: 13, lineHeight: 18 },
   corner: { position: "absolute", right: 0, bottom: 0, padding: space.md },
   play: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingLeft: 3 },

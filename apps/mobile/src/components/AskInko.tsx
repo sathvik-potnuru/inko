@@ -382,7 +382,7 @@ const s = themedStyles(() => ({
   body: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
   foot: { paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   status: { minHeight: 140, alignItems: "center", justifyContent: "center", gap: space.md },
-  big: { ...plate, fontSize: 54, lineHeight: 56, color: colors.text, fontVariant: ["tabular-nums"] },
+  big: { ...plate, fontSize: 42, lineHeight: 44, color: colors.text, fontVariant: ["tabular-nums"] },
   note: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text },
   tiles: { flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.md },
   tile: { gap: 2 },

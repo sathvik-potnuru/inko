@@ -5,8 +5,7 @@
 import type { MuscleGroup } from "@inko/shared";
 import { equipmentOf } from "./equipment";
 import { exerciseById } from "./exercises";
-import { dayKey, doneSets, finished, weekDays } from "./stats";
-import type { Routine, Unit, Workout } from "./types";
+import type { Routine, Unit } from "./types";
 
 export type PlatePaint = "red" | "blue" | "yellow" | "green" | "white" | "black" | "steel";
 export interface GymPlate {
@@ -71,26 +70,29 @@ export function platesFor(exerciseId: string, weight: number | null, unit: Unit)
   return left > 0.001 || side.length > MOST ? null : { bar, side };
 }
 
-/** The muscle with the most sets. Null for a list without exercises. */
-function mainMuscle(list: readonly { exerciseId: string; sets: number }[]): MuscleGroup | null {
+/** No muscle has more than this part of the sets in a whole-body workout. */
+const MOSTLY = 1 / 3;
+
+/**
+ * What a workout is mostly for, which decides its paint: its main muscle, or
+ * "full" when the sets are spread over the body. Without "full", Calisthenics
+ * looked like a back day because back had a few more sets than the rest.
+ */
+export function mostlyFor(muscles: readonly { muscle: MuscleGroup; sets: number }[]): MuscleGroup | "full" | null {
+  const all = muscles.reduce((n, m) => n + m.sets, 0);
+  const top = muscles.reduce<(typeof muscles)[number] | null>((best, m) => (best && best.sets >= m.sets ? best : m), null);
+  return !top ? null : top.sets > all * MOSTLY ? top.muscle : "full";
+}
+
+/** The same for a saved routine. An exercise without sets yet counts as one. */
+export function routinePaint(r: Routine) {
   const sets = new Map<MuscleGroup, number>();
-  for (const e of list) {
+  for (const e of r.exercises) {
     const muscle = exerciseById(e.exerciseId).muscleGroup;
-    sets.set(muscle, (sets.get(muscle) ?? 0) + e.sets);
+    sets.set(muscle, (sets.get(muscle) ?? 0) + Math.max(1, e.sets.length));
   }
-  return [...sets].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return mostlyFor([...sets].map(([muscle, n]) => ({ muscle, sets: n })));
 }
 
-/** What a routine is mostly for: its poster is painted in that muscle's colour. */
-export const routineMuscle = (r: Routine) => mainMuscle(r.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: Math.max(1, e.sets.length) })));
-
-/** This week's training days, oldest first, each with the muscle trained most that day. */
-export function weekPlates(workouts: Workout[], now = new Date()) {
-  const done = finished(workouts);
-  return weekDays(workouts, now)
-    .filter((d) => d.done)
-    .map((d) => {
-      const exercises = done.filter((w) => dayKey(w.startedAt) === d.key).flatMap((w) => w.exercises);
-      return { key: d.key, name: d.name, letter: d.letter, muscle: mainMuscle(exercises.map((e) => ({ exerciseId: e.exerciseId, sets: doneSets(e.sets).length }))) };
-    });
-}
+/** The week's plates from the inside out. All seven differ, so two days never look the same. */
+export const WEEK_PAINT: readonly PlatePaint[] = ["blue", "yellow", "red", "green", "white", "black", "steel"];
