@@ -130,6 +130,8 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | At 1024 px the About page's barbell went under the phone | Its width is worked out from the phone's real size |
 | On a phone, scrolling the About page back up quickly showed two barbells at once, and rep marks over the heading | The scrolling part shared its place with the opening and only faded away. In a narrow window it now has its own part of the page, below the opening |
 | A phone drawn inside the visitor's own phone looked odd | Narrow windows show the set itself instead, large, filling in with the scroll. A barbell moving alone there looked odd too |
+| On a laptop, a barbell lifted itself beside "You lift" on the About page | The person drawn in lines does the set again, there and at the end of the page. Seen in a browser at 1440 px |
+| That person's body crumpled while getting up from the bench, and the last press ended after the scene had scrolled away | The hips, tilt, hands and feet move and the joints follow from them, so limbs keep their length. The press is done earlier |
 | Me looked good as a whole, but a person testing it couldn't concentrate on one topic with every card in view | Sections with a title, two cards per row, and a menu that stays at the top |
 | Tapping the last section in that menu underlined another one, because the page ends before that section reaches the top. A time limit fixed it only when the computer was fast | The tapped name stays underlined while the page moves towards it, and lets go when it moves away |
 

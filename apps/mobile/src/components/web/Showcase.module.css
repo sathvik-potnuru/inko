@@ -1137,7 +1137,7 @@
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* One set: the opening and five chapters, with the phone and the barbell staying in view */
+/* One set: the opening and five chapters, with the phone and the lifter staying in view */
 
 .show {
   position: relative;
@@ -1224,7 +1224,7 @@
   will-change: transform;
 }
 
-/* The barbell stands between the words and the phone, on a floor as wide as the window. */
+/* The lifter is between the words and the phone, on a floor as wide as the window. */
 .lift {
   position: absolute;
   z-index: 1;
@@ -1243,10 +1243,45 @@
   visibility: hidden;
 }
 
-/* From overhead to the floor. */
+/* From the plate overhead to the floor. */
 .liftRoom {
   position: absolute;
-  inset: 21% 0 9%;
+  inset: 12% 0 9%;
+}
+
+.lifter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.bodyLine,
+.benchLine {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bodyLine {
+  stroke: var(--accent);
+  stroke-width: 3.4;
+}
+
+.benchLine {
+  stroke: var(--faint);
+  stroke-width: 2.4;
+}
+
+.plateRing {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+
+.plateHole {
+  fill: var(--text);
 }
 
 .liftRoom::after {
@@ -1260,16 +1295,16 @@
   background: var(--line);
 }
 
-/* The rep being done, over the bar. */
+/* The rep being done, as large as a gym's timer. */
 .reps {
   position: absolute;
-  top: 6%;
+  top: 5%;
   left: 0;
   right: 0;
   margin: 0;
   text-align: center;
-  font-family: var(--display-soft);
-  font-size: clamp(60px, 6.6vw, 104px);
+  font-family: var(--display);
+  font-size: clamp(90px, 13vw, 190px);
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--text);
@@ -1484,6 +1519,13 @@
   display: block;
   width: 100%;
   overflow: visible;
+}
+
+/* On a floor as wide as the window. */
+.lastLift {
+  height: min(400px, 40dvh);
+  margin: 0 calc(-1 * var(--gutter)) 40px;
+  border-bottom: 1px solid var(--line);
 }
 
 .lastBar {

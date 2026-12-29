@@ -6,7 +6,7 @@
  * what makes it run backwards when someone scrolls back up, and it lets tests
  * check it without a browser.
  */
-import { MOVES, sideJoints, type Point, type SideMove } from "./moves";
+import { MOVES, sideJoints, type Point, type SideMove, type SidePose } from "./moves";
 import type { PlayStep } from "./phoneBridge";
 
 export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -60,11 +60,14 @@ const pose = (move: SideMove, t: number): Joints => {
   return Object.fromEntries(PARTS.map((p) => [p, j[p]])) as unknown as Joints;
 };
 
-/** Between two poses, for getting up from the bench or bringing the bar to the shoulders. */
-function between(a: Joints, b: Joints, t: number): Joints {
-  const mix = (p: Point, q: Point): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  return Object.fromEntries(PARTS.map((p) => [p, mix(a[p], b[p])])) as unknown as Joints;
-}
+/**
+ * From the end of one exercise to the start of the next, such as getting up from the bench.
+ * The hips, the body's tilt, the hands and the feet move, and the joints follow from them, so
+ * arms and legs keep their length. Mixing the joints themselves crumpled the body halfway.
+ */
+const change = (from: SidePose, to: SidePose): SideMove => ({ view: "side", from, to });
+const getUp = change(bench.from, deadlift.from);
+const toShoulders = change(deadlift.to, press.from);
 
 /** Down and up again once for each whole number. */
 const rep = (n: number): number => (1 - Math.cos(2 * Math.PI * n)) / 2;
@@ -86,14 +89,14 @@ export function lifterAt(story: number): Lifter {
   }
   if (s < 4) {
     const up = ease(ramp(s - 3, 0, 0.35));
-    const body = up < 1 ? between(pose(bench, 0), pose(deadlift, 0), up) : pose(deadlift, ease(ramp(s - 3, 0.4, 0.95)));
+    const body = up < 1 ? pose(getUp, up) : pose(deadlift, ease(ramp(s - 3, 0.4, 0.95)));
     return { ...body, bench: 1 - ramp(s - 3, 0, 0.2), reps: null };
   }
-  const up = ease(ramp(s - 4, 0, 0.3));
-  const body = up < 1 ? between(pose(deadlift, 1), pose(press, 0), up) : pose(press, ease(ramp(s - 4, 0.35, 0.85)));
+  // Done by 0.52, because the page moves on from the scene soon after that.
+  const up = ease(ramp(s - 4, 0, 0.22));
+  const body = up < 1 ? pose(toShoulders, up) : pose(press, ease(ramp(s - 4, 0.25, 0.52)));
   return { ...body, bench: 0, reps: null };
 }
 
-const [OVERHEAD, ON_FLOOR] = [press.to.hand![1], deadlift.from.hand![1]];
-/** How far down the lifter's bar is: 0 overhead, 1 on the floor. For drawing only the bar. */
-export const barHeight = ({ hand }: Pick<Lifter, "hand">): number => (hand[1] - OVERHEAD) / (ON_FLOOR - OVERHEAD);
+/** The overhead press at the end of the page: 0 with the bar at the shoulders, 1 with it overhead. */
+export const lastLift = (t: number): Lifter => ({ ...pose(press, ease(t)), bench: 0, reps: null });

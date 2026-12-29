@@ -1,18 +1,17 @@
 /**
  * What stays in view in a wide window while the opening and the five chapters scroll: the phone,
- * running the real demo, and a loaded steel barbell. The scroll position lifts
- * the barbell and turns the phone, and the phone plays the guide's step for each
+ * running the real demo, and a person doing the set. The scroll position moves the
+ * lifter and turns the phone, and the phone plays the guide's step for each
  * chapter. A visitor who touches the phone takes over. A narrow window has no phone
  * (`ShowcaseSet.tsx`).
  */
 import { type CSSProperties, useEffect, useRef, useState, type RefObject } from "react";
-import { bendFor } from "../../lib/barBend";
-import { barHeight, CHAPTERS, ease, lifterAt, ramp } from "../../lib/scrollStory";
+import { CHAPTERS, ease, lifterAt, ramp } from "../../lib/scrollStory";
 import { readFromPhone, type PlayStep, type ToPhone } from "../../lib/phoneBridge";
 import styles from "./Showcase.module.css";
+import { LineLifter } from "./ShowcaseLines";
 import { APP, IPHONE, IPhone } from "./IPhone";
 import { useScrub } from "./scrub";
-import { bendBar, HANG, SteelBarbell } from "./SteelBarbell";
 
 /** The bar at the top, the switch over the phone and the words under it. */
 const AROUND_PHONE = 64 + 56 + 60;
@@ -110,39 +109,32 @@ export function useStory(show: RefObject<HTMLElement | null>, draw: (story: numb
   );
 }
 
-/** Lifts the barbell in `bar` inside its parent as the chapters scroll, and counts its reps in `count`. */
-function useLift(show: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>, count: RefObject<HTMLElement | null>): void {
-  useStory(
-    show,
-    (story) => {
-      const at = lifterAt(story);
-      const height = barHeight(at);
-      if (bar.current) {
-        const down = height * (bar.current.parentElement!.clientHeight - bar.current.offsetHeight);
-        // Held up, a loaded bar bends. On the floor the plates carry themselves, so it's straight.
-        const held = ramp(1 - height, 0, 0.08);
-        bendBar(bar.current, bendFor(held));
-        bar.current.style.setProperty("transform", `translateY(calc(${down.toFixed(1)}px - ${(held * HANG * 100).toFixed(2)}%))`);
-      }
-      if (count.current) {
-        count.current.textContent = at.reps === null ? "" : String(at.reps);
-        count.current.parentElement!.style.opacity = at.reps ? "1" : "0";
-      }
-    },
+/** The person doing the set, with the rep they're on. Its own part, so scrolling redraws only this and never the phone. */
+function LifterScene({ show }: { show: RefObject<HTMLElement | null> }) {
+  const [at, setAt] = useState(() => lifterAt(0));
+  useStory(show, (story) => setAt(lifterAt(story)));
+  return (
+    <>
+      <p className={styles.reps} style={{ opacity: at.reps ? 1 : 0 }}>
+        {at.reps}
+        <small>{at.reps === 1 ? "rep" : "reps"}</small>
+      </p>
+      <div className={styles.liftRoom}>
+        <LineLifter at={at} />
+      </div>
+    </>
   );
 }
 
 /**
  * @param show the part of the page this stays in view for
- * @param opening whether the page is still at its opening, whose words need the barbell's place
+ * @param opening whether the page is still at its opening, whose words need the lifter's place
  * @param onStep called when another chapter reaches the middle of the window
  */
 export function Stage({ phone, show, opening, onStep }: { phone: Phone; show: RefObject<HTMLElement | null>; opening: boolean; onStep: (step: PlayStep) => void }) {
   const scale = usePhoneScale();
   const turn = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  const count = useRef<HTMLSpanElement>(null);
 
   // The phone starts turned away at the back, comes to the front, and steps back at the end.
   useScrub(
@@ -157,7 +149,6 @@ export function Stage({ phone, show, opening, onStep }: { phone: Phone; show: Re
   );
 
   useChapters(show, onStep);
-  useLift(show, bar, count);
 
   const pick = (mine: boolean) => {
     phone.setPlaying(!mine);
@@ -168,15 +159,7 @@ export function Stage({ phone, show, opening, onStep }: { phone: Phone; show: Re
     <div className={styles.rail}>
       <div className={styles.stage} data-opening={opening ? "yes" : "no"}>
         <div ref={lift} className={styles.lift} style={{ "--phone": `${IPHONE.width * scale}px` } as CSSProperties} aria-hidden="true">
-          <p className={styles.reps}>
-            <span ref={count} />
-            <small>reps</small>
-          </p>
-          <div className={styles.liftRoom}>
-            <div ref={bar}>
-              <SteelBarbell />
-            </div>
-          </div>
+          <LifterScene show={show} />
         </div>
 
         <aside className={styles.phoneSide} aria-label="Try Inko on this phone">

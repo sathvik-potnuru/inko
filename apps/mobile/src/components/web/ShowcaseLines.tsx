@@ -3,9 +3,9 @@
  * across the floor and becomes a piece of the gym. It draws itself as the page
  * scrolls, and takes itself back when the page scrolls up.
  */
-import { useRef, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { barShape } from "../../lib/barBend";
-import { passing, pinned, ramp } from "../../lib/scrollStory";
+import { lastLift, passing, pinned, ramp, type Lifter } from "../../lib/scrollStory";
 import { enamel } from "../../theme";
 import styles from "./Showcase.module.css";
 import { useScrub, useScrubStyle } from "./scrub";
@@ -109,5 +109,45 @@ export function LoadedBar({ title, steps, wide }: { wide: boolean; title: string
         </ol>
       </div>
     </section>
+  );
+}
+
+const xy = (p: readonly [number, number]) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+
+/**
+ * The person doing the set, drawn in lines like the app's own "how to do it" figures and with
+ * the same poses (`lib/moves.ts`). A barbell without anyone replaced it for a short while and
+ * seemed to float.
+ *
+ * @param at where the lifter is in the story, from `lifterAt`
+ */
+export function LineLifter({ at }: { at: Lifter }) {
+  return (
+    <svg className={styles.lifter} viewBox="34 -28 128 167" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <path className={styles.benchLine} d="M52 98H128M64 98V138M116 98V138" style={{ opacity: at.bench }} />
+      <path className={styles.bodyLine} d={`M${xy(at.hip)}L${xy(at.knee)}L${xy(at.foot)}h9`} />
+      <path className={styles.bodyLine} d={`M${xy(at.hip)}L${xy(at.shoulder)}`} />
+      <circle className={styles.bodyLine} cx={at.head[0]} cy={at.head[1]} r={8.5} />
+      <g transform={`translate(${xy(at.hand)})`}>
+        <circle r={15} fill={enamel.chest} />
+        <circle className={styles.plateRing} r={10.5} />
+        <circle className={styles.plateHole} r={2.6} />
+      </g>
+      {/* The arm is over the plate, so the hand is on the bar. */}
+      <path className={styles.bodyLine} d={`M${xy(at.shoulder)}L${xy(at.elbow)}L${xy(at.hand)}`} />
+    </svg>
+  );
+}
+
+/** The same person at the end of the page, alone in the middle, pressing the bar overhead as the last words come in. */
+export function LastLift() {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(() => lastLift(0));
+  // The page ends soon after this comes in, so it has to be done by then.
+  useScrub(box, ({ top, height }, view) => ramp(view - top, height * 0.35, Math.min(view * 0.8, height * 1.3)), (p) => setAt(lastLift(p)));
+  return (
+    <div ref={box} className={styles.lastLift}>
+      <LineLifter at={at} />
+    </div>
   );
 }

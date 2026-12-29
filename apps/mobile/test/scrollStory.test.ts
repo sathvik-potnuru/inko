@@ -1,6 +1,6 @@
 /** The showcase page's scroll story: the same scroll position always gives the same drawing. */
 import { expect, it } from "vitest";
-import { barHeight, CHAPTERS, lifterAt, passing, pinned, REPS } from "../src/lib/scrollStory";
+import { CHAPTERS, lifterAt, passing, pinned, REPS } from "../src/lib/scrollStory";
 
 it("counts five reps while the first chapter scrolls, and seven after the third", () => {
   expect([0, 0.21, 0.5, 0.999, 1, 1.9].map((s) => lifterAt(s).reps)).toEqual([0, 1, 2, 4, 5, 5]);
@@ -30,11 +30,20 @@ it("measures how far a part has scrolled, and stays between 0 and 1", () => {
   expect(passing({ top: 0, height: 200 }, 1000)).toBe(1);
 });
 
-it("takes the bar from the floor to overhead, and never outside", () => {
-  for (let s = 0; s <= CHAPTERS.length; s += 0.05) {
-    expect(barHeight(lifterAt(s))).toBeGreaterThanOrEqual(-1e-6);
-    expect(barHeight(lifterAt(s))).toBeLessThanOrEqual(1 + 1e-6);
+it("lies on the bench for the set, then stands up without it", () => {
+  expect([0, 1.5, 2.9].map((s) => lifterAt(s).bench)).toEqual([1, 1, 1]);
+  expect(lifterAt(3.3).bench).toBe(0);
+  // Heads are at the same height as hips on the bench, and far above them when standing.
+  expect(lifterAt(0).head[1]).toBeCloseTo(lifterAt(0).hip[1], 3);
+  expect(lifterAt(5).head[1]).toBeLessThan(lifterAt(5).hip[1] - 50);
+});
+
+it("keeps arms and legs the same length while getting up, and finishes the press before the scene leaves", () => {
+  const far = (a: readonly [number, number], b: readonly [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (let s = 3; s <= 5; s += 0.02) {
+    const l = lifterAt(s);
+    expect(far(l.hip, l.shoulder), `body at ${s}`).toBeCloseTo(42, 3);
+    expect(far(l.hip, l.knee), `leg at ${s}`).toBeCloseTo(29, 0);
   }
-  expect(barHeight(lifterAt(3.38))).toBeCloseTo(1);
-  expect(barHeight(lifterAt(5))).toBeCloseTo(0);
+  expect(lifterAt(4.55).hand).toEqual(lifterAt(5).hand);
 });
