@@ -1,4 +1,4 @@
-import { Redirect, Tabs, usePathname } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import { StyleSheet, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
@@ -6,7 +6,6 @@ import { faceFor } from "../../components/Text";
 import { Icon, type IconName } from "../../components/ui";
 import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
-import { useStore } from "../../store";
 import { colors } from "../../theme";
 
 const TAB_HEIGHT = 62;
@@ -24,10 +23,8 @@ function tab(title: string, icon: IconName, part?: "progress") {
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const named = useStore((st) => st.profile.name.length > 0);
   const path = usePathname();
   const app = useLayout() === "app";
-  if (!named) return <Redirect href="/welcome" />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Tabs
