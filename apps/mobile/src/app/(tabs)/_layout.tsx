@@ -2,6 +2,7 @@ import { Redirect, Tabs, usePathname } from "expo-router";
 import { StyleSheet, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
+import { faceFor } from "../../components/Text";
 import { Icon, type IconName } from "../../components/ui";
 import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
@@ -42,7 +43,7 @@ export default function TabsLayout() {
             height: TAB_HEIGHT + insets.bottom,
             paddingTop: 6,
           },
-          tabBarLabelStyle: { fontSize: 11, lineHeight: 17, fontFamily: "NotoSans_600SemiBold" },
+          tabBarLabelStyle: { fontSize: 11, lineHeight: 17, ...faceFor("600") },
           sceneStyle: { backgroundColor: colors.bg },
         }}
       >

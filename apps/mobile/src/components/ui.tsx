@@ -1,11 +1,11 @@
 /** Small building blocks shared by every screen. */
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode, Ref } from "react";
-import { Pressable, ScrollView, View, type HostInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { useRef, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Pressable, ScrollView, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
-import { colors, font, MAX_PAGE, radius, space, themedStyles } from "../theme";
+import { colors, font, inkOn, MAX_PAGE, radius, space, themedStyles } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -29,6 +29,8 @@ export function Screen({
   scroll = true,
   bottomSpace = 140,
   wholeWidth,
+  startAt = 0,
+  onScrollTo,
 }: {
   children: ReactNode;
   title?: string;
@@ -39,7 +41,12 @@ export function Screen({
   bottomSpace?: number;
   /** On the website, no limit on how wide the page gets. */
   wholeWidth?: boolean;
+  /** Opens scrolled this far down, for a page that was just drawn again. */
+  startAt?: number;
+  onScrollTo?: (y: number) => void;
 }) {
+  const scroller = useRef<ScrollViewInstance>(null);
+  const started = useRef(startAt === 0);
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const web = layout !== "app";
@@ -60,6 +67,14 @@ export function Screen({
   }
   return (
     <ScrollView
+      ref={scroller}
+      onScroll={onScrollTo && ((e) => onScrollTo(e.nativeEvent.contentOffset.y))}
+      scrollEventThrottle={32}
+      onContentSizeChange={() => {
+        if (started.current) return;
+        started.current = true;
+        scroller.current?.scrollTo({ y: startAt, animated: false });
+      }}
       style={styles.screen}
       contentContainerStyle={web ? [styles.webPage, { padding: sides }, wholeWidth && { maxWidth: "100%" }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
       keyboardShouldPersistTaps="handled"
@@ -127,7 +142,7 @@ const buttonColors = (variant: ButtonVariant): { bg: string; fg: string; border:
   secondary: { bg: colors.cardRaised, fg: colors.text, border: colors.cardRaised },
   ghost: { bg: "transparent", fg: colors.accent, border: "transparent" },
   danger: { bg: colors.dangerSoft, fg: colors.danger, border: "transparent" },
-  success: { bg: colors.success, fg: colors.onAccent, border: colors.success },
+  success: { bg: colors.success, fg: colors.onSuccess, border: colors.success },
   outline: { bg: "transparent", fg: colors.text, border: colors.border },
 })[variant];
 
@@ -195,7 +210,7 @@ export function Chip({ label, active, onPress, color, raised }: { label: string;
       aria-pressed={!!active}
       style={[styles.chip, raised && { backgroundColor: colors.cardRaised }, active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent }]}
     >
-      <Text style={[styles.chipText, active && { color: colors.onAccent }]}>{label}</Text>
+      <Text style={[styles.chipText, active && { color: color ? inkOn(color) : colors.onAccent }]}>{label}</Text>
     </Pressable>
   );
 }

@@ -259,7 +259,7 @@ export function SetRows(props: {
                   onPress={() => tick(i)}
                   style={({ pressed }) => [s.tick, current && !r.done && s.tickCurrent, r.done && s.tickDone, pressed && { opacity: 0.7 }]}
                 >
-                  <Icon name="checkmark" size={22} color={r.done || (current && !r.done) ? colors.onAccent : colors.textFaint} />
+                  <Icon name="checkmark" size={22} color={r.done ? colors.onSuccess : current ? colors.onAccent : colors.textFaint} />
                 </Pressable>
               ) : null}
             </View>

@@ -1,10 +1,10 @@
 /**
- * Inko's two themes. Every colour in the app comes from here.
+ * The theme that's showing. Every colour in the app comes from here.
  *
- * Dark is black with ivory; light is white and ivory with bronze, because ivory
- * is too pale to see on white. Ivory or bronze means "do this", and green means
- * "done" or "better". The other colours are only for warnings, set types and
- * muscle groups. The rules are in skills.md.
+ * Inko's own dark is black with ivory; its light is white and ivory with bronze,
+ * because ivory is too pale to see on white. People can choose another theme or
+ * their own colours (lib/themes.ts). In all of them the accent means "do this",
+ * and green means "done" or "better". The rules are in skills.md.
  *
  * `colors`, `font`, `muscleColors` and `themedStyles` always give the current
  * theme's values. app/_layout.tsx redraws the screens when the theme changes,
@@ -12,95 +12,34 @@
  * a file.
  */
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
+import { darkMuscles, themeFor, type Colors, type Look, type Scheme } from "./lib/themes";
 
-export type Scheme = "light" | "dark";
+export { darkMuscles, inkOn, type Scheme } from "./lib/themes";
 /** "auto" follows the phone's own setting. */
 export type ThemeChoice = Scheme | "auto";
 
-const dark = {
-  /** Around the phone-width app on a wide screen (web). */
-  frame: "#000000",
-  bg: "#000000",
-  card: "#1A1A1E",
-  cardRaised: "#2C2C32",
-  border: "#36363D",
-  text: "#F6F6F8",
-  textMuted: "#A3A3AD",
-  textFaint: "#7E7E88",
-  accent: "#F2E2C0",
-  accentSoft: "rgba(242, 226, 192, 0.12)",
-  onAccent: "#0D0D0F",
-  /** Done or better than before. A small signal, never a large area. */
-  success: "#A8F0D0",
-  successSoft: "rgba(168, 240, 208, 0.1)",
-  danger: "#FF7A6B",
-  dangerSoft: "rgba(255, 122, 107, 0.13)",
-  onDanger: "#2A0807",
-  warmup: "#E8B04B",
-  drop: "#6FA8F5",
-  /** Past weeks in the volume chart. This week uses the accent. */
-  chartPast: "#6E675A",
-  /** The mic button while it records. */
-  recording: "#C8322F",
-  onRecording: "#FFFFFF",
-  scrim: "rgba(0, 0, 0, 0.7)",
-};
-type Colors = typeof dark;
+let scheme: Scheme = "dark";
+let current = themeFor("dark", "inko");
+/** Different for every theme, so styles and screens know when to be made again. */
+let currentKey = "dark:\"inko\"";
 
-const light: Colors = {
-  frame: "#ECE6D8",
-  bg: "#FFFFFF",
-  card: "#F8F5EE",
-  cardRaised: "#ECE6D8",
-  border: "#D8D0BE",
-  text: "#0D0D0F",
-  textMuted: "#5F5A4E",
-  textFaint: "#7A7364",
-  accent: "#6B5524",
-  accentSoft: "rgba(242, 226, 192, 0.6)",
-  onAccent: "#FFFFFF",
-  success: "#1E6B4B",
-  successSoft: "rgba(30, 107, 75, 0.09)",
-  danger: "#B3261E",
-  dangerSoft: "rgba(179, 38, 30, 0.09)",
-  onDanger: "#FFFFFF",
-  warmup: "#8A5A00",
-  drop: "#1D5FBF",
-  chartPast: "#CDBF9C",
-  recording: "#C8322F",
-  onRecording: "#FFFFFF",
-  scrim: "rgba(0, 0, 0, 0.45)",
-};
-
-/** Colour for each muscle group in charts and tags. */
-export const darkMuscles: Record<string, string> = {
-  chest: "#FF7A4D",
-  back: "#6FA8F5",
-  legs: "#7BC74D",
-  shoulders: "#E8B04B",
-  arms: "#C58AF0",
-  core: "#4CC9C0",
-  cardio: "#F07FA8",
-};
-const lightMuscles: Record<string, string> = {
-  chest: "#B93A0B",
-  back: "#1D5FBF",
-  legs: "#3A741B",
-  shoulders: "#8A5A00",
-  arms: "#7A3BB0",
-  core: "#0B6E66",
-  cardio: "#B02A5E",
-};
-
-let current: Scheme = "dark";
-
-/** Called by app/_layout.tsx before it draws the screens. */
-export function setScheme(scheme: Scheme) {
-  current = scheme;
+/**
+ * Called by app/_layout.tsx before it draws the screens.
+ *
+ * @returns a key that changes when any colour does
+ */
+export function setTheme(next: Scheme, look: Look): string {
+  const key = `${next}:${JSON.stringify(look)}`;
+  if (key !== currentKey) {
+    scheme = next;
+    current = themeFor(next, look);
+    currentKey = key;
+  }
+  return key;
 }
 
-/** Whether the dark colours are showing. */
-export const isDark = () => current === "dark";
+/** Whether a dark theme is showing. */
+export const isDark = () => scheme === "dark";
 
 /** An object whose values are looked up in the current theme each time they're read. */
 function live<T extends object>(keys: string[], values: () => T): T {
@@ -109,17 +48,18 @@ function live<T extends object>(keys: string[], values: () => T): T {
   return out as T;
 }
 
-export const colors: Readonly<Colors> = live(Object.keys(dark), () => (current === "light" ? light : dark));
-export const muscleColors: Readonly<Record<string, string>> = live(Object.keys(darkMuscles), () =>
-  current === "light" ? lightMuscles : darkMuscles,
-);
+export const colors: Readonly<Colors> = live(Object.keys(current.colors), () => current.colors);
+export const muscleColors: Readonly<Record<string, string>> = live(Object.keys(darkMuscles), () => current.muscles);
 
 type AnyStyle = ViewStyle | TextStyle | ImageStyle;
 
-/** Like StyleSheet.create, but made once for each theme. */
+/** Like StyleSheet.create, but made again when the theme changes. Only the current theme's styles are kept. */
 export function themedStyles<const T extends Record<string, AnyStyle>>(make: () => T): T {
-  const made: Partial<Record<Scheme, T>> = {};
-  const styles = () => (made[current] ??= StyleSheet.create(make()) as T);
+  let made: { key: string; styles: T } | null = null;
+  const styles = () => {
+    if (made?.key !== currentKey) made = { key: currentKey, styles: StyleSheet.create(make()) as T };
+    return made.styles;
+  };
   return live(Object.keys(styles()), styles);
 }
 

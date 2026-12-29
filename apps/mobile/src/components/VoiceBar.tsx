@@ -437,7 +437,7 @@ export function VoiceBar({
             onPress={toggleHandsFree}
             style={({ pressed }) => [s.hands, left ? s.handsSmall : s.handsWide, handsFree && s.handsOn, pressed && { opacity: 0.7 }]}
           >
-            <Icon name="headset" size={22} color={handsFree ? colors.onAccent : colors.accent} />
+            <Icon name="headset" size={22} color={handsFree ? colors.onSuccess : colors.accent} />
             {left ? (
               handsFree ? <Text style={s.handsStop}>Stop</Text> : null
             ) : (
@@ -533,7 +533,7 @@ const s = themedStyles(() => ({
   handsSmall: { minWidth: 60, justifyContent: "center", gap: 6, paddingHorizontal: space.md },
   handsTitle: { color: colors.text, fontSize: 16, fontWeight: "700", lineHeight: 21 },
   handsHint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  handsStop: { color: colors.onAccent, fontSize: 15, fontWeight: "700" },
+  handsStop: { color: colors.onSuccess, fontSize: 15, fontWeight: "700" },
   handsOn: { backgroundColor: colors.success },
   mic: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   micOn: { backgroundColor: colors.recording },
