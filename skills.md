@@ -41,7 +41,7 @@ Colour never carries meaning alone: add a tick, a sign or a word.
 - **Few cards.** Lists are plain rows with a hairline between them. Never a card in a card.
 - Corners: 5 for small, 8 for buttons, chips and inputs, 10 for cards. Only round things (avatars, days, play) are round.
 - On the website, sections are ruled: a line on top and no box around them.
-- Two marks from the gym: a hand-drawn chalk line under a page's greeting, and an engraved weight plate behind an empty corner (`components/Chalk.tsx`). One of each per page at most, never behind text.
+- One mark from the gym: a hand-drawn chalk line under a page's greeting (`components/Chalk.tsx`). One per page at most.
 - Row gap < group gap < section gap (8, 16, 28).
 - At most one badge in a row.
 - Text is 12 or larger. Numbers use `tabular-nums`, so they don't jump.

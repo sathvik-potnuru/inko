@@ -71,14 +71,14 @@ export function VolumeBars({ height }: { height?: number }) {
 }
 
 /** The month, where a training day opens its workout, or the list if there were more that day. */
-export function TrainingCalendar({ trained }: { trained: Set<string> }) {
+export function TrainingCalendar() {
   const router = useRouter();
   const open = (day: string) => {
     const found = workoutsWhere(useStore.getState().workouts, { day });
     if (found.length === 1) router.push(`/history/${found[0]!.id}`);
     else router.push({ pathname: "/history", params: { day } });
   };
-  return <MonthCalendar trained={trained} onPressDay={open} />;
+  return <MonthCalendar onPressDay={open} />;
 }
 
 /** Sets per muscle. Each row opens the muscle's own page, also at 0: that's when people wonder what to do. */

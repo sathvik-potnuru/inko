@@ -13,6 +13,7 @@ import { voiceAvailable } from "../../lib/voiceApi";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
 import { HomePage } from "../../components/web/HomePage";
 import { InkoIntro } from "../../components/InkoIntro";
+import { RecapDue } from "../../components/RecapParts";
 import { PreviousWorkouts } from "../../components/PreviousWorkouts";
 import { useStore } from "../../store";
 import { colors, font, radius, space, themedStyles } from "../../theme";
@@ -115,6 +116,7 @@ function HomeFeed() {
 
   return (
     <>
+      <RecapDue />
       <View style={s.start}>
         <Pressable
           accessibilityRole="button"

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { exerciseById, exerciseKind, MUSCLE_GROUPS, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatVolume } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
-import { allPRs, daysThisWeek, setsPerMuscle, streakHint, trainedDays, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
+import { allPRs, daysThisWeek, setsPerMuscle, streakHint, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
 import type { Workout } from "../../lib/types";
 import { useSpeakSet, useStartWorkout } from "../../lib/useStartWorkout";
 import { voiceAvailable } from "../../lib/voiceApi";
@@ -15,7 +15,8 @@ import { Donut, Ring } from "../charts";
 import { ExerciseTrend } from "../ExerciseTrend";
 import { InkoIntro } from "../InkoIntro";
 import { PrList, TrainingCalendar, VolumeBars } from "../ProgressParts";
-import { ChalkLine, PlateLines } from "../Chalk";
+import { ChalkLine } from "../Chalk";
+import { RecapDue } from "../RecapParts";
 import { PreviousWorkouts } from "../PreviousWorkouts";
 import { Text } from "../Text";
 import { Button, Icon, Screen } from "../ui";
@@ -47,7 +48,6 @@ export function HomePage() {
     () => ({
       done: daysThisWeek(workouts),
       streak: weekStreak(workouts, goal),
-      trained: trainedDays(workouts),
       prs: allPRs(workouts),
       muscles: setsPerMuscle(workouts, new Date(Date.now() - 30 * DAY_MS)),
       top: mostDone(workouts),
@@ -59,6 +59,7 @@ export function HomePage() {
 
   return (
     <Screen>
+      <RecapDue />
       <Grid>
         <Cell wide={12}>
           <Hero prsThisWeek={data.prs.filter((p) => new Date(p.at) >= weekStart(new Date())).length} />
@@ -152,7 +153,7 @@ export function HomePage() {
         </Cell>
         <Cell wide={12}>
           <Section title="Calendar">
-            <TrainingCalendar trained={data.trained} />
+            <TrainingCalendar />
           </Section>
         </Cell>
       </Grid>
@@ -179,7 +180,6 @@ function Hero({ prsThisWeek }: { prsThisWeek: number }) {
   ];
   return (
     <View style={[s.hero, beside && { flexDirection: "row-reverse", alignItems: "center" }]}>
-      <PlateLines color={scene.ball} opacity={0.14} size={beside ? 420 : 240} />
       <View style={beside ? { flex: 1, maxWidth: 560 } : { width: "100%" }}>
         <InkoIntro stay />
       </View>

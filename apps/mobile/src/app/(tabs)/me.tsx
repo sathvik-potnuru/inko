@@ -5,6 +5,7 @@ import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
+import { RecapWhen } from "../../components/RecapParts";
 import { ReminderCard } from "../../components/ReminderCard";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
@@ -221,6 +222,15 @@ export default function Me() {
       ),
     },
     canRemind && !demo && { id: "reminders", wideOnPhone: true, view: <ReminderCard /> },
+    {
+      id: "recap",
+      view: (
+        <PinCard icon="film-outline" title="Your story">
+          <RecapWhen />
+          <Button label="Watch my week" icon="play-circle-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
+        </PinCard>
+      ),
+    },
     !short && { id: "picture", tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
     voiceAvailable && {
       id: "voice",

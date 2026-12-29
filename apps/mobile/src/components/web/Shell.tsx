@@ -20,7 +20,6 @@ import { askAvailable, AskMic, askTyped, Examples, useExamples, worthAsking } fr
 import { EquipmentIcon } from "../EquipmentIcon";
 import { Text, TextInput } from "../Text";
 import { Icon, IconButton, type IconName } from "../ui";
-import { ViewSwitch } from "./ViewSwitch";
 
 const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that belong to it. */ also?: string[] }[] = [
   { href: "/", label: "Home", icon: "home" },
@@ -144,7 +143,6 @@ function TopBar({ path, narrow }: { path: string; narrow: boolean }) {
     <View style={[s.top, narrow && { paddingHorizontal: space.md }]}>
       <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search key={path} narrow={narrow} inWorkout={path === "/workout"} />}</View>
       {path === "/" || path === "/workout" ? null : <Resume small={narrow} />}
-      {narrow ? null : <ViewSwitch />}
       <IconButton
         name={isDark() ? "sunny-outline" : "moon-outline"}
         label={isDark() ? "Use light colours" : "Use dark colours"}

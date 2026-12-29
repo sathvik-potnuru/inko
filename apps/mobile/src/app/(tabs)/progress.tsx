@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { View } from "react-native";
+import { RecapLinks } from "../../components/RecapParts";
 import { Text } from "../../components/Text";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { HistoryHead, HistoryRow, LiftList, MuscleBars, prCounts, PrList, TrainingCalendar, VolumeBars } from "../../components/ProgressParts";
@@ -10,7 +11,7 @@ import { Button, Empty, Screen, Stat } from "../../components/ui";
 import { WorkoutCard } from "../../components/WorkoutCard";
 import { formatDuration } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
-import { allPRs, daysBefore, mainLifts, setsPerMuscle, trainedDays, TREND_DAYS, workoutDurationSeconds, weekStreak } from "../../lib/stats";
+import { allPRs, daysBefore, mainLifts, setsPerMuscle, TREND_DAYS, workoutDurationSeconds, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
 import { font, space, themedStyles } from "../../theme";
 
@@ -29,7 +30,6 @@ export default function Progress() {
     const monthStart = daysBefore(30);
     const prs = allPRs(workouts);
     return {
-      trained: trainedDays(workouts),
       muscles: setsPerMuscle(workouts, monthStart),
       prs,
       prCounts: prCounts(prs),
@@ -60,6 +60,9 @@ export default function Progress() {
   return (
     <Screen title="Progress">
       <Grid>
+        <Cell wide={12}>
+          <RecapLinks />
+        </Cell>
         <Cell wide={6}>
           <HowAmIDoing />
         </Cell>
@@ -86,7 +89,7 @@ export default function Progress() {
         </Cell>
         <Cell wide={4} medium={6}>
           <Section title="Calendar" right={<Text style={font.small}>{streak}-week streak</Text>}>
-            <TrainingCalendar trained={data.trained} />
+            <TrainingCalendar />
           </Section>
         </Cell>
 

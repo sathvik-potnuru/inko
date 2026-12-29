@@ -27,6 +27,7 @@ export const INSIDE_PAGES = [
   "scan",
   "log",
   "records",
+  "recap",
   "history/index",
   "history/[id]",
   "friends",

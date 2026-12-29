@@ -15,7 +15,7 @@ import { SIGN_IN_TEXT } from "../lib/signInText";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
 import { colors, font, radius, scene, space, themedStyles } from "../theme";
-import { ChalkLine, PlateLines } from "./Chalk";
+import { ChalkLine } from "./Chalk";
 import { LanguageList } from "./LanguageList";
 import { Text } from "./Text";
 import { Icon, IconButton } from "./ui";
@@ -179,7 +179,6 @@ export function SignInFrame({ children, greet = false, onClose }: {
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <PlateLines />
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[{ flexGrow: 1, paddingBottom: insets.bottom + space.xl }, split && s.formHalf]}
