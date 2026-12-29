@@ -170,8 +170,7 @@ benchmarks        speech and question tests
 | Sarvam Prism | Double-checks the action before it's saved | [Working](apps/api/src/sarvam/prism.ts) |
 | Bulbul V4 Flash | Speaks the reply | [Working](apps/api/src/sarvam/bulbul.ts) |
 | Sarvam Vision | Reads an uploaded workout plan | [Working](apps/api/src/sarvam/vision.ts) |
-| Token Factory (gemma4) | Reads photos of meals, body reports and machines | [Working](apps/api/src/sarvam/photos.ts), accuracy not measured yet |
-| Voice Agents | A buddy call when you skip a workout | Planned |
+| Token Factory (gemma4) | Reads photos of meals, body reports and machines | [Working](apps/api/src/sarvam/photos.ts) |
 
 ### How well it understands
 
