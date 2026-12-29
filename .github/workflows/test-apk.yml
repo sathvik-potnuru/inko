@@ -1,0 +1,120 @@
+# Builds "Inko Test" for Android each time main changes, to try on a phone.
+#
+#   main changes -> build here with Gradle -> check the APK -> download
+#
+# deploy.yml runs the type checks and tests for the same change, so they aren't repeated here.
+#
+# It builds on GitHub's computer and not on Expo's, so it doesn't use the 15 free builds a
+# month. Download it from the run's page, under Artifacts (LAUNCH.md, "Test builds").
+#
+# This is never the app people use. It has its own package, app.inko.gym.test, and is signed
+# with the public test key from Expo's template. release-apk.yml makes the real one.
+name: Android test build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  # Only when a pull request changes how the app is built, to catch a broken build before main.
+  pull_request:
+    paths:
+      - .github/workflows/test-apk.yml
+      - apps/mobile/app.config.js
+      - apps/mobile/app.json
+      - apps/mobile/package.json
+  # Adds a "Run workflow" button, to build any branch.
+  workflow_dispatch:
+
+# The code can be read, and nothing on GitHub can be changed.
+permissions:
+  contents: read
+
+# Only the newest build of a branch is useful, so a new change stops the older one.
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Inko Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      INKO_VARIANT: test
+      # Goes up with every run, so a newer build installs over an older one.
+      INKO_VERSION_CODE: ${{ github.run_number }}
+      # Built into the app, so these are public. They're GitHub variables, not secrets.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+    steps:
+      # Without these the build still works, but the app has no login or no mic button.
+      - name: Check that the settings are there
+        run: |
+          missing=0
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_KEY EXPO_PUBLIC_API_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing. Add it in Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          cache-dependency-path: package-lock.json
+          # The version React Native's build tools ask for.
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+
+      # android/ isn't in Git. Expo makes it from app.json and app.config.js.
+      - name: Make the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      # Only arm64, which nearly every phone from the last years has. All four kinds would
+      # take longer and make the file much larger.
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Check the APK
+        env:
+          APK: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          name=$("$aapt2" dump packagename "$APK")
+          if [ "$name" != "app.inko.gym.test" ]; then
+            echo "::error::This is $name and not the test app. Don't share it."
+            exit 1
+          fi
+          unzip -p "$APK" assets/index.android.bundle > "$RUNNER_TEMP/bundle"
+          if ! grep -aqF "$EXPO_PUBLIC_API_URL" "$RUNNER_TEMP/bundle"; then
+            echo "::error::The voice server's address isn't in the app, so it would have no mic button"
+            exit 1
+          fi
+          # The same check as release-apk.yml: a Sarvam key, a Supabase service key or a login.
+          if grep -aqE 'sk_[a-z0-9]{8}_[A-Za-z0-9]{20,}|service_role|eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}' "$RUNNER_TEMP/bundle"; then
+            echo "::error::There is a secret key in the app. Don't share this APK."
+            exit 1
+          fi
+          mv "$APK" "$RUNNER_TEMP/inko-test.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inko-test-apk
+          path: ${{ runner.temp }}/inko-test.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
