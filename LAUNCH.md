@@ -253,6 +253,35 @@ The newest normal release always downloads from
 Secrets and variables → Actions. Never put it in the repo or a chat. The button appears once
 `.github/workflows/release-apk.yml` is on `main`.
 
+### Test builds, without Expo's limit
+
+Each time `main` changes, GitHub builds **Inko Test** (`.github/workflows/test-apk.yml`). It uses
+GitHub's computer instead of Expo's, so it doesn't use the 15 free builds, and it needs no Expo login.
+
+1. Open **Actions → Android test build** and choose the newest run.
+2. Under **Artifacts**, download `inko-test-apk` (you need to be signed in to GitHub, and it's kept for 7 days).
+3. Unzip it and open `inko-test.apk` on an Android phone.
+
+To try another branch, use **Run workflow** there and choose the branch.
+
+| | Inko Test | Inko |
+|---|---|---|
+| Made by | `test-apk.yml`, by itself | `release-apk.yml`, when someone starts it |
+| Built on | GitHub, no monthly limit | Expo, 15 a month |
+| Package | `app.inko.gym.test` | `app.inko.gym` |
+| Signed with | The public test key from Expo's template | The team's own key, kept by Expo |
+| For | The team | Everyone |
+
+They're two separate apps, so both can be on one phone and a test build never touches the workouts
+in the real one. **Inko Test still uses the live Supabase and voice server**, so sign in with a test
+account. Never share it as the real app: anyone can sign with its key.
+
+**Google sign-in** in Inko Test needs `inko-test://google` in Supabase's Redirect URLs. Without it,
+Google ends on the website. It runs only on 64-bit ARM phones, which nearly all recent ones are.
+
+`apps/mobile/app.config.js` makes the difference between the two: `INKO_VARIANT=test` builds Inko
+Test, and without it the app is exactly what `app.json` says.
+
 ## 5. Voice server on Cloudflare Workers
 
 The server refuses anyone without an Inko login and limits voice use each day, so a
