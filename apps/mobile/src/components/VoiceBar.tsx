@@ -1,7 +1,8 @@
 /**
- * The mic at the bottom of a workout. Tap, say the set, tap again. The set is
- * filled in and ticked, a card shows what Inko heard with Undo next to it, and
- * Inko says the result aloud.
+ * The mic at the bottom of a workout. Tap and say the set. The mic turns off when
+ * the person stops talking, or with a second tap. The set is filled in and ticked, a
+ * card shows what Inko heard with Undo next to it, and Inko says the result aloud.
+ * When Inko asks something, the mic opens again by itself for the answer.
  *
  * With hands-free on, Inko listens again by itself after each reply and knows
  * when the person has finished, so it works through earphones with no taps.
@@ -9,6 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { ActivityIndicator, Animated, AppState, Platform, Pressable, View } from "react-native";
+import type { Question } from "@inko/shared";
 import { create } from "zustand";
 import { markSteps, setMic, useDemo } from "../lib/demoMode";
 import { exerciseById } from "../lib/exercises";
@@ -46,6 +48,10 @@ const CANNOT_SPEAK = new Set<string>(["sarvam_busy", "offline", "voice_unavailab
 const ENDS_HANDS_FREE = new Set<string>(["voice_unavailable", "login_required", "daily_limit", "offline"]);
 /** After this many clips in a row that weren't a set, it's probably other people talking. */
 const MAX_MISSES = 4;
+/** Inko opens the mic for an answer this often in a row. After that it waits for a tap, or a noisy room could go on for ever. */
+const MAX_ANSWERS = 3;
+/** Questions from the server that the next sentence answers. */
+const WANTS_ANSWER = new Set<Question>(["unclear", "which_exercise", "how_many", "check_number"]);
 /** If the phone never says a reply ended, listen again anyway. */
 const LONGEST_REPLY_MS = 20_000;
 
@@ -94,6 +100,19 @@ export function VoiceBar({
   const [handsFree, setHandsFree] = useState(false);
   useEffect(() => onHandsFree?.(handsFree), [handsFree, onHandsFree]);
   const misses = useRef(0);
+  /** Inko asked something, so the mic opens for the answer once Inko is quiet. */
+  const [expecting, setExpecting] = useState(false);
+  /** The mic is open for an answer, not for a new set. */
+  const [answering, setAnswering] = useState(false);
+  const answers = useRef(0);
+  const expectAnswer = () => {
+    if (handsFree || ++answers.current <= MAX_ANSWERS) setExpecting(true);
+  };
+  const dropAnswer = () => {
+    answers.current = 0;
+    setExpecting(false);
+    setAnswering(false);
+  };
   /** When Inko asked which exercise it was, or 0. The next sentence may be just a name. */
   const askedExerciseAt = useRef(0);
   /** True while hands-free, not a tap, is what opens the mic. */
@@ -155,6 +174,8 @@ export function VoiceBar({
     useVoiceHistory.setState({ entries: result.history });
     if (result.weeklyGoal !== undefined) store.updateProfile({ weeklyGoal: result.weeklyGoal });
     if (result.restSeconds > 0) store.startRest(result.restSeconds);
+    if (result.asking) expectAnswer();
+    else answers.current = 0;
     buzz(result.asking ? "warning" : "success");
     const message = [result.message, caution].filter(Boolean).join(" ");
     setNote({ text: message, tone: result.asking || caution ? "ask" : "good", heard, undo: result.canUndo });
@@ -163,6 +184,7 @@ export function VoiceBar({
   /** Shows and says an answer that changed nothing. */
   const tell = ({ ok, message, speech = message }: { ok: boolean; message: string; speech?: string }, heard: string, spoken: ReplyLang) => {
     misses.current = 0;
+    answers.current = 0;
     buzz(ok ? "success" : "warning");
     setNote({ text: message, tone: ok ? "good" : "bad", heard });
     void speak(speech, spoken);
@@ -172,6 +194,8 @@ export function VoiceBar({
     const { active: before, doubleCheck, profile: { unit } } = useStore.getState();
     if (before?.id !== workoutId) return;
     setNote(null);
+    setExpecting(false);
+    setAnswering(false);
     setThinking(true);
     const inWorkout = before.exercises.map((e) => e.exerciseId);
     const askedExercise = Date.now() - askedExerciseAt.current < ANSWER_WITHIN_MS;
@@ -253,6 +277,7 @@ export function VoiceBar({
     if (hint === "exercise") {
       misses.current = 0;
       askedExerciseAt.current = Date.now();
+      expectAnswer();
       buzz("warning");
       setNote({ text: text.rightExercise, tone: "ask", heard: transcript, undo: true });
       void speak(text.rightExercise, spoken);
@@ -262,6 +287,7 @@ export function VoiceBar({
       if (missed(spoken)) return;
       buzz("warning");
       setNote({ text: text.questions[question], tone: "ask", heard: transcript });
+      if (WANTS_ANSWER.has(question)) expectAnswer();
       if (!(handsFree && question === "off_topic")) void speak(text.questions[question], spoken);
       return;
     }
@@ -301,7 +327,12 @@ export function VoiceBar({
   useEffect(() => {
     if (handsFree && recorder.state === "idle" && !thinking && !talking) {
       byItself.current = true;
-      void recorder.start(true);
+      void recorder.start(expecting ? "hands_free_answer" : "hands_free");
+    }
+    if (!handsFree && !byItself.current && expecting && recorder.state === "idle" && !thinking && !talking) {
+      setExpecting(false);
+      setAnswering(true);
+      void recorder.start("answer");
     }
     // Turned off, maybe while the mic was still opening.
     if (!handsFree && byItself.current && recorder.state === "recording") void recorder.cancel();
@@ -309,7 +340,7 @@ export function VoiceBar({
       byItself.current = false;
       recorder.releaseHeadset();
     }
-  }, [handsFree, recorder, thinking, talking]);
+  }, [handsFree, recorder, thinking, talking, expecting]);
 
   // Phones don't let an app keep the mic in the background, so turn it off there.
   useEffect(() => {
@@ -325,6 +356,7 @@ export function VoiceBar({
     unlockSpeaker();
     hush();
     misses.current = 0;
+    dropAnswer();
     setNote(null);
     // Turning it off by hand also stops it from starting by itself next time.
     if (handsFree) useStore.setState({ handsFree: false });
@@ -336,19 +368,24 @@ export function VoiceBar({
     if (!listenNow || listened.current) return;
     listened.current = true;
     if (listenNow === "hands_free") setHandsFree(true);
-    else void recorder.start();
+    else void recorder.start("tap");
   }, [listenNow, recorder]);
 
   /** Silent, because someone who taps Undo is already looking at the screen. */
   const undo = () => {
     hush();
     askedExerciseAt.current = 0;
+    // The question was about the set that's going away.
+    if (answering) void recorder.cancel();
+    dropAnswer();
     const { active, profile } = useStore.getState();
     if (active) finish(undoVoice(active, useVoiceHistory.getState().entries, lang, profile.unit));
   };
 
   const close = () => {
     hush();
+    if (answering) void recorder.cancel();
+    dropAnswer();
     setNote(null);
   };
 
@@ -367,8 +404,9 @@ export function VoiceBar({
     hush(); // Or the mic would record Inko.
     if (recording) return void recorder.stop();
     if (handsFree) return; // It starts listening by itself once Inko is quiet.
+    dropAnswer();
     setNote(null);
-    void recorder.start();
+    void recorder.start("tap");
   };
 
   const status = thinking
@@ -380,7 +418,11 @@ export function VoiceBar({
           ? "I hear you…"
           : LISTENING
       : recording
-        ? "Speak now"
+        ? recorder.hearing
+          ? "I hear you…"
+          : answering
+            ? "Listening for your answer"
+            : "Speak now"
         : waiting
           ? "Wait…"
           : null;
@@ -528,7 +570,7 @@ const s = themedStyles(() => ({
   statusText: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.recording },
   liveTime: { color: colors.textMuted, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  hands: { height: 60, borderRadius: 30, flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.card },
+  hands: { height: 60, borderRadius: radius.md, flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.card },
   handsWide: { flex: 1, paddingHorizontal: space.lg + 2, borderWidth: 1, borderColor: colors.border },
   handsSmall: { minWidth: 60, justifyContent: "center", gap: 6, paddingHorizontal: space.md },
   handsTitle: { color: colors.text, fontSize: 16, fontWeight: "700", lineHeight: 21 },

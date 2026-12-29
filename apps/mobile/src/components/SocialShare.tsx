@@ -30,6 +30,8 @@ export function SocialShare({ workoutId, caption, photo }: { workoutId: string; 
   useEffect(() => { if (drawn.current !== photo) setOpen(false); }, [photo]);
   if (!workout) return null;
 
+  /** Only with the person's own words or photo. */
+  const empty = !caption.trim() && !photo;
   const text = shareText(workout, workouts, unit, caption);
   const share = async () => {
     setBusy(true);
@@ -49,8 +51,8 @@ export function SocialShare({ workoutId, caption, photo }: { workoutId: string; 
 
   return (
     <View style={{ gap: space.md }}>
-      <Button label="Share to social media" icon="share-social-outline" disabled={busy} onPress={() => (open ? setOpen(false) : void share())} />
-      {open ? (
+      <Button label="Share to social media" icon="share-social-outline" disabled={busy || empty} onPress={() => (open ? setOpen(false) : void share())} />
+      {open && !empty ? (
         <View style={s.panel}>
           {picture ? <Image source={{ uri: picture.uri }} style={s.picture} accessibilityLabel={`Picture of ${workout.name} to share`} /> : null}
           <View style={s.choices}>

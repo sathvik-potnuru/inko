@@ -27,6 +27,9 @@ function sizes(flat: TextStyle, usual?: number) {
   return { fontSize, ...(typeof flat.lineHeight === "number" ? { lineHeight: (flat.lineHeight * fontSize) / asked } : null) };
 }
 
+/** Text sized by its screen's width is 0 until that's measured, and Android closes the app for a size of 0. */
+const unmeasured = (flat: TextStyle) => (flat.fontSize !== undefined && !(Number(flat.fontSize) > 0) ? { fontSize: 1, lineHeight: undefined } : null);
+
 const wordsIn = (children: ReactNode) => [children].flat().filter((c) => typeof c === "string").join(" ");
 
 // Text inside Text inherits its parent's font unless it sets its own weight.
@@ -40,10 +43,10 @@ const Nested = createContext(false);
 export function Text({ style, font, brand, steady, ...rest }: TextProps & { font?: FontId; brand?: boolean; steady?: boolean }) {
   const nested = useContext(Nested);
   const flat = StyleSheet.flatten(style) ?? {};
-  if (brand) return <RNText {...rest} style={[flat, face("noto", weightFor(flat.fontWeight, "normal"))]} />;
+  if (brand) return <RNText {...rest} style={[flat, face("noto", weightFor(flat.fontWeight, "normal")), unmeasured(flat)]} />;
   const words = wordsIn(rest.children);
   const own = flat.fontWeight != null || !nested || fontOf(words, "inter") !== "inter";
-  const text = <RNText {...rest} style={[flat, !steady && sizes(flat, nested ? undefined : 14), own && faceFor(flat.fontWeight, words, font)]} />;
+  const text = <RNText {...rest} style={[flat, !steady && sizes(flat, nested ? undefined : 14), own && faceFor(flat.fontWeight, words, font), unmeasured(flat)]} />;
   return nested ? text : <Nested.Provider value={true}>{text}</Nested.Provider>;
 }
 

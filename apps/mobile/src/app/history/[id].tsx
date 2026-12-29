@@ -1,11 +1,15 @@
 /** A finished workout. Opened with ?summary=1 right after finishing, it celebrates first. */
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ring } from "../../components/charts";
+import { DeleteWorkout } from "../../components/DeleteWorkout";
 import { EquipmentBadge } from "../../components/ExerciseDemo";
 import { PostWorkout } from "../../components/PostWorkout";
+import { RecapPlayer } from "../../components/RecapPlayer";
+import { useLog } from "../../components/RecapParts";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { useDemo } from "../../lib/demoMode";
@@ -14,9 +18,10 @@ import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
+import { makeRecap } from "../../lib/recap";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
-import { confirm, notify } from "../../lib/platform";
-import { doneSets, formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
+import { notify } from "../../lib/platform";
+import { dayKey, doneSets, formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
 import type { Unit, WorkoutSet } from "../../lib/types";
 import { useStore } from "../../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
@@ -39,6 +44,10 @@ export default function WorkoutDetail() {
   const unit = useStore((s) => s.profile.unit);
   const language = useStore((s) => s.language);
   const workout = workouts.find((w) => w.id === id);
+  const log = useLog();
+  const wanted = useStore((s) => s.recap.afterWorkout);
+  const day = workout && dayKey(workout.startedAt);
+  const recap = useMemo(() => (summary && wanted && day ? makeRecap("day", day, log) : null), [summary, wanted, day, log]);
   const close = () => (summary || !router.canGoBack() ? router.replace("/") : router.back());
 
   if (!workout) {
@@ -78,6 +87,13 @@ export default function WorkoutDetail() {
         ) : (
           <Text style={[font.small, { marginBottom: space.md }]}>{formatDate(workout.startedAt)}</Text>
         )}
+
+        {recap ? (
+          <View style={s.story}>
+            <RecapPlayer recap={recap} />
+            <Button small variant="ghost" label="Share this, or choose when it shows" onPress={() => router.push(`/recap?of=day&key=${recap.key}`)} />
+          </View>
+        ) : null}
 
         <Grid>
           <Cell wide={5}>
@@ -185,17 +201,7 @@ export default function WorkoutDetail() {
             {summary ? (
               <Button label="Done" variant="primary" style={{ marginTop: space.md }} onPress={close} />
             ) : (
-              <Button
-                label="Delete workout"
-                variant="danger"
-                style={{ marginTop: space.md }}
-                onPress={() =>
-                  confirm("Delete workout?", "This removes it, its sets and its post for good.", "Delete", () => {
-                    useStore.getState().deleteWorkout(workout.id);
-                    close();
-                  })
-                }
-              />
+              <DeleteWorkout workout={workout} onDeleted={close} />
             )}
           </Cell>
         </Grid>
@@ -208,6 +214,7 @@ const s = themedStyles(() => ({
   page: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   hero: { alignItems: "center", gap: space.xs, paddingVertical: space.lg, marginBottom: space.md },
+  story: { gap: space.sm, alignItems: "center", marginBottom: space.lg },
   stats: { flexDirection: "row", gap: space.sm },
   goals: { flexDirection: "row", alignItems: "center", gap: space.lg, marginTop: space.sm },
   pr: { flexDirection: "row", alignItems: "center", gap: space.md },

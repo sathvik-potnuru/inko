@@ -226,7 +226,7 @@ function AskPopUp() {
   useEffect(() => {
     if (!listen || started.current) return;
     started.current = true;
-    void recorder.start();
+    void recorder.start("tap");
   }, [listen, recorder]);
 
   useEffect(() => {
@@ -246,14 +246,14 @@ function AskPopUp() {
     latest++;
     quiet(); // Or the mic would record Inko's voice.
     set({ busy: false, asked: "", found: null });
-    void recorder.start();
+    void recorder.start("tap");
   };
   const go = (href: string) => {
     close();
     router.push(href as never);
   };
   const details = found?.details ?? null;
-  const status = listening ? "Listening… tap the button when you're done" : recorder.state === "opening" ? "Starting the microphone…" : busy || recorder.state === "closing" ? "Looking it up…" : null;
+  const status = listening ? "Listening…" : recorder.state === "opening" ? "Starting the microphone…" : busy || recorder.state === "closing" ? "Looking it up…" : null;
 
   return (
     <View style={s.scrim}>
@@ -373,7 +373,7 @@ const s = themedStyles(() => ({
   micLarge: { width: 44, height: 44, borderRadius: 22 },
   examplesTitle: { paddingHorizontal: space.sm, paddingTop: space.sm },
   example: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.sm },
-  box: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.md, paddingRight: 2, minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.cardRaised },
+  box: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.md, paddingRight: 2, minHeight: 48, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   input: { flex: 1, minWidth: 0, height: 48, color: colors.text, fontSize: 15 },
   // Above the pages, the keypad and the guide's tips, and below Inko's own questions (100).
   scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 85, alignItems: "center", justifyContent: "center", padding: space.lg, backgroundColor: colors.scrim },

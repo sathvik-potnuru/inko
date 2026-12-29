@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { exerciseById, exerciseKind, MUSCLE_GROUPS, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatVolume } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
-import { allPRs, daysThisWeek, setsPerMuscle, streakHint, trainedDays, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
+import { allPRs, daysThisWeek, setsPerMuscle, streakHint, TREND_DAYS, weeklyTotals, weekStart, weekStreak } from "../../lib/stats";
 import type { Workout } from "../../lib/types";
 import { useSpeakSet, useStartWorkout } from "../../lib/useStartWorkout";
 import { voiceAvailable } from "../../lib/voiceApi";
@@ -15,6 +15,9 @@ import { Donut, Ring } from "../charts";
 import { ExerciseTrend } from "../ExerciseTrend";
 import { InkoIntro } from "../InkoIntro";
 import { PrList, TrainingCalendar, VolumeBars } from "../ProgressParts";
+import { ChalkLine } from "../Chalk";
+import { RecapDue } from "../RecapParts";
+import { PreviousWorkouts } from "../PreviousWorkouts";
 import { Text } from "../Text";
 import { Button, Icon, Screen } from "../ui";
 import { Cell, Grid, Section } from "./Grid";
@@ -45,7 +48,6 @@ export function HomePage() {
     () => ({
       done: daysThisWeek(workouts),
       streak: weekStreak(workouts, goal),
-      trained: trainedDays(workouts),
       prs: allPRs(workouts),
       muscles: setsPerMuscle(workouts, new Date(Date.now() - 30 * DAY_MS)),
       top: mostDone(workouts),
@@ -57,6 +59,7 @@ export function HomePage() {
 
   return (
     <Screen>
+      <RecapDue />
       <Grid>
         <Cell wide={12}>
           <Hero prsThisWeek={data.prs.filter((p) => new Date(p.at) >= weekStart(new Date())).length} />
@@ -139,13 +142,18 @@ export function HomePage() {
         </Cell>
 
         <Cell wide={6} medium={6}>
+          <Section title="Previous workouts" right={workouts.length ? <Button small variant="ghost" label="See all" onPress={() => router.push("/history")} /> : undefined}>
+            {workouts.length ? <PreviousWorkouts /> : <Text style={font.small}>Finish a workout and its lifts show up here.</Text>}
+          </Section>
+        </Cell>
+        <Cell wide={6} medium={6}>
           <Section title="Recent PRs">
             <PrList prs={data.prs} />
           </Section>
         </Cell>
-        <Cell wide={6} medium={6}>
+        <Cell wide={12}>
           <Section title="Calendar">
-            <TrainingCalendar trained={data.trained} />
+            <TrainingCalendar />
           </Section>
         </Cell>
       </Grid>
@@ -176,9 +184,12 @@ function Hero({ prsThisWeek }: { prsThisWeek: number }) {
         <InkoIntro stay />
       </View>
       <View style={[s.heroText, beside && { flex: 1 }]}>
-        <Text style={s.hello} accessibilityRole="header">
-          {greeting(new Date().getHours())}, {profile.name}
-        </Text>
+        <View style={{ gap: space.xs }}>
+          <Text style={s.hello} accessibilityRole="header">
+            {greeting(new Date().getHours())}, {profile.name}
+          </Text>
+          <ChalkLine width={230} color={scene.ball} />
+        </View>
         <View style={{ gap: space.xs }}>
           <Text style={s.numberLabel}>This week</Text>
           <View style={s.numbers}>
@@ -227,7 +238,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: scene.ball,
   },
   startText: { flexShrink: 1, color: scene.bg, fontSize: 16, fontWeight: "700" },
@@ -237,7 +248,7 @@ const s = themedStyles(() => ({
     alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: scene.line,
   },

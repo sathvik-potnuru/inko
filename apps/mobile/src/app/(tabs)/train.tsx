@@ -189,7 +189,7 @@ const s = themedStyles(() => ({
   offer: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm },
   muscleLinks: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  muscleLink: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.cardRaised },
+  muscleLink: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   muscleDot: { width: 10, height: 10, borderRadius: 5 },
   row: {
     flexDirection: "row",

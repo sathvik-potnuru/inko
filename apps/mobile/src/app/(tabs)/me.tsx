@@ -5,6 +5,8 @@ import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
+import { RecapWhen } from "../../components/RecapParts";
+import { ReminderCard } from "../../components/ReminderCard";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
 import { formatRest } from "../../lib/format";
@@ -13,6 +15,7 @@ import { useDemo } from "../../lib/demoMode";
 import { AREA_LABEL, BODY_AREAS } from "../../lib/injuries";
 import { useLayout } from "../../lib/layout";
 import { MOVES } from "../../lib/moves";
+import { canRemind } from "../../lib/notifications";
 import { confirm, notify } from "../../lib/platform";
 import { hush, say, unlockSpeaker } from "../../lib/speak";
 import { daysThisWeek, finished, weekStreak } from "../../lib/stats";
@@ -215,6 +218,16 @@ export default function Me() {
             })}
           </View>
           <Button label={lookName(look, isDark() ? "dark" : "light")} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
+        </PinCard>
+      ),
+    },
+    canRemind && !demo && { id: "reminders", wideOnPhone: true, view: <ReminderCard /> },
+    {
+      id: "recap",
+      view: (
+        <PinCard icon="film-outline" title="Your story">
+          <RecapWhen />
+          <Button label="Watch my week" icon="play-circle-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
         </PinCard>
       ),
     },

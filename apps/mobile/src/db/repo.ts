@@ -419,6 +419,8 @@ export interface Everything {
   proteinGoal: number | null;
   plan: object | null;
   planDraft: object | null;
+  reminders: object;
+  recap: object;
 }
 
 /** The bits of app state in `data`, as they're saved. null means it isn't there. */
@@ -438,6 +440,8 @@ export function stateOf(data: Everything): Record<string, string | null> {
     hands_free: data.handsFree ? "1" : null,
     account_email: data.accountEmail,
     injuries: JSON.stringify(data.injuries),
+    reminders: JSON.stringify(data.reminders),
+    recap: JSON.stringify(data.recap),
     custom_exercises: JSON.stringify(data.customExercises),
   };
 }

@@ -140,7 +140,7 @@ protects the data. The **secret / service_role** key must never go in the app.
 ### Sign in with Google (optional)
 
 The website shows "Continue with Google" by itself once Google is on in Supabase, and
-hides it again when it's off. The installed app doesn't have it yet. For our own live site,
+hides it again when it's off. So does the installed app. For our own live site,
 follow [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) instead.
 
 1. Check that you ran `20261227030000_google_accounts.sql` in step 3 above. **Without it,
@@ -152,7 +152,8 @@ follow [Turn on Google sign-in](docs/guides/TURN_ON_GOOGLE.md) instead.
    - Redirect URI: the **Callback URL** on Supabase's Google page,
      `https://xxxx.supabase.co/auth/v1/callback`
 4. In Supabase, under **Authentication → URL Configuration**, set the **Site URL** to your web
-   link. Add your web link and `http://localhost:8081` to the **Redirect URLs**, each ending in `/**`.
+   link. Add your web link and `http://localhost:8081` to the **Redirect URLs**, each ending in `/**`,
+   and `inko://google` for the installed app.
 5. Under **Authentication → Sign In / Providers**, turn on **Allow manual linking**. Guests need
    it to keep their workouts.
 6. Last, open **Google** there, paste the client ID and secret, and turn it on. The secret goes
@@ -194,43 +195,63 @@ Notes:
 
 ## 4. Android APK with Expo EAS
 
-1. Create a free account at [expo.dev](https://expo.dev).
-2. Log in and link the project (run inside `apps/mobile`):
+Inko is linked to the Expo project `inko` in the account `sathvik-potnurus-team` (`owner` and
+`projectId` in `apps/mobile/app.json`). The live Supabase and voice server addresses are saved there.
+**Don't delete that project:** it keeps the key that signs the app, and a phone only accepts an update
+signed with the same key.
+
+1. Ask for an invite to that account (expo.dev → Members). Then log in, from `apps/mobile`:
 
    ```bash
-   cd apps/mobile
    npx eas-cli@latest login
-   npx eas-cli@latest init
    ```
 
-   `eas init` adds your Expo project id to `app.json`. **Don't commit that
-   change** if each teammate uses their own Expo account, or the next person's
-   build goes to your project. If the team shares one Expo account (invite
-   teammates in expo.dev → Members), commit it once.
-
-3. If you set up Supabase and the voice server, give the cloud build the same values
-   (the `.env` file isn't uploaded to Expo). Without the last one there is no mic button:
-
-   ```bash
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --environment preview --visibility plaintext
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --environment preview --visibility plaintext
-   npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://inko-api.xxxx.workers.dev --environment preview --visibility plaintext
-   ```
-
-4. Build the APK (from the repo root or `apps/mobile`):
+2. Build the APK, from the repo root or `apps/mobile`:
 
    ```bash
    npm run build:apk
    ```
 
-   This uses the `preview` profile in `apps/mobile/eas.json`, which makes an
-   installable `.apk`. The build runs on Expo's servers and takes about 10–20
-   minutes. When it's done, open the link it prints on an Android phone to
-   download and install. Android asks to allow installing from your browser
-   the first time.
+   It runs on Expo's servers and takes about 20 minutes. The free plan has 15 Android builds a month.
+   Open the link it prints on an Android phone to install it. Android asks to allow installing from
+   your browser the first time.
+
+**Try your change in Expo Go on an Android phone before you build.** It takes a minute, and it shows
+problems that a browser and the tests can't. Two of them kept the first APK from working: text with a
+size of 0 closes the app, and a card with a fixed height limits how tall its contents can measure.
+
+**With your own Expo account:** remove `owner` and `extra.eas` from `app.json`, run
+`npx eas-cli@latest init`, and don't commit that change. The `.env` file isn't uploaded, so set the
+values too. Without the last one there is no mic button:
+
+```bash
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_SUPABASE_URL --value https://xxxx.supabase.co --visibility plaintext
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_SUPABASE_KEY --value <publishable key> --visibility plaintext
+npx eas-cli@latest env:set preview --name EXPO_PUBLIC_API_URL --value https://inko-api.xxxx.workers.dev --visibility plaintext
+```
 
 The `production` profile in `eas.json` makes an `.aab` for the Play Store; we
 don't need it for the hackathon.
+
+### Release the APK from GitHub
+
+**Actions → Release the Android app → Run workflow**, keep the branch `main`, and type a tag. It
+tests the code, builds the APK on Expo, checks it for secret keys and publishes a release with
+`inko.apk`. It takes about 30 minutes, and longer when Expo is busy. Nothing starts it by itself.
+
+| Tag | What happens |
+|---|---|
+| New, such as `v0.11.0` | The tag is made on `main` as it is now |
+| One that exists and is part of `main` | The app is built as it was at that tag |
+| With a dash, such as `v0.11.0-beta.2` | The release is marked as a pre-release |
+
+The newest normal release always downloads from
+`https://github.com/sathvik-potnuru/inko/releases/latest/download/inko.apk`.
+
+**Setup, once:** in expo.dev, make an access token for an account that can build the project
+(Account settings → Access tokens). Save it in GitHub as the secret `EXPO_TOKEN`, under Settings →
+Secrets and variables → Actions. Never put it in the repo or a chat. The button appears once
+`.github/workflows/release-apk.yml` is on `main`.
 
 ## 5. Voice server on Cloudflare Workers
 

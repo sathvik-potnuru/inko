@@ -1,0 +1,168 @@
+# Builds the Android app and puts it on GitHub as a release, with inko.apk to download.
+# Only runs when someone starts it: Actions > Release the Android app > Run workflow.
+#
+#   pick the commit -> type checks and tests -> build on Expo -> check the APK -> release
+#
+# Give it a tag:
+#   - a new one is made on main as it is now
+#   - one that exists is built as it was then. It has to be part of main.
+# A tag with a dash, such as v0.11.0-beta.2, becomes a pre-release.
+#
+# Each run uses one of the 15 Android builds Expo gives for free each month.
+# Setup, once: the secret EXPO_TOKEN (LAUNCH.md, "Release the APK from GitHub").
+name: Release the Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag, such as v0.11.0, or v0.11.0-beta.2 for a test version"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and build
+    # GitHub also offers other branches on the button.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Expo's free queue can take a while.
+    timeout-minutes: 120
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag and the settings
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::The tag has to look like v0.11.0 or v0.11.0-beta.2"
+            exit 1
+          fi
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is missing. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::There is a release $TAG already. Use a new tag."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick the commit
+        id: pick
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+            if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+              echo "::error::$TAG isn't part of main"
+              exit 1
+            fi
+            git checkout -q --detach "$commit"
+          else
+            commit=$GITHUB_SHA
+          fi
+          if ! grep -q '"projectId"' apps/mobile/app.json; then
+            echo "::error::$TAG is from before Inko could be built as an Android app"
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Building $TAG from $(git log -1 --format='%h %s')"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+      # Expo has the signing key and the live addresses. The key is never changed here: phones
+      # only accept an update that is signed with the same one.
+      - name: Build the APK on Expo
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas() { npx --yes eas-cli@28.5.0 "$@"; }
+          id=$(eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait --json | jq -er 'if type == "array" then .[0] else . end | .id')
+          echo "Follow it: https://expo.dev/accounts/$(jq -r .expo.owner app.json)/projects/$(jq -r .expo.slug app.json)/builds/$id"
+          missed=0
+          while true; do
+            build=$(eas build:view "$id" --json || echo '{}')
+            status=$(jq -r '.status // "UNKNOWN"' <<< "$build")
+            case "$status" in
+              FINISHED) break ;;
+              ERRORED | CANCELED) echo "::error::The build on Expo ended as $status"; exit 1 ;;
+              # Expo not answering once isn't a failed build, but it mustn't wait for ever either.
+              UNKNOWN) missed=$((missed + 1)) ;;
+              *) missed=0 ;;
+            esac
+            if [ "$missed" -ge 10 ]; then
+              echo "::error::Expo didn't say how the build is going, 10 times in a row. See the lines above."
+              exit 1
+            fi
+            sleep 30
+          done
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/inko.apk" "$(jq -er '.artifacts.applicationArchiveUrl // .artifacts.buildUrl' <<< "$build")"
+
+      - name: Check the APK
+        env:
+          API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+        run: |
+          cd "$RUNNER_TEMP"
+          unzip -tq inko.apk
+          unzip -p inko.apk assets/index.android.bundle > bundle
+          if ! grep -aqF "$API_URL" bundle; then
+            echo "::error::The live voice server's address isn't in the app, so it would have no mic button"
+            exit 1
+          fi
+          # A Sarvam key, a Supabase service key or another long-lived login.
+          if grep -aqE 'sk_[a-z0-9]{8}_[A-Za-z0-9]{20,}|service_role|eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}' bundle; then
+            echo "::error::There is a secret key in the app. Don't share this APK."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inko-apk
+          path: ${{ runner.temp }}/inko.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  # On its own, so that nothing from the repo or its packages runs with permission to write.
+  release:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: inko-apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          kind=--latest
+          if [[ "$TAG" == *-* ]]; then kind=--prerelease; fi
+          gh release create "$TAG" inko.apk --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "Inko $TAG" --generate-notes "$kind"

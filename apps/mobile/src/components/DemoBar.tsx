@@ -46,7 +46,7 @@ function DemoBar({ top }: { top: number }) {
   return (
     <View style={[s.bar, { paddingTop: top }]}>
       <Text style={s.text} numberOfLines={2}>
-        Demo. Nothing is saved.
+        Sample data. Nothing is saved.
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Guide, ${done} of ${STEPS.length} done`} onPress={() => useDemo.setState({ list: true })} style={({ pressed }) => [s.button, pressed && { opacity: 0.7 }]}>
         <Text style={s.guide}>

@@ -86,7 +86,7 @@ const s = themedStyles(() => ({
   card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
   plain: { padding: 0, backgroundColor: "transparent" },
   tabs: { flexDirection: "row", gap: 6 },
-  tab: { minHeight: 34, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.pill },
+  tab: { minHeight: 34, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md },
   tabText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
   head: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: space.sm },
   value: { fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8, color: colors.text, fontVariant: ["tabular-nums"] },

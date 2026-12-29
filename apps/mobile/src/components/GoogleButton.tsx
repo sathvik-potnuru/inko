@@ -68,9 +68,10 @@ export function GoogleButton({
     onProblem(null);
     setLeaving(true);
     const result = await startGoogle(mode);
-    if (!result) return; // Google's page is opening.
+    // On the website, Google's page is opening. In the app, its window has closed.
+    if (!result && Platform.OS === "web") return;
     setLeaving(false);
-    if (!result.ok) onProblem(result.problem ?? "unknown");
+    if (result && !result.ok) onProblem(result.problem ?? "unknown");
   };
 
   return (
@@ -104,7 +105,7 @@ const s = themedStyles(() => ({
     justifyContent: "center",
     gap: space.md,
     minHeight: 50,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: space.lg,
   },

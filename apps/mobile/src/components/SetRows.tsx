@@ -384,7 +384,7 @@ const s = themedStyles(() => ({
   hint: { fontSize: 13, color: colors.textMuted },
   hintStrong: { fontSize: 13, fontWeight: "700", color: colors.accent },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginLeft: 44, paddingVertical: space.sm },
-  option: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: "transparent", backgroundColor: colors.card },
+  option: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1.5, borderColor: "transparent", backgroundColor: colors.card },
   optionText: { fontSize: 13, fontWeight: "600", color: colors.text },
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
   add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: space.sm },

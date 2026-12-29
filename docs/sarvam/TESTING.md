@@ -79,6 +79,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 
 | Problem | Fix |
 |---|---|
+| Hands-free sometimes never noticed a short sentence, and sent it after 12 s or not at all. A tiny gap between two words restarted the count of loud time. With recorded clips, a short one was noticed 61% of the time in a quiet room | Loud time now adds up across gaps under 0.3 s: 100% in a quiet room. In made-up gym noise the shortest clip is still missed most of the time (13% noticed) |
 | Hands-free could log sets, but skipping the rest or opening the next exercise still needed a tap. We noticed it when we compared Inko with another gym app | Our own rules read these commands right after Saaras, without 105B |
 | "Complete the rest" got "How many? Say the whole set again", because our list didn't have "complete" and 105B knows nothing about the timer | We added more words for ending a rest. If a sentence is about the timer but we can't read it, Inko now says which words work |
 | "रेस्ट हटाना है" (remove the rest) was read as undo, which would have removed the last set | When a sentence is only about the timer, nothing 105B picks can change a set |
@@ -117,14 +118,14 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 | A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
 | Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
+| Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
+| On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
+| A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
 | A second browser tab showed "Couldn't open Inko's data", because SQLite in a browser gives its file to one tab | The website uses IndexedDB now. A set added in one tab shows in the other, and a workout finished with two tabs open was uploaded once |
 | Changing the storage could lose what's only in the browser, such as a workout in progress | The data is copied, read back and compared before it's used, and the old file stays as a spare. In a real browser 2 workouts, one in progress, an injury and the profile all came over |
 | A tab that waited while another tab changed account would have sent the last person's changes with the next person's login (found by a test) | It stops and loads again. The database also refuses anything the last person's tab still tries to save |
 | Tests with two "tabs" passed although both shared the same code, because `vi.resetModules()` keeps mocked files | The files are mocked again for each tab, and a test checks that they're separate |
 | 14 database tests failed while the website was being built at the same time | The computer was busy. Alone, all 553 passed |
-| Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
-| On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
-| A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
 
 ### Login and protecting our Sarvam credits
 
@@ -208,6 +209,7 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Asking outside a workout, with real voices.** One English and one Hindi question, spoken by the
   Mac's computer-made voices, were answered correctly in the browser. We haven't tried real voices
   or the installed app.
+- **Talking while Inko talks.** The mic is off while Inko speaks, so "again" said over a reply is lost.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

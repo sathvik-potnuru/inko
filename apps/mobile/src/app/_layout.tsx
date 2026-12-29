@@ -15,6 +15,7 @@ import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
+import { startReminders } from "../lib/notifications";
 import { BEFORE_PAGES, INSIDE_PAGES, isIn, OPEN_PAGES } from "../lib/routes";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
@@ -75,7 +76,9 @@ export default function RootLayout() {
   }, [state, lettering.font]);
 
   useEffect(() => {
-    if (state === "ready") return startSync();
+    if (state !== "ready") return;
+    const stops = [startSync(), startReminders()];
+    return () => stops.forEach((stop) => stop());
   }, [state]);
 
   // A font that fails to load falls back to the system font; it never blocks the app.

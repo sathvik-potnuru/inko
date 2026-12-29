@@ -6,6 +6,7 @@ import { Avatar, Board, FeedEnd, MemberWorkout, Problem, ShareSwitch, useBoard, 
 import { Text } from "../../components/Text";
 import { Button, IconButton, Screen } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
+import { inviteFriend, loadFriends, useFriends } from "../../lib/friends";
 import { confirm, notify } from "../../lib/platform";
 import { KIND, leaveSpace, loadSpaces, removeMember, renewInvite, sendInvite, setSharing, showCode, SpaceProblem, spacesAvailable, useSpaces } from "../../lib/spaces";
 import { useStore } from "../../store";
@@ -18,7 +19,13 @@ export default function SpacePage() {
   const guest = useStore((st) => !st.accountEmail);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  useFocusEffect(useCallback(() => void loadSpaces(), []));
+  const friends = useFriends((st) => st.data);
+  useFocusEffect(
+    useCallback(() => {
+      void loadSpaces();
+      void loadFriends();
+    }, []),
+  );
   const it = list?.find((x) => x.id === id);
   const feed = useSpaceFeed(id, !!it);
   const board = useBoard(id, !!it);
@@ -66,6 +73,7 @@ export default function SpacePage() {
     );
   }
 
+  const addable = friends?.friends.filter((f) => !it.members.some((m) => m.id === f.id)) ?? [];
   const alone = it.members.length === 1;
   const invite = async () => {
     const result = await sendInvite(it);
@@ -93,6 +101,20 @@ export default function SpacePage() {
         </Cell>
         <Cell wide={5} medium={12}>
           <Section title="Invite" fill={false} style={{ gap: space.md }}>
+            {addable.map((f) => {
+              const name = f.name || "Someone";
+              const asked = f.invited.includes(it.id);
+              return (
+                <View key={f.id} style={s.member}>
+                  <Avatar id={f.id} name={name} size={36} />
+                  <Text style={[font.body, { flex: 1, fontWeight: "700" }]} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  <Button small label={asked ? "Invited" : "Invite"} accessibilityLabel={asked ? `${name} is invited` : `Invite ${name}`} disabled={busy || asked} onPress={() => void run(() => inviteFriend(it.id, f.id))} />
+                </View>
+              );
+            })}
+            {friends ? <Button small variant="ghost" icon="person-add-outline" label="Add a friend" onPress={() => router.push("/friends")} /> : null}
             <Text style={s.code} selectable>
               {showCode(it.invite_code)}
             </Text>

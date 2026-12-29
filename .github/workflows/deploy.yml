@@ -1,7 +1,11 @@
-# Tests every pull request, and puts Inko online each time main changes.
+# Tests every pull request, and puts Inko online each time main or staging changes.
 #
-#   pull request -> check
-#   main changes -> check -> voice server -> web app -> quick look at both
+#   pull request    -> check
+#   main changes    -> check -> voice server -> web app -> quick look, on the live site
+#   staging changes -> the same steps, on the test site
+#
+# The test site is for trying a branch before it goes live. It has its own voice server
+# and web address, but the same Supabase project.
 #
 # If a step fails, the ones after it don't run, so a failing test can't reach the
 # live site. It doesn't touch Supabase: run new files in supabase/migrations by
@@ -11,7 +15,7 @@ name: Test and deploy
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
     paths-ignore:
       - "**.md"
       - "docs/**"
@@ -42,18 +46,21 @@ jobs:
     name: Put it online
     needs: check
     # Never for a pull request, or for another branch started by hand.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # One deploy at a time, and never stopped halfway.
+    # One deploy at a time for each site, and never stopped halfway.
     concurrency:
-      group: deploy
+      group: deploy-${{ github.ref_name }}
       cancel-in-progress: false
     env:
+      # Added to the deploy commands. Empty means the live site, so only staging can change it.
+      TARGET: ${{ github.ref == 'refs/heads/staging' && ':staging' || '' }}
+      SITE: ${{ github.ref == 'refs/heads/staging' && 'https://staging.inko-gym.pages.dev' || 'https://inko-gym.pages.dev' }}
       # Built into the web app, so these are public. They're GitHub variables, not secrets.
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
-      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_API_URL: ${{ github.ref == 'refs/heads/staging' && 'https://inko-api-staging.inko-gym.workers.dev' || vars.EXPO_PUBLIC_API_URL }}
       # Optional. 1 shows "Forgot password?", once an email service is connected (LAUNCH.md).
       EXPO_PUBLIC_EMAIL_READY: ${{ vars.EXPO_PUBLIC_EMAIL_READY }}
     steps:
@@ -83,19 +90,19 @@ jobs:
 
       # First, so a new web app never talks to an old voice server.
       - name: Voice server
-        run: npm run deploy:api
+        run: npm run "deploy:api$TARGET"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Web app
-        run: npm run deploy:web
+        run: npm run "deploy:web$TARGET"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # Uses no Sarvam credits. 401 means the voice server still refuses people without a login.
-      - name: Quick look at the live site
+      - name: Quick look at the site
         run: |
           expect() {
             for try in 1 2 3 4 5 6; do
@@ -106,6 +113,6 @@ jobs:
             echo "::error::Expected $1 but got $got from ${*: -1}"
             return 1
           }
-          expect 200 https://inko-gym.pages.dev/
+          expect 200 "$SITE/"
           expect 200 "$EXPO_PUBLIC_API_URL/health"
           expect 401 -X POST "$EXPO_PUBLIC_API_URL/v1/commands"
