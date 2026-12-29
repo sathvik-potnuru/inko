@@ -1137,7 +1137,7 @@
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* One set: the opening and five chapters, with the phone and the lifter staying in view */
+/* One set: the opening and five chapters, with the phone and the barbell staying in view */
 
 .show {
   position: relative;
@@ -1175,7 +1175,7 @@
   height: 105dvh;
 }
 
-/* Room for eight reps. */
+/* Room for all the reps. */
 .chapter.chapterLong {
   height: 210dvh;
 }
@@ -1224,77 +1224,52 @@
   will-change: transform;
 }
 
-/* The lifter stands between the words and the phone, on a floor as wide as the window. */
-.lifterBox {
+/* The barbell stands between the words and the phone, on a floor as wide as the window. */
+.lift {
   position: absolute;
   z-index: 1;
-  left: 30%;
-  width: 38%;
+  /* From the end of the words to the start of the phone. The phone is in the middle of its column,
+     which is at least as wide as the note under it (370px). */
+  --edge: max(var(--gutter), calc((100vw - 1360px) / 2 + var(--gutter)));
+  left: calc(var(--edge) + min(27vw, 380px) + 16px);
+  right: calc(var(--edge) + (max(370px, var(--phone)) + var(--phone)) / 2 + 20px);
   top: 0;
   bottom: 0;
   pointer-events: none;
-}
-
-.lifterBox {
   transition: opacity 240ms ease;
 }
 
-.stage[data-opening="yes"] .lifterBox {
-  opacity: 0;
+.stage[data-opening="yes"] .lift {
+  visibility: hidden;
 }
 
-.lifter {
+/* From overhead to the floor. */
+.liftRoom {
   position: absolute;
-  inset: auto 0 9% 0;
-  width: 100%;
-  height: 72%;
-  overflow: visible;
+  inset: 21% 0 9%;
 }
 
-.body,
-.bench,
-.lifterFloor {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.liftRoom::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -100vw;
+  right: -100vw;
+  bottom: 0;
+  height: 1px;
+  background: var(--line);
 }
 
-.body {
-  stroke: var(--accent);
-  stroke-width: 3.4;
-}
-
-.bench {
-  stroke: var(--faint);
-  stroke-width: 2.4;
-}
-
-.lifterFloor {
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.plateRing {
-  fill: none;
-  stroke: var(--text);
-  stroke-opacity: 0.5;
-  stroke-width: 1.2;
-}
-
-.plateHole {
-  fill: var(--text);
-}
-
-/* The rep being done, as large as a gym's timer. */
+/* The rep being done, over the bar. */
 .reps {
   position: absolute;
-  top: 5%;
+  top: 6%;
   left: 0;
   right: 0;
   margin: 0;
   text-align: center;
-  font-family: var(--display);
-  font-size: clamp(90px, 13vw, 190px);
+  font-family: var(--display-soft);
+  font-size: clamp(60px, 6.6vw, 104px);
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--text);
@@ -1511,16 +1486,15 @@
   overflow: visible;
 }
 
-.lastLift {
-  display: block;
-  width: min(420px, 74vw);
-  height: min(400px, 40dvh);
-  margin: 0 auto 40px;
-  overflow: visible;
+.lastBar {
+  max-width: 640px;
+  height: 330px;
+  margin: 0 auto 48px;
+  border-bottom: 1px solid var(--line);
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* Narrow windows: the phone and the lifter above, the words below them */
+/* Narrow windows: the phone and the barbell above, the words below them */
 
 @media (max-width: 959px) {
   /* Calmer than the laptop's: one weight lighter, so large words don't shout on a small screen. */
@@ -1739,8 +1713,7 @@
   .lastBar {
     max-width: 520px;
     height: 230px;
-    margin: 0 auto 32px;
-    border-bottom: 1px solid var(--line);
+    margin-bottom: 32px;
   }
 }
 
@@ -1785,7 +1758,7 @@
   .filled,
   .loop li,
   .reps,
-  .lifterBox,
+  .lift,
   .barStep {
     transition: none;
   }

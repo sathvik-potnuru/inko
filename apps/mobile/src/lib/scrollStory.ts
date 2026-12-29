@@ -97,6 +97,3 @@ export function lifterAt(story: number): Lifter {
 const [OVERHEAD, ON_FLOOR] = [press.to.hand![1], deadlift.from.hand![1]];
 /** How far down the lifter's bar is: 0 overhead, 1 on the floor. For drawing only the bar. */
 export const barHeight = ({ hand }: Pick<Lifter, "hand">): number => (hand[1] - OVERHEAD) / (ON_FLOOR - OVERHEAD);
-
-/** The overhead press at the end of the page. */
-export const lastLift = (t: number): Joints => pose(press, ease(t));

@@ -27,7 +27,7 @@ import { estimatedMax, exerciseHistory } from "../../lib/stats";
 import { useStore } from "../../store";
 import { darkColors, darkMuscles, equipmentArt } from "../../theme";
 import styles from "./Showcase.module.css";
-import { GymLine, LastLift, LoadedBar } from "./ShowcaseLines";
+import { GymLine, LoadedBar } from "./ShowcaseLines";
 import { Stage, usePhone, usePlay } from "./ShowcaseStage";
 import { LastBar, SteelLine } from "./SteelBarbell";
 import { ScrubArea, useScrub, useScrubStyle } from "./scrub";
@@ -156,7 +156,7 @@ export function Showcase() {
           </section>
 
           <footer className={styles.end}>
-            {wide ? <LastLift /> : <LastBar />}
+            <LastBar />
             <p className={styles.endLine}>Your next set is the first one Inko logs.</p>
             <div className={styles.actions}>
               <button type="button" className={styles.button} onClick={start}>

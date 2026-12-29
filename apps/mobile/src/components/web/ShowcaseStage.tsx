@@ -1,17 +1,17 @@
 /**
  * What stays in view while the opening and the five chapters scroll: the phone,
- * running the real demo, and a lifter drawn in lines. The scroll position moves
- * the lifter and turns the phone, and the phone plays the guide's step for each
+ * running the real demo, and a loaded steel barbell. The scroll position lifts
+ * the barbell and turns the phone, and the phone plays the guide's step for each
  * chapter. A visitor who touches the phone takes over.
  */
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { type CSSProperties, useEffect, useRef, useState, type RefObject } from "react";
+import { bendFor } from "../../lib/barBend";
 import { barHeight, CHAPTERS, ease, lifterAt, ramp, REPS } from "../../lib/scrollStory";
 import { readFromPhone, type PlayStep, type ToPhone } from "../../lib/phoneBridge";
 import styles from "./Showcase.module.css";
-import { bodyLines, LifterLines } from "./ShowcaseLines";
 import { APP, IPHONE, IPhone } from "./IPhone";
 import { useScrub } from "./scrub";
-import { SteelBarbell } from "./SteelBarbell";
+import { bendBar, HANG, SteelBarbell } from "./SteelBarbell";
 
 /** The bar at the top, the switch over the phone and the words under it. */
 const AROUND_PHONE = 64 + 56 + 60;
@@ -62,14 +62,14 @@ export function usePlay(phone: Phone, step: PlayStep): void {
 
 /**
  * @param show the part of the page this stays in view for
- * @param opening whether the page is still at its opening, whose words need the lifter's place
+ * @param opening whether the page is still at its opening, whose words need the barbell's place
  * @param onStep called when another chapter reaches the middle of the window
  */
 export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; show: RefObject<HTMLElement | null>; wide: boolean; opening: boolean; onStep: (step: PlayStep) => void }) {
   const scale = usePhoneScale(wide);
   const side = useRef<HTMLElement>(null);
   const turn = useRef<HTMLDivElement>(null);
-  const lifter = useRef<SVGSVGElement>(null);
+  const lift = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const reps = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
@@ -88,7 +88,7 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
       );
       // In a narrow window the opening's words need its place first.
       side.current?.style.setProperty("opacity", wide ? "1" : ramp(at, 0.75, 1).toFixed(3));
-      lifter.current?.style.setProperty("opacity", ramp(at, 0.35, 1).toFixed(3));
+      lift.current?.style.setProperty("opacity", ramp(at, 0.35, 1).toFixed(3));
     },
   );
 
@@ -123,9 +123,17 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
     },
     (story) => {
       const at = lifterAt(story);
-      // Narrow windows: the barbell behind the phone, and a slim bar that fills with each rep.
-      // On the floor its plates end where the phone does.
-      bar.current?.style.setProperty("transform", `translateY(${(barHeight(at) * (IPHONE.height * scale - bar.current.offsetHeight)).toFixed(1)}px)`);
+      const height = barHeight(at);
+      if (bar.current) {
+        // Beside the phone in a wide window, and behind it in a narrow one, where on the floor its plates end where the phone does.
+        const room = wide ? bar.current.parentElement!.clientHeight : IPHONE.height * scale;
+        const down = height * (room - bar.current.offsetHeight);
+        // Held up, a loaded bar bends. On the floor the plates carry themselves, so it's straight.
+        const held = wide ? ramp(1 - height, 0, 0.08) : 0;
+        if (wide) bendBar(bar.current, bendFor(held));
+        bar.current.style.setProperty("transform", `translateY(calc(${down.toFixed(1)}px - ${(held * HANG * 100).toFixed(2)}%))`);
+      }
+      // Narrow windows: a slim bar that fills with each rep.
       if (reps.current) {
         reps.current.style.opacity = at.reps === null ? "0" : "1";
         [...reps.current.children].forEach((tick, i) => {
@@ -133,12 +141,6 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
           tick.setAttribute("data-extra", i >= REPS.first && story < 2 ? "yes" : "no");
         });
       }
-      const lines = bodyLines(at);
-      const svg = lifter.current;
-      if (!svg) return;
-      for (const part of ["leg", "back", "arm"] as const) svg.querySelector(`[data-line="${part}"]`)?.setAttribute("d", lines[part]);
-      for (const [part, p] of [["head", at.head], ["plate", at.hand]] as const) svg.querySelector(`[data-line="${part}"]`)?.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);
-      svg.querySelector<SVGElement>("[data-bench]")!.style.opacity = String(at.bench);
       if (count.current) {
         count.current.textContent = at.reps === null ? "" : String(at.reps);
         count.current.parentElement!.style.opacity = at.reps ? "1" : "0";
@@ -155,16 +157,16 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
     <div className={styles.rail}>
       <div className={styles.stage} data-opening={opening ? "yes" : "no"}>
         {wide ? (
-          <div className={styles.lifterBox} aria-hidden="true">
+          <div ref={lift} className={styles.lift} style={{ "--phone": `${IPHONE.width * scale}px` } as CSSProperties} aria-hidden="true">
             <p className={styles.reps}>
               <span ref={count} />
               <small>reps</small>
             </p>
-            <svg ref={lifter} className={styles.lifter} viewBox="34 -26 128 168">
-              <path className={styles.lifterFloor} d="M-900 139H1100" />
-              <path data-bench="" className={styles.bench} d="M52 98H128M64 98V138M116 98V138" />
-              <LifterLines />
-            </svg>
+            <div className={styles.liftRoom}>
+              <div ref={bar}>
+                <SteelBarbell set="steps" />
+              </div>
+            </div>
           </div>
         ) : (
           <div className={styles.gear} aria-hidden="true">

@@ -1,7 +1,7 @@
 /**
  * The barbell from Inko's promo video (assets/gym.jpg), drawn so that it can move:
- * steel, black rubber with an ivory ring, and bronze. The showcase page uses it in
- * narrow windows, where the line drawings are too small to look like more than a doodle.
+ * steel, black rubber with an ivory ring, and bronze. The showcase page uses it
+ * for every lift.
  */
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { barShape, bendFor, FULL_BEND, kick, settled, swing, type Spring } from "../../lib/barBend";
@@ -51,7 +51,7 @@ const Y = 80;
 export const barData = (centre: number, y: number, half: number) => ({ "data-bar": `${centre} ${y} ${half}` });
 
 /** Bends the drawing inside `el`: its shaft becomes a curve, and each sleeve tilts with its plates. */
-function bendBar(el: HTMLElement | null, angle: number): void {
+export function bendBar(el: HTMLElement | null, angle: number): void {
   const svg = el?.querySelector<SVGElement>("[data-bar]");
   if (!svg) return;
   const [centre = 0, y = 0, half = 0] = svg.dataset.bar!.split(" ").map(Number);
@@ -186,7 +186,7 @@ export function SteelLine() {
 }
 
 /** How far the plates hang below a straight bar at full bend, as a share of the drawing's height. */
-const HANG = (Math.tan(FULL_BEND) * (88 / 2 + 45)) / (2 * Y);
+export const HANG = (Math.tan(FULL_BEND) * (88 / 2 + 45)) / (2 * Y);
 
 /**
  * The end of the page: the loaded bar comes off the floor as the last words arrive. As in a real

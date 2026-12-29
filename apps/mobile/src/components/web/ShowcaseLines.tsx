@@ -5,7 +5,7 @@
  */
 import { useRef, type CSSProperties } from "react";
 import { barShape } from "../../lib/barBend";
-import { lastLift, passing, pinned, ramp, type Lifter } from "../../lib/scrollStory";
+import { passing, pinned, ramp } from "../../lib/scrollStory";
 import { enamel } from "../../theme";
 import styles from "./Showcase.module.css";
 import { useScrub, useScrubStyle } from "./scrub";
@@ -32,18 +32,6 @@ export function GymLine({ piece }: { piece: keyof typeof PIECES }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-
-const xy = (p: readonly [number, number]) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-
-/** The lifter's lines for a pose. */
-export function bodyLines(l: Omit<Lifter, "bench" | "reps">) {
-  return {
-    leg: `M${xy(l.hip)}L${xy(l.knee)}L${xy(l.foot)}h9`,
-    // The neck stops at the edge of the head's circle.
-    back: `M${xy(l.hip)}L${xy(l.shoulder)}`,
-    arm: `M${xy(l.shoulder)}L${xy(l.elbow)}L${xy(l.hand)}`,
-  };
-}
 
 const PLATES = [enamel.chest, enamel.back, enamel.shoulders, enamel.legs, enamel.arms];
 /** Plates get smaller towards the end of the bar, like on a real one. */
@@ -121,44 +109,5 @@ export function LoadedBar({ title, steps, wide }: { wide: boolean; title: string
         </ol>
       </div>
     </section>
-  );
-}
-
-/** The lifter at the end of the page, pressing the bar overhead as the last lines come in. */
-export function LastLift() {
-  const box = useRef<SVGSVGElement>(null);
-  const draw = (at: number) => {
-    const pose = lastLift(at);
-    const lines = bodyLines(pose);
-    const svg = box.current;
-    if (!svg) return;
-    for (const part of ["leg", "back", "arm"] as const) svg.querySelector(`[data-line="${part}"]`)?.setAttribute("d", lines[part]);
-    svg.querySelector('[data-line="head"]')?.setAttribute("transform", `translate(${xy(pose.head)})`);
-    svg.querySelector('[data-line="plate"]')?.setAttribute("transform", `translate(${xy(pose.hand)})`);
-  };
-  // The page ends soon after it comes in, so it has to be done by then.
-  useScrub(box, ({ top, height }, view) => ramp(view - top, height * 0.35, Math.min(view * 0.8, height * 1.3)), draw);
-  return (
-    <svg ref={box} className={styles.lastLift} viewBox="40 -26 130 168" aria-hidden="true">
-      <path className={styles.lifterFloor} d="M-900 139H1100" />
-      <LifterLines />
-    </svg>
-  );
-}
-
-/** The figure's lines, filled in by whoever moves it. */
-export function LifterLines() {
-  return (
-    <g>
-      <path data-line="leg" className={styles.body} />
-      <path data-line="back" className={styles.body} />
-      <circle data-line="head" className={styles.body} r={8.5} />
-      <g data-line="plate">
-        <circle r={15} fill={enamel.chest} />
-        <circle className={styles.plateRing} r={10.5} />
-        <circle className={styles.plateHole} r={2.6} />
-      </g>
-      <path data-line="arm" className={styles.body} />
-    </g>
   );
 }
