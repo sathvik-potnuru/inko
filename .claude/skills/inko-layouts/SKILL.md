@@ -54,6 +54,22 @@ Take the arrangement from the references, never their colours, pictures, names o
 - Draw pictures with our own SVG parts: `EquipmentIcon.tsx`, `ExerciseDemo.tsx`. No stock
   photos of people, and no images copied from the references.
 
+## 2a. The showcase page (website only)
+
+Visitors who haven't started yet arrive at `/about` (CONTEXT.md decision 62). It has its own frame:
+no menu, no top bar from `Shell`, always the whole window, always dark.
+
+| Width | Layout |
+|---|---|
+| 960 px and wider | Left: the story, up to 640 px. Right: the phone (375 × 780 screen), kept in view, made smaller to fit the window's height, with "What to try" and "Start over" under it |
+| Under 960 px | One column. No phone; "Try the demo" opens `/demo` |
+
+- The page is plain HTML and CSS (`Showcase.web.tsx` and its `.module.css`), because it only exists in
+  browsers. `Showcase.tsx` sends the installed app Home.
+- Colours come from `darkColors` in `theme.ts` as CSS variables. No hex codes in the CSS.
+- Features are plain sections with a hairline between them, never a grid of cards. Each may have one
+  "… on the phone" button, shown only when the phone is there.
+
 ## 3. Welcome, sign in and create account
 
 All three share one frame, so moving between them changes only the form.

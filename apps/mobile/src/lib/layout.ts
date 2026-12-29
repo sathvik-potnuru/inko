@@ -1,5 +1,6 @@
 /** Which arrangement a page uses. The rules are in .claude/skills/inko-layouts/SKILL.md. */
 import { Platform, useWindowDimensions } from "react-native";
+import { isEmbedded, SHOWCASE_PATH } from "./embed";
 
 /** "app" is the installed app. The others are the website, by the width of the window. */
 /** The bar at the top of the website. */
@@ -17,12 +18,13 @@ export function layoutFor(os: string, width: number): Layout {
 }
 
 export function useLayout(): Layout {
-  return layoutFor(SHOW_APP ? "app" : Platform.OS, useWindowDimensions().width);
+  // The showcase's phone shows the app, like a real phone.
+  return layoutFor(SHOW_APP || isEmbedded() ? "app" : Platform.OS, useWindowDimensions().width);
 }
 
 /** Pages with their own frame, without the website's menu and top bar. */
-const SIGN_IN = ["/welcome", "/account", "/google", "/reset"];
-export const hasMenu = (layout: Layout, path: string) => layout !== "app" && !SIGN_IN.includes(path);
+const OWN_FRAME = ["/welcome", "/account", "/google", "/reset", SHOWCASE_PATH];
+export const hasMenu = (layout: Layout, path: string) => layout !== "app" && !OWN_FRAME.includes(path);
 
 /** Pages with their own buttons at the bottom, and a way back at the top. */
 const OWN_BOTTOM = ["/workout", "/warmup", "/exercises"];
@@ -30,4 +32,5 @@ const OWN_BOTTOM = ["/workout", "/warmup", "/exercises"];
 export const hasBottomBar = (layout: Layout, path: string) => layout === "narrow" && hasMenu(layout, path) && !OWN_BOTTOM.includes(path);
 
 /** False when the page stays at phone width: the installed app, and signing in on a phone's browser. */
-export const usesWholeWindow = (layout: Layout, path: string) => layout === "medium" || layout === "wide" || hasMenu(layout, path);
+export const usesWholeWindow = (layout: Layout, path: string) =>
+  layout === "medium" || layout === "wide" || hasMenu(layout, path) || (layout !== "app" && path === SHOWCASE_PATH);

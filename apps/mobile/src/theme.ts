@@ -48,6 +48,9 @@ function live<T extends object>(keys: string[], values: () => T): T {
   return out as T;
 }
 
+/** Inko's own dark colours, whatever the theme: the website's showcase page is always dark. */
+export const darkColors: Readonly<Colors> = themeFor("dark", "inko").colors;
+
 export const colors: Readonly<Colors> = live(Object.keys(current.colors), () => current.colors);
 export const muscleColors: Readonly<Record<string, string>> = live(Object.keys(darkMuscles), () => current.muscles);
 

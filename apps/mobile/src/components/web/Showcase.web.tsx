@@ -1,0 +1,593 @@
+/**
+ * The website's showcase page (`/about`), for visitors who haven't started yet.
+ * What Inko does is on the left. On the right is the real app, running the demo
+ * in a phone the visitor can use, which the page can drive (`PhoneBridge.tsx`).
+ *
+ * The page is always dark, like that phone. It's plain HTML and CSS because it
+ * only exists in browsers. Every colour still comes from `theme.ts`.
+ */
+import { AnekDevanagari_800ExtraBold } from "@expo-google-fonts/anek-devanagari";
+import { AnekLatin_600SemiBold, AnekLatin_800ExtraBold } from "@expo-google-fonts/anek-latin";
+import { AnekTelugu_800ExtraBold } from "@expo-google-fonts/anek-telugu";
+import { NotoSans_400Regular, NotoSans_600SemiBold } from "@expo-google-fonts/noto-sans";
+import { useFonts } from "expo-font";
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { GREETINGS } from "../../lib/greetings";
+import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
+import { readFromPhone, type ToPhone } from "../../lib/phoneBridge";
+import { sampleGym } from "../../lib/sampleGym";
+import { estimatedMax, exerciseHistory } from "../../lib/stats";
+import { useStore } from "../../store";
+import { darkColors } from "../../theme";
+import styles from "./Showcase.module.css";
+
+const shown = {
+  "--bg": darkColors.bg,
+  "--card": darkColors.card,
+  "--raised": darkColors.cardRaised,
+  "--line": darkColors.border,
+  "--text": darkColors.text,
+  "--muted": darkColors.textMuted,
+  "--faint": darkColors.textFaint,
+  "--ivory": darkColors.accent,
+  "--ivory-soft": darkColors.accentSoft,
+  "--on-ivory": darkColors.onAccent,
+  "--mint": darkColors.success,
+  "--red": darkColors.danger,
+  "--bronze": darkColors.chartPast,
+} as CSSProperties;
+
+/** The phone is drawn at this size, then made smaller to fit the window. */
+const SCREEN = { width: 375, height: 780 };
+const BEZEL = 12;
+const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
+/** Room for the words and buttons under the phone, and the bar at the top. */
+const BELOW_PHONE = 150;
+const TOP_BAR = 64;
+
+/** From this width the phone sits beside the words. Below it, "Try the demo" opens it full screen. */
+const SIDE_BY_SIDE = "(min-width: 960px)";
+
+// ---------------------------------------------------------------------------------------------
+
+export function Showcase() {
+  useFonts({ AnekLatin_600SemiBold, AnekLatin_800ExtraBold, AnekDevanagari_800ExtraBold, AnekTelugu_800ExtraBold, NotoSans_400Regular, NotoSans_600SemiBold });
+  const router = useRouter();
+  const started = useStore((st) => st.profile.name.length > 0);
+  const wide = useMedia(SIDE_BY_SIDE);
+  const still = useMedia("(prefers-reduced-motion: reduce)");
+  const phone = usePhone();
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const startLabel = started ? "Open Inko" : "Start training";
+  const start = () => router.push(started ? "/" : "/welcome");
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+
+  useEffect(() => {
+    document.title = "Inko: log your gym sets by saying them";
+  }, []);
+
+  return (
+    <div className={styles.page} style={shown} ref={scroller}>
+      <header className={styles.top}>
+        <a className={styles.mark} href="/about" aria-label="Inko, top of the page" onClick={(e) => (e.preventDefault(), scroller.current?.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" }))}>
+          inko
+        </a>
+        <nav className={styles.nav} aria-label="On this page">
+          <button type="button" className={styles.navLink} onClick={() => goTo("features")}>
+            Features
+          </button>
+          <button type="button" className={styles.navLink} onClick={() => goTo("how")}>
+            How it works
+          </button>
+          <button type="button" className={styles.buttonSmall} onClick={start}>
+            {startLabel}
+          </button>
+        </nav>
+      </header>
+
+      <div className={styles.split}>
+        <main className={styles.story}>
+          <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onGuide={() => phone.send({ from: "inko-showcase", action: "guide" })} />
+
+          <div id="features" className={styles.features}>
+            <Feature
+              title="It follows your workout"
+              lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough."
+              action={wide ? { label: "Start Push 1 on the phone", ask: { from: "inko-showcase", action: "workout" } } : null}
+              send={phone.send}
+            >
+              <Talk />
+            </Feature>
+
+            <Feature
+              title="Checked before it's saved"
+              lead="Speech models slip on numbers. Inko places each number by the word beside it, and Sarvam Prism scores the whole set against what you said. If it doesn't fit, Inko asks you to say it again instead of guessing."
+              send={phone.send}
+            >
+              <Checked />
+            </Feature>
+
+            <Feature title="Answers in your language" lead="Turn on spoken replies and Inko confirms every set out loud, in a male or female voice, in any of these." send={phone.send}>
+              <Languages />
+            </Feature>
+
+            <Feature
+              title="Hands-free between sets"
+              lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
+              send={phone.send}
+            >
+              <Loop />
+            </Feature>
+
+            <Feature
+              title="Progress you can read"
+              lead="Records, estimated max, weekly volume, a calendar with your streak, and what to lift next time. All of it comes from the sets you logged."
+              action={wide ? { label: "Open Progress on the phone", ask: { from: "inko-showcase", action: "open", page: "/progress" } } : null}
+              send={phone.send}
+            >
+              <BenchChart />
+            </Feature>
+
+            <Feature
+              title="Train with your people"
+              lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
+              action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
+              send={phone.send}
+            />
+
+            <Feature
+              title="Works without signal"
+              lead="Everything is saved on your phone first, so a basement gym with no network is fine. Inko uploads your workouts when you're back online."
+              send={phone.send}
+            />
+          </div>
+
+          <How />
+
+          <footer className={styles.end}>
+            <p className={styles.endLine}>Your next set is the first one Inko logs.</p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.button} onClick={start}>
+                {startLabel}
+              </button>
+              {wide ? null : (
+                <a className={styles.buttonQuiet} href="/demo">
+                  Try the demo
+                </a>
+              )}
+            </div>
+            <p className={styles.credit}>
+              Made for the Sarvam Year-End Hackathon. Speech by Saaras, understanding by Sarvam 105B, checking by Sarvam Prism, and the voice by Bulbul.
+            </p>
+          </footer>
+        </main>
+
+        {wide ? <Stage phone={phone} /> : null}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The opening: what someone says, and the set it becomes.
+
+type Script = "latin" | "devanagari" | "telugu";
+interface Saying {
+  said: string;
+  lang: string;
+  script: Script;
+  kg: string;
+  reps: string;
+  note: string;
+}
+
+/** What the demo's guide asks people to say, in its words for each language. */
+const guideSays = (id: "set" | "fix", lang: "hi" | "te"): string => wordsToSay(GUIDE.find((s) => s.id === id)!, lang)!;
+
+/** Sentences Inko is tested with, in the order a workout would go. The Hindi and Telugu ones come from the guide. */
+const SAYINGS: Saying[] = [
+  { said: "Bench saath kilo, aath reps", lang: "hi-Latn", script: "latin", kg: "60", reps: "8", note: "Set 1" },
+  { said: guideSays("set", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "8", note: "Set 2" },
+  { said: guideSays("set", "te"), lang: "te", script: "telugu", kg: "65", reps: "8", note: "Set 3" },
+  { said: guideSays("fix", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "10", note: "Set 3 changed" },
+];
+const WORD_MS = 170;
+const ROW_AFTER_MS = 260;
+const HOLD_MS = 2600;
+const LEAVE_MS = 180;
+
+interface Moment {
+  saying: number;
+  words: number;
+  row: boolean;
+  leaving: boolean;
+}
+
+/** Plays the sayings one after another, a word at a time, like Saaras writing them down. */
+function useSayings(still: boolean): Moment {
+  const [moment, setMoment] = useState<Moment>({ saying: 0, words: still ? 99 : 0, row: still, leaving: false });
+  useEffect(() => {
+    if (still) {
+      setMoment({ saying: 0, words: 99, row: true, leaving: false });
+      return;
+    }
+    let saying = 0;
+    let words = 0;
+    let phase: "words" | "row" | "leave" | "next" = "words";
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const total = SAYINGS[saying]!.said.split(" ").length;
+      if (phase === "words") {
+        words += 1;
+        setMoment({ saying, words, row: false, leaving: false });
+        if (words >= total) phase = "row";
+        timer = setTimeout(tick, words >= total ? ROW_AFTER_MS : WORD_MS);
+      } else if (phase === "row") {
+        setMoment({ saying, words, row: true, leaving: false });
+        phase = "leave";
+        timer = setTimeout(tick, HOLD_MS);
+      } else if (phase === "leave") {
+        setMoment({ saying, words, row: true, leaving: true });
+        phase = "next";
+        timer = setTimeout(tick, LEAVE_MS);
+      } else {
+        saying = (saying + 1) % SAYINGS.length;
+        words = 0;
+        phase = "words";
+        setMoment({ saying, words: 0, row: false, leaving: false });
+        timer = setTimeout(tick, WORD_MS);
+      }
+    };
+    setMoment({ saying: 0, words: 0, row: false, leaving: false });
+    timer = setTimeout(tick, 400);
+    return () => clearTimeout(timer);
+  }, [still]);
+  return moment;
+}
+
+function Hero({ still, wide, startLabel, onStart, onGuide }: { still: boolean; wide: boolean; startLabel: string; onStart: () => void; onGuide: () => void }) {
+  const moment = useSayings(still);
+  const saying = SAYINGS[moment.saying]!;
+  const words = saying.said.split(" ");
+  return (
+    <section className={styles.hero} aria-labelledby="hero-title">
+      <div className={styles.voice} aria-hidden="true">
+        <div className={styles.saidBox}>
+          <p className={`${styles.said} ${styles[saying.script]} ${moment.leaving ? styles.leaving : ""}`} lang={saying.lang}>
+            <span className={styles.quote}>“</span>
+            {words.map((w, i) => (
+              <span key={`${moment.saying}-${i}`} className={i < moment.words ? styles.wordOn : styles.word}>
+                {w}
+                {i < words.length - 1 ? " " : ""}
+              </span>
+            ))}
+            <span className={moment.words >= words.length ? styles.wordOn : styles.word}>”</span>
+          </p>
+        </div>
+        <div className={`${styles.setRow} ${moment.row && !moment.leaving ? styles.setRowOn : ""}`}>
+          <span className={styles.setName}>Flat barbell bench</span>
+          <span className={styles.setNumber}>
+            {saying.kg}
+            <small>kg</small>
+          </span>
+          <span className={styles.setNumber}>
+            {saying.reps}
+            <small>reps</small>
+          </span>
+          <span className={styles.setNote}>
+            <Tick />
+            {saying.note}
+          </span>
+        </div>
+      </div>
+      <p className={styles.srOnly}>For example, say “Bench saath kilo, aath reps” and Inko logs Flat barbell bench, 60 kg for 8 reps.</p>
+
+      <h1 id="hero-title" className={styles.title}>
+        Log every set by saying it.
+      </h1>
+      <p className={styles.lead}>
+        Inko is a gym log you talk to between sets. Say the exercise, weight and reps in English, Hindi, Telugu or the mix you use at the gym, and Inko fills in the set.
+      </p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.button} onClick={onStart}>
+          {startLabel}
+        </button>
+        {wide ? (
+          <button type="button" className={styles.buttonQuiet} onClick={onGuide}>
+            Show me what to try
+          </button>
+        ) : (
+          <a className={styles.buttonQuiet} href="/demo">
+            Try the demo
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Tick() {
+  return (
+    <svg className={styles.tick} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="10" />
+      <path d="M5.8 10.4l2.7 2.7 5.7-6" />
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Features.
+
+interface PhoneAction {
+  label: string;
+  ask: ToPhone;
+}
+
+function Feature({ title, lead, action, send, children }: { title: string; lead: string; action?: PhoneAction | null; send: (ask: ToPhone) => void; children?: ReactNode }) {
+  const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
+  return (
+    <section className={styles.feature} aria-labelledby={id}>
+      <h2 id={id} className={styles.featureTitle}>
+        {title}
+      </h2>
+      <p className={styles.body}>{lead}</p>
+      {children}
+      {action ? (
+        <button type="button" className={styles.phoneLink} onClick={() => send(action.ask)}>
+          <PhoneIcon />
+          {action.label}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg className={styles.phoneIcon} viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="4" y="1.5" width="8" height="13" rx="2" />
+      <path d="M7 12h2" />
+    </svg>
+  );
+}
+
+const TALK: { when: string; said: string; did: string; changed?: boolean }[] = [
+  { when: "Bench on the screen", said: "60 kilo, 8 reps", did: "Set 2, 60 kg × 8" },
+  { when: "During the rest", said: "No, 10 reps", did: "Set 2 is now 60 kg × 10", changed: true },
+  { when: "After the rest", said: "65 kilo, 6 reps", did: "Set 3, 65 kg × 6" },
+  { when: "Any time", said: "Dumbbell curls, 12 kilo, 12 reps", did: "Dumbbell curl added, 12 kg × 12" },
+];
+
+function Talk() {
+  return (
+    <ol className={styles.talk} aria-label="What you say, and what Inko does">
+      {TALK.map((t) => (
+        <li key={t.said} className={styles.talkRow}>
+          <span className={styles.talkWhen}>{t.when}</span>
+          <span className={styles.talkSaid}>“{t.said}”</span>
+          <span className={styles.talkDid}>
+            {t.changed ? <EditMark /> : <Tick />}
+            {t.did}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function EditMark() {
+  return (
+    <svg className={styles.edit} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9.25" />
+      <path d="M6.5 13.5l.6-2.4 5.2-5.2 1.8 1.8-5.2 5.2z" />
+    </svg>
+  );
+}
+
+function Checked() {
+  return (
+    <div className={styles.check}>
+      <p className={styles.talkSaid}>“15 kilo, 35 reps”</p>
+      <p className={styles.checkWrong}>
+        <span className={styles.cross} aria-hidden="true">
+          ×
+        </span>
+        <span>
+          Read as <s>35 kg × 15 reps</s>
+        </span>
+      </p>
+      <p className={styles.checkNote}>Both numbers were said, so a simple check would pass it. This one doesn't match your words, so Inko asks again and saves nothing.</p>
+    </div>
+  );
+}
+
+function Languages() {
+  return (
+    <ul className={styles.languages} aria-label="Languages for spoken replies">
+      {GREETINGS.map((g) => (
+        <li key={g.lang} lang={g.lang}>
+          {g.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const LOOP = ["Inko listens", "You stop talking", "It answers", "It listens again"];
+
+function Loop() {
+  return (
+    <ol className={styles.loop} aria-label="How hands-free goes">
+      {LOOP.map((step) => (
+        <li key={step}>{step}</li>
+      ))}
+    </ol>
+  );
+}
+
+/** The demo's bench press, from the same made-up workouts the phone shows. */
+function BenchChart() {
+  const points = useMemo(() => {
+    const history = exerciseHistory(sampleGym().workouts, "flat_barbell_bench");
+    return history
+      .map(({ workout, sets }) => ({
+        at: new Date(workout.startedAt).getTime(),
+        best: Math.max(0, ...sets.filter((s) => s.type !== "warmup").map((s) => estimatedMax(s.weightKg, s.reps) ?? 0)),
+      }))
+      .filter((p) => p.best > 0)
+      .sort((a, b) => a.at - b.at);
+  }, []);
+  if (points.length < 2) return null;
+
+  const W = 560;
+  const H = 180;
+  const pad = { top: 18, bottom: 26, side: 6 };
+  const lo = Math.floor(Math.min(...points.map((p) => p.best)) - 2);
+  const hi = Math.ceil(Math.max(...points.map((p) => p.best)) + 2);
+  const x = (i: number) => pad.side + (i / (points.length - 1)) * (W - 2 * pad.side);
+  const y = (v: number) => pad.top + (1 - (v - lo) / (hi - lo)) * (H - pad.top - pad.bottom);
+  const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.best).toFixed(1)}`).join(" ");
+  const first = points[0]!.best;
+  const last = points[points.length - 1]!.best;
+  const weeks = Math.round((Date.now() - points[0]!.at) / (7 * 24 * 3600 * 1000));
+
+  return (
+    <figure className={styles.chart}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Estimated max on bench went from ${first.toFixed(0)} kg to ${last.toFixed(0)} kg over ${weeks} weeks.`}>
+        <line className={styles.chartBase} x1={0} x2={W} y1={H - pad.bottom} y2={H - pad.bottom} />
+        <path className={styles.chartLine} d={line} />
+        {points.map((p, i) => (
+          <circle key={p.at} className={i === points.length - 1 ? styles.chartLast : styles.chartDot} cx={x(i)} cy={y(p.best)} r={i === points.length - 1 ? 5 : 2.5} />
+        ))}
+        <text className={styles.chartLabel} x={x(0)} y={H - 6}>
+          {weeks} weeks ago
+        </text>
+        <text className={styles.chartLabel} x={W - pad.side} y={H - 6} textAnchor="end">
+          Today
+        </text>
+        <text className={styles.chartValue} x={x(points.length - 1) - 10} y={y(last) - 12} textAnchor="end">
+          {last.toFixed(1)} kg, estimated
+        </text>
+      </svg>
+      <figcaption className={styles.caption}>Estimated max on bench for Arjun, the made-up lifter in the demo. The phone shows the same workouts.</figcaption>
+    </figure>
+  );
+}
+
+const STEPS: { title: string; body: string }[] = [
+  { title: "You say the set", body: "The way you'd say it to a friend at the gym." },
+  { title: "Saaras writes it down", body: "Sarvam's speech model turns your words into text, in your language." },
+  { title: "Sarvam 105B works it out", body: "Which exercise, what weight, how many reps, or whether you're fixing the last set." },
+  { title: "Inko checks it", body: "Every number must have been said, and Sarvam Prism scores the set against your words." },
+  { title: "It's saved, and said back", body: "The set lands on your phone, and Bulbul can read it back to you." },
+];
+
+function How() {
+  return (
+    <section id="how" className={styles.how} aria-labelledby="how-title">
+      <h2 id="how-title" className={styles.featureTitle}>
+        How a set gets logged
+      </h2>
+      <ol className={styles.steps}>
+        {STEPS.map((s) => (
+          <li key={s.title} className={styles.step}>
+            <span className={styles.stepTitle}>{s.title}</span>
+            <span className={styles.stepBody}>{s.body}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The phone.
+
+interface Phone {
+  frame: RefObject<HTMLIFrameElement | null>;
+  /** Whether the app in the phone has started and can be asked things. */
+  ready: boolean;
+  send: (ask: ToPhone) => void;
+}
+
+function usePhone(): Phone {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      const said = readFromPhone(e.data);
+      if (said) setReady(true);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const send = (ask: ToPhone) => frame.current?.contentWindow?.postMessage(ask, window.location.origin);
+  return { frame, ready, send };
+}
+
+function Stage({ phone }: { phone: Phone }) {
+  const scale = usePhoneScale();
+  return (
+    <aside className={styles.stage} aria-label="Try Inko on this phone">
+      <div className={styles.phoneBox} style={{ width: FRAME.width * scale, height: FRAME.height * scale }}>
+        <div className={styles.phone} style={{ width: FRAME.width, height: FRAME.height, padding: BEZEL, transform: `scale(${scale})` }}>
+          <iframe
+            ref={phone.frame}
+            className={styles.screen}
+            src="/demo"
+            title="Inko demo with a made-up gym"
+            allow="microphone; autoplay"
+            width={SCREEN.width}
+            height={SCREEN.height}
+          />
+          {phone.ready ? null : (
+            <div className={styles.loading} role="status">
+              Opening the demo
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className={styles.controls}>
+        <p className={styles.stageNote}>This is the real app with a made-up gym. Tap around, or tap the mic and say a set. Nothing here is saved.</p>
+        <div className={styles.stageActions}>
+          <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "guide" })}>
+            What to try
+          </button>
+          <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "reset" })}>
+            Start over
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** How much smaller the phone must be to fit the window's height. */
+function usePhoneScale(): number {
+  const fit = () => Math.min(1, Math.max(0.6, (window.innerHeight - TOP_BAR - BELOW_PHONE - 32) / FRAME.height));
+  const [scale, setScale] = useState(fit);
+  useEffect(() => {
+    const onResize = () => setScale(fit());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return scale;
+}
+
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const onChange = () => setOn(list.matches);
+    list.addEventListener("change", onChange);
+    onChange();
+    return () => list.removeEventListener("change", onChange);
+  }, [query]);
+  return on;
+}
