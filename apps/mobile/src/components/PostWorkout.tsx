@@ -1,17 +1,20 @@
 /**
  * Photos and a few words after a workout, posted to the feed or shared outside
- * Inko. People in the spaces where the workout is shared see the post too.
+ * Inko. Before posting, the person chooses who sees it.
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
+import { audienceName, type Audience } from "../lib/audience";
+import { useDemo } from "../lib/demoMode";
 import { useLayout } from "../lib/layout";
 import { keepPhoto } from "../lib/photos";
 import { FEED_WIDTH, hasCamera, pickPhotos, takePhoto } from "../lib/pickFile";
 import { buzz, confirm, notify } from "../lib/platform";
-import { spacesAvailable } from "../lib/spaces";
+import { spacesAvailable, useSpaces } from "../lib/spaces";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
+import { AskAudience } from "./AskAudience";
 import { PostPhotos } from "./PostPhotos";
 import { SocialShare } from "./SocialShare";
 import { Text, TextInput } from "./Text";
@@ -27,6 +30,9 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const spaces = useSpaces((st) => st.list) ?? [];
+  const demo = useDemo((st) => st.on);
   const room = MOST_PHOTOS - photos.length;
   /** Nothing of the person's own yet, so there is nothing to post. */
   const empty = !caption.trim() && photos.length === 0;
@@ -38,7 +44,7 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
         {post.caption ? <Text style={font.body}>{post.caption}</Text> : null}
         <View style={s.line}>
           <Icon name="checkmark-circle" size={18} color={colors.success} />
-          <Text style={[font.small, { flex: 1 }]}>Posted to your feed</Text>
+          <Text style={[font.small, { flex: 1 }]}>{spacesAvailable && !demo ? `Posted to ${audienceName(post.audience, spaces)}` : "Posted to your feed"}</Text>
         </View>
         <View style={s.buttons}>
           <Button
@@ -79,12 +85,13 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
       if (taken === "denied") notify("Camera is off", "Allow the camera for Inko in your phone's settings, or choose a photo instead.");
       else if (taken) setPhotos((had) => [...had, taken].slice(0, MOST_PHOTOS));
     }, "The photo couldn't be taken. Try again.");
-  const send = () =>
+  const send = (to: Audience) =>
     run(async () => {
       if (empty) return;
       const kept: string[] = [];
       for (const p of photos) kept.push(await keepPhoto(p));
-      useStore.getState().addPost({ workoutId, caption, photos: kept });
+      useStore.getState().addPost({ workoutId, caption, photos: kept, audience: to });
+      setAsking(false);
       setPhotos([]);
       setCaption("");
       buzz("success");
@@ -124,10 +131,10 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
         multiline
         style={s.caption}
       />
-      <Button label="Post to feed" icon="send-outline" disabled={busy || empty} onPress={send} />
+      {asking && !empty ? <AskAudience busy={busy} onPost={(to) => void send(to)} onCancel={() => setAsking(false)} /> : <Button label="Post to Community" icon="people-outline" disabled={busy || empty} onPress={() => setAsking(true)} />}
       <SocialShare workoutId={workoutId} caption={caption} photo={photos[0] ?? null} />
       {empty ? <Text style={font.small}>Write something or add a photo first, then you can post or share it.</Text> : null}
-      <Text style={font.tiny}>{spacesAvailable ? "People in the spaces where you share your workouts see your post. Nobody else does." : "Posts stay on this device, because Inko's online account isn't set up."}</Text>
+      <Text style={font.tiny}>{spacesAvailable ? "You choose who sees your post before it goes out. Only people in your spaces can." : "Posts stay on this device, because Inko's online account isn't set up."}</Text>
     </View>
   );
 }

@@ -2,6 +2,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
+import { audienceName, type Audience } from "../lib/audience";
 import { useDemo } from "../lib/demoMode";
 import { keepPhoto } from "../lib/photos";
 import { buzz, notify, useNow } from "../lib/platform";
@@ -10,10 +11,11 @@ import { canRecord, forFeed, shareVideo } from "../lib/recapVideo";
 import { formatTime } from "../lib/reminders";
 import { copyWords, makePicture, openShareSheet, savePicture, type SharePicture } from "../lib/shareOut";
 import { postLink } from "../lib/shareWorkout";
-import { spacesAvailable } from "../lib/spaces";
+import { spacesAvailable, useSpaces } from "../lib/spaces";
 import { useStore } from "../store";
 import { colors, font, radius, space, themedStyles } from "../theme";
 import type { PlayerHandle } from "./RecapPlayer";
+import { AskAudience } from "./AskAudience";
 import { Text } from "./Text";
 import { Button, Icon, IconButton, Toggle } from "./ui";
 
@@ -94,12 +96,16 @@ export function RecapShare({ recap, food, onFood, hasFood, player }: { /** Witho
   const [picture, setPicture] = useState<SharePicture | null>(null);
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [posted, setPosted] = useState(false);
+  /** Who it went to, once it was posted. */
+  const [posted, setPosted] = useState<{ to: Audience } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const spaces = useSpaces((st) => st.list) ?? [];
   useEffect(() => () => void (picture && URL.revokeObjectURL(picture.uri)), [picture]);
   // Another story, or food added or left out: the picture shown would be the old one.
   useEffect(() => {
     setOpen(false);
-    setPosted(false);
+    setPosted(null);
+    setAsking(false);
     setCopied(false);
   }, [recap]);
   if (demo) return <Text style={font.small}>In your own Inko you can share this with friends or on social media. This one is made up.</Text>;
@@ -117,21 +123,23 @@ export function RecapShare({ recap, food, onFood, hasFood, player }: { /** Witho
     }
   };
 
-  const post = () =>
+  // A post belongs to a workout. One without a post first, so nothing already posted changes.
+  const target = recap.workouts.find((w) => !posts.some((p) => p.workoutId === w.id)) ?? recap.workouts[0];
+  const before = target && posts.find((p) => p.workoutId === target.id);
+
+  const post = (to: Audience) =>
     run(
       "post",
       async () => {
-        // A post belongs to a workout. One without a post first, so nothing already posted changes.
-        const free = recap.workouts.find((w) => !posts.some((p) => p.workoutId === w.id));
-        const target = free ?? recap.workouts[0]!;
-        const before = posts.find((p) => p.workoutId === target.id);
+        if (!target) return;
         if (before && before.photos.length >= MOST_PHOTOS) return notify("That post is full", `It already has ${MOST_PHOTOS} photos. Remove the post on the workout's page to share this instead.`);
         const made = await makePicture(recapFacts(recap, workouts), null);
         const photos = made ? [await keepPhoto(await forFeed(made))] : [];
         if (made) URL.revokeObjectURL(made.uri);
-        useStore.getState().addPost({ workoutId: target.id, caption: (before?.caption || words).slice(0, 280), photos: [...(before?.photos ?? []), ...photos] });
+        useStore.getState().addPost({ workoutId: target.id, caption: (before?.caption || words).slice(0, 280), photos: [...(before?.photos ?? []), ...photos], audience: to });
         buzz("success");
-        setPosted(true);
+        setPosted({ to });
+        setAsking(false);
       },
       "It couldn't be posted. Try again.",
     );
@@ -163,10 +171,12 @@ export function RecapShare({ recap, food, onFood, hasFood, player }: { /** Witho
         posted ? (
           <View style={s.line}>
             <Icon name="checkmark-circle" size={18} color={colors.success} />
-            <Text style={font.small}>Posted to your feed</Text>
+            <Text style={font.small}>{spacesAvailable ? `Posted to ${audienceName(posted.to, spaces)}` : "Posted to your feed"}</Text>
           </View>
+        ) : asking ? (
+          <AskAudience busy={busy === "post"} onPost={(to) => void post(to)} onCancel={() => setAsking(false)} />
         ) : (
-          <Button label={busy === "post" ? "Posting…" : "Post to Community"} icon="people-outline" disabled={!!busy} onPress={() => void post()} />
+          <Button label={busy === "post" ? "Posting…" : "Post to Community"} icon="people-outline" disabled={!!busy} onPress={() => (before ? void post(before.audience ?? null) : setAsking(true))} />
         )
       ) : null}
       {canRecord ? <Button label={busy === "video" ? "Recording, keep this open…" : "Share as a video"} icon="videocam-outline" disabled={!!busy} onPress={() => void video()} /> : null}
@@ -188,7 +198,7 @@ export function RecapShare({ recap, food, onFood, hasFood, player }: { /** Witho
           </View>
         </View>
       ) : null}
-      <Text style={font.tiny}>{spacesAvailable ? "Community posts reach only the spaces where you share your workouts." : "Community posts stay on this device, because Inko's online account isn't set up."}</Text>
+      <Text style={font.tiny}>{spacesAvailable ? before ? `This is added to the post you already made, for ${audienceName(before.audience, spaces)}.` : "You choose who sees it before it goes out. Only people in your spaces can." : "Community posts stay on this device, because Inko's online account isn't set up."}</Text>
     </View>
   );
 }

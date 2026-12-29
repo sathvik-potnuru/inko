@@ -64,7 +64,7 @@ is fine for trying it out. To also copy data to Supabase:
 
 1. Create a Supabase project. In Authentication > Sign In / Providers, turn on
    **Allow anonymous sign-ins**.
-2. Run `supabase/migrations/20261226000000_core_app.sql`, `20261227000000_set_goals.sql`, `20261227010000_custom_exercises.sql`, `20261227020000_spaces.sql`, `20261227030000_google_accounts.sql`, `20261227040000_delete_account.sql`, `20261228000000_posts.sql`, `20261228010000_space_board.sql`, `20261228020000_day_logs.sql` and `20261229000000_friends.sql`, in that order, in the SQL editor.
+2. Run `supabase/migrations/20261226000000_core_app.sql`, `20261227000000_set_goals.sql`, `20261227010000_custom_exercises.sql`, `20261227020000_spaces.sql`, `20261227030000_google_accounts.sql`, `20261227040000_delete_account.sql`, `20261228000000_posts.sql`, `20261228010000_space_board.sql`, `20261228020000_day_logs.sql`, `20261229000000_friends.sql` and `20261230000000_post_audience.sql`, in that order, in the SQL editor.
 3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the
    project URL and the **publishable (anon)** key. Never the secret key.
 

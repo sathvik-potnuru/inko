@@ -2,6 +2,7 @@
  * The app's data. Everything is saved on the phone first (see CONTEXT.md) and
  * copied to Supabase in the background. Weights are always kept in kg.
  */
+import type { Audience } from "./audience";
 
 export type SetType = "normal" | "warmup" | "failure" | "drop";
 export type Unit = "kg" | "lb";
@@ -53,6 +54,8 @@ export interface Post {
   /** What `keepPhoto` returned for each (lib/photos.ts). */
   photos: string[];
   createdAt: string;
+  /** Null or missing means everyone in the person's spaces. */
+  audience?: Audience;
 }
 
 /** A planned set in a routine. It has no id or tick: it's a template. */

@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { exerciseById } from "../lib/exercises";
+import { audienceName } from "../lib/audience";
 import { communityFeed, initials, timeAgo, type FeedPost } from "../lib/community";
 import { useDemo } from "../lib/demoMode";
 import { loadFriends, useFriends } from "../lib/friends";
@@ -232,6 +233,7 @@ function Post({ post }: { post: FeedPost }) {
 /** One of the person's own workouts. The numbers come from the workout itself, so they always match it. */
 /** @param shared it's in Supabase, so the people in the person's spaces see it */
 function MyPost({ post, shared = false }: { post: OwnPost; shared?: boolean }) {
+  const spaces = useSpaces((st) => st.list) ?? [];
   const waiting = useStore((s) => spacesAvailable && s.syncQueue.some((o) => o.kind === "post" && o.id === post.workoutId));
   const router = useRouter();
   const unit = useStore((s) => s.profile.unit);
@@ -250,7 +252,7 @@ function MyPost({ post, shared = false }: { post: OwnPost; shared?: boolean }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.name}>{name || "You"}</Text>
-          <Text style={s.when}>{timeAgo(post.createdAt)} · {shared ? "Shared in your spaces" : waiting ? "Waiting to upload" : "Only you see it"}</Text>
+          <Text style={s.when}>{timeAgo(post.createdAt)} · {shared ? `Shared with ${audienceName(post.audience, spaces)}` : waiting ? "Waiting to upload" : "Only you see it"}</Text>
         </View>
         <IconButton
           name="trash-outline"

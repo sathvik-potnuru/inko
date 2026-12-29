@@ -69,6 +69,44 @@ describe("posts", () => {
     expect([await posts(RAVI, id), await photos(RAVI)]).toEqual([[], []]);
   });
 
+  it("reaches only the spaces it's for, with its photos", async () => {
+    const family = await t.rpc<string>(ASHA, "create_space", { p_kind: "family", p_name: "Home", p_share: true });
+    const [{ invite_code }] = (await t.rpc(ASHA, "my_spaces")).filter((s: any) => s.id === family);
+    await t.rpc(STRANGER, "join_space", { p_code: invite_code, p_share: false });
+    const id = await share(ASHA);
+    const see = async () => [(await posts(RAVI, id)).length, (await photos(RAVI)).length, (await posts(STRANGER, id)).length, (await photos(STRANGER)).length];
+    const aim = (spaces: string[] | null) => t.as(ASHA, "update posts set spaces = $2 where workout_id = $1", [id, spaces]);
+    expect(await see()).toEqual([1, 1, 1, 1]);
+    await aim([family]);
+    expect(await see()).toEqual([0, 0, 1, 1]);
+    // The workout itself still follows each space's own switch.
+    expect(await t.rpc(RAVI, "spaces_feed")).toHaveLength(1);
+    await aim([space, family]);
+    expect(await see()).toEqual([1, 1, 1, 1]);
+    await aim(null);
+    expect(await see()).toEqual([1, 1, 1, 1]);
+    await expect(aim([])).rejects.toThrow(/check constraint/);
+    // A space Asha isn't in shows nothing, even if she names it.
+    await t.rpc(ASHA, "leave_space", { p_space: family });
+    await aim([family]);
+    expect(await see()).toEqual([0, 0, 0, 0]);
+  });
+
+  it("reaches only the people it's for, and only if they share a space", async () => {
+    const id = await share(ASHA);
+    const see = async (who: string) => [(await posts(who, id)).length, (await photos(who)).length];
+    const aim = (people: string[]) => t.as(ASHA, "update posts set people = $2 where workout_id = $1", [id, people]);
+    await aim([RAVI]);
+    expect([await see(RAVI), await see(ASHA)]).toEqual([[1, 1], [1, 1]]);
+    await aim([STRANGER]);
+    expect([await see(RAVI), await see(STRANGER), await see(ASHA)]).toEqual([[0, 0], [0, 0], [1, 1]]);
+    // Leaving the space ends it, also for someone who was named.
+    await aim([RAVI]);
+    await t.rpc(RAVI, "leave_space", { p_space: space });
+    expect(await see(RAVI)).toEqual([0, 0]);
+    await expect(aim([])).rejects.toThrow(/check constraint/);
+  });
+
   it("goes with its workout", async () => {
     const id = await share(ASHA);
     await t.as(ASHA, "delete from workouts where id = $1", [id]);
@@ -90,7 +128,7 @@ describe("posts", () => {
 
   it("doesn't let the app ask the inner rule directly, or strangers ask at all", async () => {
     const id = await share(ASHA);
-    await expect(t.rpc(RAVI, "workout_shared_with_me", { p_workout: id })).rejects.toThrow(/permission denied/);
+    await expect(t.rpc(RAVI, "post_shared_with_me", { p_workout: id })).rejects.toThrow(/permission denied/);
     await expect(posts(null as never, id)).rejects.toThrow(/permission denied/);
   });
 });

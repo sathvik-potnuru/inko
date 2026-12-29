@@ -45,3 +45,17 @@ it("gives up on what Supabase refuses, and tries again after a lost connection",
 it("has nothing to delete while posts aren't set up", async () => {
   await deletePost(cloud({ message: "no table", code: "PGRST205" }).db, "me", "w");
 });
+
+it("sends who it's for, and never shows it to more people when Supabase can't limit it", async () => {
+  const { db, rows } = cloud();
+  await savePost(db, "me", { ...post("a", 0), audience: { spaces: ["family"], people: [] } });
+  expect(rows.get("w")).toMatchObject({ spaces: ["family"], people: null });
+
+  // A project without the new SQL file.
+  const sent: any[] = [];
+  const old: any = { ...cloud().db, from: () => ({ upsert: async (row: any) => ("spaces" in row ? { error: { message: "no column", code: "PGRST204" } } : (sent.push(row), { error: null })) }) };
+  await expect(savePost(old, "me", { ...post("a", 0), audience: { spaces: ["family"], people: [] } })).rejects.toBeInstanceOf(PostRefused);
+  expect(sent).toEqual([]);
+  await savePost(old, "me", post("a", 0));
+  expect(sent).toHaveLength(1);
+});

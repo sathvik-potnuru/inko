@@ -18,7 +18,7 @@ export interface Db {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
-const VERSION = 5;
+const VERSION = 6;
 
 /** Creates or upgrades the tables. Each schema change gets its own step and version. */
 export async function migrate(db: Db): Promise<void> {
@@ -134,6 +134,8 @@ export async function migrate(db: Db): Promise<void> {
       `);
     }
     if (version < 5) await db.execAsync("ALTER TABLE day_logs ADD COLUMN energy_kcal INTEGER;");
+    // Who a post is for, as JSON. NULL is everyone in the person's spaces.
+    if (version < 6) await db.execAsync("ALTER TABLE posts ADD COLUMN audience TEXT;");
     await db.execAsync(`PRAGMA user_version = ${VERSION}`);
   });
 }
@@ -270,8 +272,8 @@ export async function loadAll(db: Db): Promise<Loaded> {
     })),
   }));
 
-  const posts = await db.getAllAsync<{ id: string; workout_id: string; caption: string; photos: string; created_at: string }>(
-    "SELECT id, workout_id, caption, photos, created_at FROM posts ORDER BY created_at DESC",
+  const posts = await db.getAllAsync<{ id: string; workout_id: string; caption: string; photos: string; created_at: string; audience: string | null }>(
+    "SELECT id, workout_id, caption, photos, created_at, audience FROM posts ORDER BY created_at DESC",
     [],
   );
   const days = await db.getAllAsync<DayRow>(`SELECT day, ${DAY_COLUMNS.join(", ")} FROM day_logs ORDER BY day DESC`, []);
@@ -290,7 +292,7 @@ export async function loadAll(db: Db): Promise<Loaded> {
     routines,
     workouts: all.filter((w) => w.endedAt !== null),
     active: all.find((w) => w.endedAt === null) ?? null,
-    posts: posts.map((p) => ({ id: p.id, workoutId: p.workout_id, caption: p.caption, photos: JSON.parse(p.photos) as string[], createdAt: p.created_at })),
+    posts: posts.map((p) => ({ id: p.id, workoutId: p.workout_id, caption: p.caption, photos: JSON.parse(p.photos) as string[], createdAt: p.created_at, ...(p.audience && { audience: JSON.parse(p.audience) as Post["audience"] }) })),
     days: days.map(dayFromRow),
     syncQueue: queue.map((q) => (q.kind === "profile" ? { kind: "profile" } : { kind: q.kind, id: q.ref })),
     state: Object.fromEntries(state.map((s) => [s.key, s.value])),
@@ -362,12 +364,13 @@ export async function deleteRoutine(db: Db, id: string): Promise<void> {
 }
 
 export async function savePost(db: Db, p: Post): Promise<void> {
-  await db.runAsync("INSERT OR REPLACE INTO posts (id, workout_id, caption, photos, created_at) VALUES (?, ?, ?, ?, ?)", [
+  await db.runAsync("INSERT OR REPLACE INTO posts (id, workout_id, caption, photos, created_at, audience) VALUES (?, ?, ?, ?, ?, ?)", [
     p.id,
     p.workoutId,
     p.caption,
     JSON.stringify(p.photos),
     p.createdAt,
+    p.audience ? JSON.stringify(p.audience) : null,
   ]);
 }
 

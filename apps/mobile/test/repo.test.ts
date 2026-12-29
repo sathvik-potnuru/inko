@@ -156,10 +156,22 @@ it("adds calories to a database that has body and food already", async () => {
   const db = memoryDb();
   await repo.migrate(db);
   await repo.saveDay(db, { ...emptyDay("2026-12-28"), proteinG: 90 });
-  db.raw.exec("ALTER TABLE day_logs DROP COLUMN energy_kcal; PRAGMA user_version = 4");
+  db.raw.exec("ALTER TABLE day_logs DROP COLUMN energy_kcal; ALTER TABLE posts DROP COLUMN audience; PRAGMA user_version = 4");
   await repo.migrate(db);
   const day = { ...emptyDay("2026-12-28"), proteinG: 90 };
   expect((await repo.loadAll(db)).days).toEqual([day]);
   await repo.saveDay(db, { ...day, energyKcal: 650 });
   expect((await repo.loadAll(db)).days).toEqual([{ ...day, energyKcal: 650 }]);
+});
+
+it("remembers who a post is for, and keeps posts from before that", async () => {
+  const db = memoryDb();
+  await repo.migrate(db);
+  const post = { id: "p1", workoutId: "w1", caption: "Leg day", photos: [], createdAt: "2026-12-26T11:00:00.000Z" };
+  await repo.savePost(db, post);
+  db.raw.exec("ALTER TABLE posts DROP COLUMN audience; PRAGMA user_version = 5");
+  await repo.migrate(db);
+  const family = { ...post, id: "p2", workoutId: "w2", createdAt: "2026-12-27T11:00:00.000Z", audience: { spaces: ["family"], people: ["ravi"] } };
+  await repo.savePost(db, family);
+  expect((await repo.loadAll(db)).posts).toEqual([family, post]);
 });

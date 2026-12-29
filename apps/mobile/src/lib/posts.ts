@@ -1,6 +1,6 @@
 /**
  * Posts in Supabase: the photos and words of a workout, for the people in the
- * spaces where it's shared. The rules are in `..._posts.sql`.
+ * spaces it's for. The rules are in `..._posts.sql` and `..._post_audience.sql`.
  *
  * Photos are read with the person's own login and never through a link, so
  * there's no address that could be passed on.
@@ -38,6 +38,15 @@ function check(error: Problem | null): void {
   throw refused ? new PostRefused(error.message) : new Error(error.message);
 }
 
+/** The project doesn't have `..._post_audience.sql` yet. */
+const noAudience = (e: Problem | null) => ["PGRST204", "42703"].includes(e?.code ?? "");
+
+/** Whether a post can be for some people only. True when we can't tell: it waits then, and is never shown to more people. */
+export async function postsCanChoose(db: SupabaseClient): Promise<boolean> {
+  const { error } = await db.from("posts").select("spaces,people").limit(1);
+  return !noAudience(error);
+}
+
 /** Deletes a workout's photos, except the ones to keep. */
 async function clearPhotos(db: SupabaseClient, folder: string, keep: readonly string[] = []): Promise<void> {
   const { data, error } = await db.storage.from(BUCKET).list(folder);
@@ -55,7 +64,15 @@ export async function savePost(db: SupabaseClient, userId: string, post: Post): 
     const picture = await (await fetch(photoUri(saved))).arrayBuffer();
     check((await db.storage.from(BUCKET).upload(names[i]!, picture, { contentType: "image/jpeg", upsert: true })).error);
   }
-  check((await db.from("posts").upsert({ workout_id: post.workoutId, caption: post.caption, photos: names, created_at: post.createdAt })).error);
+  const row = { workout_id: post.workoutId, caption: post.caption, photos: names, created_at: post.createdAt };
+  const list = (ids?: string[]) => (ids?.length ? ids : null);
+  let { error } = await db.from("posts").upsert({ ...row, spaces: list(post.audience?.spaces), people: list(post.audience?.people) });
+  if (noAudience(error)) {
+    // Without the columns everyone in the spaces would see it, so only a post for everyone may go.
+    if (post.audience) throw new PostRefused("Choosing who sees a post isn't set up on this Supabase project yet.");
+    ({ error } = await db.from("posts").upsert(row));
+  }
+  check(error);
   await clearPhotos(db, folder, names);
 }
 

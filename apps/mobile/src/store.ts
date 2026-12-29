@@ -133,7 +133,7 @@ interface Actions {
 
   // Feed
   /** One post per workout: posting again replaces it. */
-  addPost(post: Pick<Post, "workoutId" | "caption" | "photos">): void;
+  addPost(post: Pick<Post, "workoutId" | "caption" | "photos" | "audience">): void;
   removePost(id: string): void;
   /** Removes a workout's post by its workout, also one made on another phone. */
   removePostOf(workoutId: string): void;
