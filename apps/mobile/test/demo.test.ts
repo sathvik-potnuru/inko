@@ -4,6 +4,8 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { INKO_LETTERING } from "../src/lib/lettering";
+import { INKO_LOOKS } from "../src/lib/themes";
 import type { Routine, Workout } from "../src/lib/types";
 
 process.env.EXPO_PUBLIC_SUPABASE_URL = "https://inko.supabase.co";
@@ -84,7 +86,7 @@ vi.mock("expo-sqlite", () => ({
 
 const { boot } = await import("../src/db/persist");
 const { enterDemo, leaveDemo, resetDemo, start } = await import("../src/lib/demo");
-const { isDemo, markSteps, useDemo } = await import("../src/lib/demoMode");
+const { isDemo, markSteps, nextTip, skipStep, useDemo } = await import("../src/lib/demoMode");
 const { createSpace } = await import("../src/lib/spaces");
 const { ensureLogin, renewToken } = await import("../src/lib/supabase");
 const { flush, sync, uploadAll } = await import("../src/lib/sync");
@@ -136,6 +138,19 @@ describe("the demo in the installed app", () => {
     await settle();
     fake.sent = [];
     fake.swept = 0;
+  });
+
+  it("starts in the phone's theme, and gives it back from the database after another was tried", async () => {
+    const looks = { light: "nord", dark: { bg: "#1D1D1D", text: "#FFFFFF", accent: "#339CFF" } } as const;
+    const lettering = { font: "lora", style: "bold", size: "large" } as const;
+    useStore.setState({ looks, lettering });
+    await settle();
+    await enterDemo();
+    expect(useStore.getState()).toMatchObject({ looks, lettering });
+    useStore.setState({ looks: { light: "gruvbox", dark: "dracula" }, lettering: INKO_LETTERING });
+    await settle();
+    await leaveDemo();
+    expect(useStore.getState()).toMatchObject({ looks, lettering });
   });
 
   it("changes nothing on the phone and sends nothing, whatever people do in it", async () => {
@@ -224,11 +239,14 @@ describe("the demo in the installed app", () => {
     await enterDemo();
     const workouts = useStore.getState().workouts.length;
     useIt();
-    markSteps(["set", "set", "ask"]);
+    skipStep(); // Nothing to skip while it still asks whether to show tips.
+    nextTip();
+    skipStep();
+    markSteps(["fix", "fix", "ask"]);
     markSteps(["ask"]);
-    expect(useDemo.getState().done).toEqual(["set", "ask"]);
+    expect(useDemo.getState()).toMatchObject({ done: ["fix", "ask"], skipped: ["set"] });
     resetDemo();
-    expect(useDemo.getState().done).toEqual([]);
+    expect(useDemo.getState()).toMatchObject({ done: [], skipped: [], showing: "hello", praise: false });
     expect(useStore.getState()).toMatchObject({ active: null, profile: { name: "Arjun" }, language: "te" });
     expect(useStore.getState().workouts).toHaveLength(workouts);
   });
@@ -240,7 +258,7 @@ describe("the demo on the website", () => {
     const assign = vi.fn();
     vi.stubGlobal("window", { location: { pathname, assign } });
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => tab.get(k) ?? null, setItem: (k: string, v: string) => void tab.set(k, v), removeItem: (k: string) => void tab.delete(k) });
-    useDemo.setState({ on: false, done: [], guide: false }); // The page loaded again.
+    useDemo.setState({ on: false, done: [], showing: null }); // The page loaded again.
     return assign;
   };
   beforeEach(() => {
@@ -262,13 +280,14 @@ describe("the demo on the website", () => {
   it("keeps the language picked on the welcome page", async () => {
     const assign = at("/welcome");
     await start();
-    useStore.setState({ language: "hi", theme: "dark" });
+    const looks = { light: "inko", dark: "dracula" } as const;
+    useStore.setState({ language: "hi", theme: "dark", looks });
     await enterDemo();
     expect(assign).toHaveBeenCalledWith("/demo");
     at("/demo");
-    useStore.setState({ language: null, theme: "auto" });
+    useStore.setState({ language: null, theme: "auto", looks: INKO_LOOKS });
     await start();
-    expect(useStore.getState()).toMatchObject({ language: "hi", theme: "dark" });
+    expect(useStore.getState()).toMatchObject({ language: "hi", theme: "dark", looks });
   });
 
   it.each(["/welcome", "/account", "/google", "/reset", "/account/"])("ends when someone opens %s", async (page) => {

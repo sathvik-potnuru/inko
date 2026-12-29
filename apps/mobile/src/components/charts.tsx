@@ -1,6 +1,6 @@
 /** Simple charts drawn with SVG, sized to their container. */
-import { useState } from "react";
-import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Text } from "./Text";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 import { colors, font } from "../theme";
@@ -75,8 +75,31 @@ export function Donut({ parts, size = 132, stroke = 18 }: { parts: { value: numb
   );
 }
 
-/** Bars with a label under each, for weekly totals. */
-export function BarChart({ values, labels, height = 120, format }: { values: number[]; labels: string[]; height?: number; format: (n: number) => string }) {
+/**
+ * Bars for weekly totals, the current week last.
+ *
+ * Pressing the bar whose number is showing opens it. Any other bar shows its number
+ * first. So a mouse needs one click, because pointing already shows the number, and a
+ * finger can still read an older week without leaving the page.
+ *
+ * @param onOpen opens the week of a bar
+ * @param action something to press for the week that's shown, beside its number
+ */
+export function BarChart({
+  values,
+  labels,
+  height = 120,
+  format,
+  action,
+  onOpen,
+}: {
+  values: number[];
+  labels: string[];
+  height?: number;
+  format: (n: number) => string;
+  action?: (index: number) => ReactNode;
+  onOpen?: (index: number) => void;
+}) {
   const { width, onLayout } = useWidth();
   const max = Math.max(1, ...values);
   const gap = 8;
@@ -84,12 +107,27 @@ export function BarChart({ values, labels, height = 120, format }: { values: num
   const last = values.length - 1;
   /** The bar being pointed at on the website. */
   const [over, setOver] = useState<number | null>(null);
-  const shown = over ?? last;
+  /** The bar reached with the Tab key. Kept apart from `over`, because a finger's tap also gives focus, before the press. */
+  const [focused, setFocused] = useState<number | null>(null);
+  /** The bar that was tapped. It stays chosen, so its action can be reached. */
+  const [picked, setPicked] = useState<number | null>(null);
+  // On a Monday this week is still empty, and "0 kg" was the first thing people read.
+  const first = !values[last] && values[last - 1] ? last - 1 : last;
+  const ready = over ?? picked ?? first;
+  const shown = over ?? focused ?? picked ?? first;
+  const press = (i: number) => {
+    setPicked(i);
+    if (i === ready) onOpen?.(i);
+  };
+  const week = (i: number) => (i === last ? "This week" : i === last - 1 ? "Last week" : `Week of ${labels[i]}`);
   return (
     <View onLayout={onLayout}>
-      <Text style={[font.small, { marginBottom: 8 }]}>
-        {shown === last ? "This week" : `Week of ${labels[shown]}`}: {format(values[shown] ?? 0)}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: action ? 36 : undefined, marginBottom: 8 }}>
+        <Text style={[font.small, { flexShrink: 1 }]}>
+          {week(shown)}: {format(values[shown] ?? 0)}
+        </Text>
+        {action?.(shown)}
+      </View>
       {width > 0 ? (
         <View>
           <Svg width={width} height={height}>
@@ -108,22 +146,21 @@ export function BarChart({ values, labels, height = 120, format }: { values: num
               );
             })}
           </Svg>
-          {Platform.OS === "web" ? (
-            <View style={[StyleSheet.absoluteFill, { flexDirection: "row", gap }]}>
-              {values.map((v, i) => (
-                <Pressable
-                  key={i}
-                  accessibilityLabel={`${i === last ? "This week" : `Week of ${labels[i]}`}: ${format(v)}`}
-                  onHoverIn={() => setOver(i)}
-                  onHoverOut={() => setOver(null)}
-                  onFocus={() => setOver(i)}
-                  onBlur={() => setOver(null)}
-                  onPress={() => setOver(i)}
-                  style={{ flex: 1 }}
-                />
-              ))}
-            </View>
-          ) : null}
+          <View style={[StyleSheet.absoluteFill, { flexDirection: "row", gap }]}>
+            {values.map((v, i) => (
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={`${week(i)}: ${format(v)}`}
+                onHoverIn={() => setOver(i)}
+                onHoverOut={() => setOver(null)}
+                onFocus={() => setFocused(i)}
+                onBlur={() => setFocused(null)}
+                onPress={() => press(i)}
+                style={{ flex: 1 }}
+              />
+            ))}
+          </View>
         </View>
       ) : (
         <View style={{ height }} />

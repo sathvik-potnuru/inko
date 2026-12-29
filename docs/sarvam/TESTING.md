@@ -42,6 +42,7 @@ isn't fixed yet, add it to "Not solved yet".
 | "12 kilos, 8 reps, set 2" was read as two sets | Our code leaves out "set 2" when it's the number of the next set |
 | A bare "135" from someone who uses pounds was saved as 135 kg | The app sends the person's unit |
 | Adding Treadmill and Cycling to 105B's list made "Squat 100 kilo 5 reps 3 sets" go wrong in 2 of 6 runs, against 0 of 6 before | Cardio is left out of that list, because voice can't save time yet. The request is exactly the same as before |
+| "How are you doing?" got "I only track workouts". It's close to "How am I doing?", and Saaras may hear one for the other. "How's it going" failed in all 11 languages, and "How am I doing this week?" in Marathi | The small question for unknown questions, asked only when 105B finds nothing to do, now knows "how's it going". Typed to the real service in two runs, all 36 versions gave the person's week. The weather, a friend and how to squat still don't. The sentences aren't checked by native speakers |
 
 We first tried to fix the "Bench 70 kilo" problem with one more line in the prompt.
 In our next test run other sentences went wrong, so we removed it and used code.
@@ -100,6 +101,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | New people saw empty charts and couldn't tell what Inko does | **Try the demo**, before sign-in: 8 weeks of sample workouts and a guide. It's kept apart from real data (`test/demo.test.ts`) |
 | The demo's first sample data had 122 records in 30 days, because every weight went up every week | Only the big lifts go up, and slowly. A test keeps the records of a month below 45 |
 | "Hook timed out" in a database test (`board.sql.test.ts`), with nothing wrong in it | The computer was running six checks at once. Run the app's tests in two halves: `npx vitest run --shard=1/2` and `2/2` |
+| Right after a deploy, the test site stayed on the loading spinner. Cloudflare answered some new script files with the web page instead | Nothing was wrong in the build. A minute later every file was right and a reload fixed it. Wait a minute after a deploy before opening the site |
+| The demo's guide felt forced, and "Ask how it's going" could never be ticked after Finish. Its tip said to open Progress, but that counted only during a workout, and our test expected exactly that | Small tips that point at the real buttons, each with Skip. Opening Progress from that tip always counts (`test/guide.test.ts`) |
+| On a laptop, a tip about Progress pointed nowhere, because the phone's hidden tabs had the same name | Only the menu that's on screen gives its place |
 | Expo Go on the iPhone asked us to sign in | The Mac and the iPhone need the same Expo account. Our [iPhone guide](../guides/RUN_ON_IPHONE.md) covers both |
 | A workout logged on the phone didn't show on the website until the person signed in again | Each device sends its changes, then downloads what the others changed: on opening, on coming back, and every minute |
 | Changing a setting on one device could erase an exercise the person made on another, because the profile is sent whole (found by reading the code) | The two lists are joined before sending |
@@ -108,6 +112,9 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | A tab that waited while another tab changed account would have sent the last person's changes with the next person's login (found by a test) | It stops and loads again. The database also refuses anything the last person's tab still tries to save |
 | Tests with two "tabs" passed although both shared the same code, because `vi.resetModules()` keeps mocked files | The files are mocked again for each tab, and a test checks that they're separate |
 | 14 database tests failed while the website was being built at the same time | The computer was busy. Alone, all 553 passed |
+| Tapping a muscle, a calendar day or a number on Progress did nothing, and past workouts were at the very bottom. | A muscle opens its own page, a day or week opens its workouts, and the last 3 workouts are near the top with a list of all of them. |
+| On a Monday, the weekly chart started with "0 kg". | It starts on last week until this week has a workout. |
+| A workout's sets per muscle also counted sets that weren't ticked. | Only ticked sets count, like everywhere else. |
 
 ### Login and protecting our Sarvam credits
 
@@ -181,9 +188,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Rest and page commands with real voices.** We tested them with typed words only. Saaras may
   write a Hindi or Telugu word in a way our list doesn't have. Then the sentence goes to 105B,
   and Inko says it didn't understand.
-- **The demo by voice and on a phone.** The guide's nine sentences (English, Hindi, Telugu) were
-  all understood when typed to the real server. We haven't spoken them in the demo, or opened it in
-  the installed app. Its rules there are covered by tests.
+- **The demo with real voices and on a phone.** The guide's three English sentences worked in the
+  browser with the Mac's computer-made Indian voice, through the real voice service (one run each).
+  The Hindi and Telugu ones were only typed. We haven't opened the demo in the installed app.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

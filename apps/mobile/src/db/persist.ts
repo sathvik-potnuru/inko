@@ -13,12 +13,14 @@ import { clean } from "../lib/dayLog";
 import { isDemo } from "../lib/demoMode";
 import { parseCustomExercises } from "../lib/exercises";
 import { parseInjuries } from "../lib/injuries";
+import { parseLettering } from "../lib/lettering";
 import { sweepPhotos } from "../lib/photos";
 import { parsePlan } from "../lib/plan";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
 import { newId } from "../lib/id";
 import { alone, setFreshen, startAgain } from "../lib/tabs";
+import { parseLooks } from "../lib/themes";
 import type { DayLog, Post, Routine, Workout } from "../lib/types";
 import { INITIAL, useStore, type Store, type StoreData } from "../store";
 import { openStorage } from "./open";
@@ -127,6 +129,8 @@ function persistChanges(db: AppStorage): () => void {
     if (s.plan !== prev.plan) add((d) => d.saveState("plan", s.plan ? JSON.stringify(s.plan) : null));
     if (s.planDraft !== prev.planDraft) add((d) => d.saveState("plan_draft", s.planDraft ? JSON.stringify(s.planDraft) : null));
     if (s.theme !== prev.theme) add((d) => d.saveState("theme", s.theme));
+    if (s.looks !== prev.looks) add((d) => d.saveState("looks", JSON.stringify(s.looks)));
+    if (s.lettering !== prev.lettering) add((d) => d.saveState("lettering", JSON.stringify(s.lettering)));
     if (s.language !== prev.language) add((d) => d.saveState("language", s.language));
     if (s.handsFree !== prev.handsFree) add((d) => d.saveState("hands_free", s.handsFree ? "1" : null));
     if (s.speakReplies !== prev.speakReplies) add((d) => d.saveState("speak_replies", s.speakReplies ? "on" : "off"));
@@ -210,6 +214,8 @@ function toStore(data: Loaded): StoreData {
     injuries: parseInjuries(data.state.injuries),
     customExercises: parseCustomExercises(data.state.custom_exercises),
     theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
+    looks: parseLooks(data.state.looks),
+    lettering: parseLettering(data.state.lettering),
     language: isLang(data.state.language) ? data.state.language : null,
     handsFree: data.state.hands_free === "1",
     speakReplies: data.state.speak_replies !== "off",

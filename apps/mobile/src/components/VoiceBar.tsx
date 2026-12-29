@@ -10,9 +10,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { ActivityIndicator, Animated, AppState, Platform, Pressable, View } from "react-native";
 import { create } from "zustand";
-import { markSteps } from "../lib/demoMode";
+import { markSteps, setMic, useDemo } from "../lib/demoMode";
 import { exerciseById } from "../lib/exercises";
 import { formatClock } from "../lib/format";
+import { guideRef } from "../lib/guideTargets";
 import { buzz, useNow } from "../lib/platform";
 import { hush, say, unlockSpeaker } from "../lib/speak";
 import { useClipRecorder } from "../lib/useClipRecorder";
@@ -354,6 +355,12 @@ export function VoiceBar({
   const recording = recorder.state === "recording";
   // Hands-free opens and closes the mic all the time, so only thinking counts as waiting there.
   const waiting = thinking || (!handsFree && (recorder.state === "opening" || recorder.state === "closing"));
+  const micState = thinking || recorder.state === "closing" ? "thinking" : recording ? "listening" : "idle";
+  useEffect(() => {
+    setMic(micState);
+    return () => setMic("idle");
+  }, [micState]);
+
   const press = () => {
     buzz("tap");
     unlockSpeaker();
@@ -381,9 +388,11 @@ export function VoiceBar({
   const listeningOnly = handsFree && status === LISTENING;
   const left = status && !(listeningOnly && resting) ? "status" : resting ? "resting" : null;
   const usedVoice = useVoiceHistory((st) => st.entries.length > 0);
+  // A tip of the demo gives its own sentence, and two would confuse.
+  const guided = useDemo((st) => st.on && st.showing !== null);
 
   return (
-    <View style={{ gap: space.sm }}>
+    <View ref={guideRef("voice")} collapsable={false} style={{ gap: space.sm }}>
       {note ? (
         <View style={[s.note, { borderColor: noteColor(note.tone) }]} accessibilityLiveRegion="polite">
           <Icon name={NOTE_ICON[note.tone]} size={22} color={noteColor(note.tone)} />
@@ -399,7 +408,7 @@ export function VoiceBar({
 
       {handsFree ? <StayAwake /> : null}
       {/* Only until the first set by voice. After that they know what to say. */}
-      {!left && !note && !usedVoice ? (
+      {!left && !note && !usedVoice && !guided ? (
         <Text style={s.example} numberOfLines={1}>
           {example ? `Say “${example}”` : "Say a set, like “bench 60 kilo, 8 reps”"}
         </Text>
@@ -428,7 +437,7 @@ export function VoiceBar({
             onPress={toggleHandsFree}
             style={({ pressed }) => [s.hands, left ? s.handsSmall : s.handsWide, handsFree && s.handsOn, pressed && { opacity: 0.7 }]}
           >
-            <Icon name="headset" size={22} color={handsFree ? colors.onAccent : colors.accent} />
+            <Icon name="headset" size={22} color={handsFree ? colors.onSuccess : colors.accent} />
             {left ? (
               handsFree ? <Text style={s.handsStop}>Stop</Text> : null
             ) : (
@@ -444,6 +453,7 @@ export function VoiceBar({
           </Pressable>
         )}
         <Pressable
+          ref={guideRef("mic")}
           accessibilityRole="button"
           accessibilityLabel={handsFree ? "Send now" : recording ? "Stop and send" : "Speak a set"}
           accessibilityState={{ disabled: waiting, busy: waiting }}
@@ -523,7 +533,7 @@ const s = themedStyles(() => ({
   handsSmall: { minWidth: 60, justifyContent: "center", gap: 6, paddingHorizontal: space.md },
   handsTitle: { color: colors.text, fontSize: 16, fontWeight: "700", lineHeight: 21 },
   handsHint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  handsStop: { color: colors.onAccent, fontSize: 15, fontWeight: "700" },
+  handsStop: { color: colors.onSuccess, fontSize: 15, fontWeight: "700" },
   handsOn: { backgroundColor: colors.success },
   mic: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   micOn: { backgroundColor: colors.recording },

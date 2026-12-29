@@ -160,6 +160,19 @@ describe("saving in the browser", () => {
   });
 });
 
+it("keeps the person's own colours and font after a reload, in other tabs and after logging out", async () => {
+  const a = await openTab();
+  const b = await openTab();
+  const { INKO_LOOKS, parseLooks } = await import("../src/lib/themes");
+  const looks = parseLooks(JSON.stringify({ light: "inko", dark: "nord" }));
+  expect(looks).not.toEqual(INKO_LOOKS);
+  const lettering = { font: "lora", style: "bold", size: "large" } as const;
+  a.set({ looks, lettering });
+  await vi.waitFor(() => expect(b.get()).toMatchObject({ looks, lettering }));
+  await a.replaceAll({ ...a.INITIAL, looks, lettering });
+  expect((await openTab()).get()).toMatchObject({ looks, lettering });
+});
+
 describe("moving from SQLite", () => {
   const repo = () => import("../src/db/repo");
   /** What the old website had saved. */

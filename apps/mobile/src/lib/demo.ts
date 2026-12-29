@@ -11,10 +11,12 @@ import { Platform } from "react-native";
 import { boot, reload } from "../db/persist";
 import { useStore } from "../store";
 import type { ThemeChoice } from "../theme";
-import { useDemo } from "./demoMode";
+import { GUIDE_START, useDemo } from "./demoMode";
+import { INKO_LETTERING, parseLettering, type Lettering } from "./lettering";
 import { sampleGym } from "./sampleGym";
 import { isLang, type Lang } from "./signInText";
 import { withSyncPaused } from "./sync";
+import { INKO_LOOKS, parseLooks, type Looks } from "./themes";
 
 export const DEMO_PATH = "/demo";
 const TAB = "inko-demo-tab";
@@ -24,22 +26,24 @@ const REAL_ONLY = ["/welcome", "/account", "/google", "/reset"];
 
 interface Phone {
   theme: ThemeChoice;
+  looks: Looks;
+  lettering: Lettering;
   language: Lang | null;
 }
 
-/** Fills the store with a new sample gym, and unticks the guide. */
+/** Fills the store with a new sample gym, and starts the guide from its question. */
 function fill(phone: Phone): void {
-  useDemo.setState({ on: true, done: [], guide: true });
+  useDemo.setState({ on: true, ...GUIDE_START });
   useStore.setState({ ...sampleGym(), ...phone });
 }
 
 /** What the tab kept, or defaults for someone who came by the link. */
 function phoneFromTab(): Phone {
   try {
-    const { theme, language } = JSON.parse(sessionStorage.getItem(TAB) ?? "{}") as Record<string, unknown>;
-    return { theme: theme === "light" || theme === "dark" ? theme : "auto", language: isLang(language) ? language : null };
+    const { theme, looks, lettering, language } = JSON.parse(sessionStorage.getItem(TAB) ?? "{}") as Record<string, unknown>;
+    return { theme: theme === "light" || theme === "dark" ? theme : "auto", looks: parseLooks(JSON.stringify(looks ?? null)), lettering: parseLettering(JSON.stringify(lettering ?? null)), language: isLang(language) ? language : null };
   } catch {
-    return { theme: "auto", language: null };
+    return { theme: "auto", looks: INKO_LOOKS, lettering: INKO_LETTERING, language: null };
   }
 }
 
@@ -59,20 +63,20 @@ export async function start(): Promise<void> {
 
 /** From the welcome screen, before anyone has signed in. */
 export async function enterDemo(): Promise<void> {
-  const { theme, language } = useStore.getState();
+  const { theme, looks, lettering, language } = useStore.getState();
   if (Platform.OS === "web") {
-    sessionStorage.setItem(TAB, JSON.stringify({ theme, language }));
+    sessionStorage.setItem(TAB, JSON.stringify({ theme, looks, lettering, language }));
     window.location.assign(DEMO_PATH);
     return;
   }
   // An upload that's still going reads the store, so it has to end first.
-  await withSyncPaused(async () => fill({ theme, language }));
+  await withSyncPaused(async () => fill({ theme, looks, lettering, language }));
 }
 
 /** Starts the demo over. */
 export function resetDemo(): void {
-  const { theme, language } = useStore.getState();
-  fill({ theme, language });
+  const { theme, looks, lettering, language } = useStore.getState();
+  fill({ theme, looks, lettering, language });
 }
 
 /**
@@ -87,5 +91,5 @@ export async function leaveDemo(): Promise<void> {
     return;
   }
   await reload();
-  useDemo.setState({ on: false, done: [], guide: false });
+  useDemo.setState({ on: false, ...GUIDE_START, showing: null });
 }

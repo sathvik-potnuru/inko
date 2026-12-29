@@ -9,6 +9,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatClock } from "../../lib/format";
+import { guideRef } from "../../lib/guideTargets";
 import { hasBottomBar, hasMenu, useLayout, TOP_BAR } from "../../lib/layout";
 import { useNow } from "../../lib/platform";
 import { daysThisWeek, streakHint, weekDays, weekStreak } from "../../lib/stats";
@@ -21,7 +22,7 @@ import { Icon, IconButton, type IconName } from "../ui";
 const PAGES: { href: Href; label: string; icon: IconName; /** Other pages that belong to it. */ also?: string[] }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/train", label: "Train", icon: "barbell", also: ["/routine", "/exercise", "/workout", "/equipment", "/warmup", "/plan"] },
-  { href: "/progress", label: "Progress", icon: "stats-chart", also: ["/history"] },
+  { href: "/progress", label: "Progress", icon: "stats-chart", also: ["/history", "/muscle", "/records"] },
   { href: "/community", label: "Community", icon: "people", also: ["/space"] },
   { href: "/me", label: "Me", icon: "person" },
 ];
@@ -55,8 +56,10 @@ function BottomBar({ path }: { path: string }) {
         return (
           <Link key={p.label} href={p.href} dismissTo asChild>
             <Pressable accessibilityLabel={p.label} aria-current={on ? "page" : undefined} style={s.tab}>
-              <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
-              <Text style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
+              <View ref={p.href === "/progress" ? guideRef("progress") : undefined}>
+                <Icon name={on ? p.icon : (`${p.icon}-outline` as IconName)} size={22} color={on ? colors.accent : colors.textMuted} />
+              </View>
+              <Text steady style={[s.tabText, on && { color: colors.accent }]} numberOfLines={1}>
                 {p.label}
               </Text>
             </Pressable>
@@ -77,10 +80,10 @@ function Sidebar({ path, small = false }: { path: string; small?: boolean }) {
     <View role="navigation" style={[s.side, small && s.sideSmall]}>
       <View style={[s.logo, small && { paddingHorizontal: 0 }]} accessible accessibilityRole="image" accessibilityLabel="inko">
         <View style={{ alignItems: "center" }}>
-          <Text style={s.logoText}>ı</Text>
+          <Text brand style={s.logoText}>ı</Text>
           <View style={s.logoDot} />
         </View>
-        {small ? null : <Text style={[s.logoText, { marginLeft: 1.5 }]}>nko</Text>}
+        {small ? null : <Text brand style={[s.logoText, { marginLeft: 1.5 }]}>nko</Text>}
       </View>
       {PAGES.map((p) => (
         <MenuLink key={p.label} {...p} small={small} on={isOn(p, path)} />
@@ -122,7 +125,9 @@ function MenuLink({ href, label, icon, on, small }: { href: Href; label: string;
         onHoverOut={() => setOver(false)}
         style={StyleSheet.flatten([s.link, small && s.linkSmall, over && { backgroundColor: colors.card }, on && { backgroundColor: colors.cardRaised }])}
       >
-        <Icon name={on ? icon : (`${icon}-outline` as IconName)} size={20} color={on ? colors.accent : colors.textMuted} />
+        <View ref={href === "/progress" ? guideRef("progress") : undefined}>
+          <Icon name={on ? icon : (`${icon}-outline` as IconName)} size={20} color={on ? colors.accent : colors.textMuted} />
+        </View>
         {small ? null : <Text style={[s.linkText, on && { color: colors.text, fontWeight: "700" }]}>{label}</Text>}
       </Pressable>
     </Link>

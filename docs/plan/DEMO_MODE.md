@@ -1,7 +1,7 @@
 # Plan: demo mode
 
-**Status: built on 28 Dec 2026** on the `demo-mode` branch. Not yet tried on a
-phone with the installed app, or with a real voice.
+**Status: built on 28 Dec 2026.** Tried in a browser, with computer-made speech
+through the real voice service. Not yet tried in the installed app, or by a real person's voice.
 
 A new person opens Inko and sees empty charts, so they can't tell what it does.
 The demo lets them try Inko **before they sign in or sign up**, with 8 weeks of
@@ -25,30 +25,51 @@ flowchart LR
    account. "Continue as guest" stays, and means using Inko for real.
 2. **A link, `/demo`,** opens it directly. It's for the README, the video and judges.
 3. **Home opens with the sample data**, and one thin line stays at the top of
-   every page: "Demo. Nothing is saved." with **Guide** and **Exit**. In a workout
-   it shows the next thing to say. "Start the demo over" is in the guide.
-4. **The guide** is a list of five things to try. A step is ticked when the
-   person has really done it, not when they tap it.
-5. **At the end,** the guide says "Ready to start your own?" and leads to
+   every page: "Demo. Nothing is saved." with **Guide** and **Exit**. "Start the demo
+   over" is in the guide's list.
+4. **The guide** gives small tips for five things to try. A step is ticked when
+   the person has really done it, not when they tap it.
+5. **At the end,** the guide offers "Start my own", which leads to
    Welcome. Nothing from the demo is carried over.
 
 The demo can only be entered from Welcome or the link. There is no button in Me.
 
 ## The guide
 
-| # | Step | What to do | Ticked when |
-|---|---|---|---|
-| 1 | See 8 weeks of progress | Opens Progress | Progress was opened |
-| 2 | Log a set by talking | Opens Push 1. Say "Bench 65 kilo, 8 reps" | A set was done |
-| 3 | Fix a mistake | Say "No, 10 reps" | A finished set was changed |
-| 4 | Ask how it's going | Say "How am I doing this week?" | Inko answered a question |
-| 5 | Finish | Tap Finish and see the new record | The summary opened |
+Changed on 28 Dec 2026. The first version was a pop-up list that opened by itself and gave the
+steps in a fixed order. It felt forced, and step 4 could never be ticked after Finish.
 
-- Steps 2 and 3 also say how to do it by touch, for people without a mic.
-  Step 4 points to "How you're doing" on Progress instead.
-- The sentences to say are shown in English, Hindi and Telugu. The other eight
-  languages show the English ones until someone who speaks them has checked.
-- The five steps use about 3 of the demo login's 25 voice commands for the day.
+**Now it's one small tip at a time, pointing at the real button.** People do the real thing, and
+the tip answers: it changes while Inko listens, and says when the step is done.
+
+| # | Step | What the tip points at | Without a mic | Ticked when |
+|---|---|---|---|---|
+| 1 | Log a set by talking | The mic: "Bench 65 kilo, 8 reps" | The set's row | A set was done |
+| 2 | Fix a mistake | The mic: "No, 10 reps" | The finished set | A finished set was changed |
+| 3 | Ask how it's going | The mic: "How am I doing this week?" | Progress | Inko answered, or Progress was opened from this tip |
+| 4 | Finish and see your records | Finish | The same | The workout was saved |
+| 5 | See 8 weeks of progress | Progress | The same | Progress was opened |
+
+- **It asks first:** "Show me" or "I'll look around".
+- **Every tip has Skip,** and × puts them all away. "Guide" at the top lists the steps, to pick any
+  in any order, also one that was skipped or done.
+- **It never blocks the app.** There is no dark layer, and it hides while the keypad is open.
+- **It never goes back by itself.** After an early Finish it goes on to the charts.
+- **After a step it waits for Next.** Someone who just goes on has the tip follow them.
+- The sentences are in English, Hindi and Telugu. The other eight languages show the English
+  ones until someone who speaks them has checked.
+- The three voice steps use 3 of the demo login's 25 voice commands for the day.
+
+### Why this way
+
+| What others found | What we did |
+|---|---|
+| In a small [Nielsen Norman Group study](https://www.nngroup.com/articles/mobile-tutorials/), people who skipped the tutorial did as well as those who read it (94% and 91% of tasks) | No tutorial before the app. Tips beside the real buttons |
+| Tours of 4 to 6 steps were finished more often than those of 7 or more ([UserGuiding](https://userguiding.com/our-data), a company that sells tours) | Five short steps |
+| [Elastic's design rules](https://eui.elastic.co/pr_8309/new-docs/docs/display/tour/guidelines) ask for a "Skip tour" button and a way to start it again | Skip on every tip, and "Guide" at the top |
+
+We drew the tips ourselves. Libraries such as driver.js find buttons by their HTML, which the
+installed app doesn't have, and ours is small (`src/lib/guideTargets.ts`).
 
 ## The sample data
 
@@ -118,9 +139,11 @@ Photo and plan reading work too, with the same limits.
 | `src/lib/sampleGym.ts` (new) | Makes the sample data |
 | `src/lib/demoMode.ts` (new) | Whether this is the demo, and which steps are done |
 | `src/lib/demo.ts` (new) | Enter, start over and exit |
-| `src/lib/guide.ts` (new) | The five steps, and when each is done |
+| `src/lib/guide.ts` (new) | The five steps, what each tip says, and when a step is done |
+| `src/lib/guideTargets.ts` (new) | Where the buttons are, and where a tip goes |
+| `src/components/Guide.tsx` (new) | The tips and the list |
 | `src/app/demo.tsx` (new) | The `/demo` link |
-| `src/components/DemoBar.tsx` (new) | The line at the top, and the guide |
+| `src/components/DemoBar.tsx` (new) | The line at the top |
 | `src/db/persist.ts` | `boot` skips the database in the demo. Loading moves to its own function, so Exit can use it |
 | `src/lib/sync.ts`, `src/lib/supabase.ts` | No uploading in the demo, and its own login |
 | `src/app/_layout.tsx` | Shows the line on every page |

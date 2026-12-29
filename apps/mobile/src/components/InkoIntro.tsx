@@ -136,10 +136,10 @@ export function InkoIntro({ stay = false, onPressName, right }: Props) {
   const letters = (text: string) => (
     <Animated.View style={moves.word}>
       <Animated.View style={moves.onPicture}>
-        <Text style={s.letters}>{text}</Text>
+        <Text brand style={s.letters}>{text}</Text>
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, moves.onPage]}>
-        <Text style={[s.letters, { color: colors.text }]}>{text}</Text>
+        <Text brand style={[s.letters, { color: colors.text }]}>{text}</Text>
       </Animated.View>
     </Animated.View>
   );
