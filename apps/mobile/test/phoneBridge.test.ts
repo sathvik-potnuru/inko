@@ -4,6 +4,7 @@ import { readFromPhone, readToPhone } from "../src/lib/phoneBridge";
 
 it("lets the showcase open the phone's main pages, start Push 1, open the guide and start over", () => {
   expect(readToPhone({ from: "inko-showcase", action: "open", page: "/progress" })).toEqual({ from: "inko-showcase", action: "open", page: "/progress" });
+  expect(readToPhone({ from: "inko-showcase", action: "open", page: "/recap" })).toEqual({ from: "inko-showcase", action: "open", page: "/recap" });
   for (const action of ["workout", "guide", "reset"] as const) expect(readToPhone({ from: "inko-showcase", action })).toEqual({ from: "inko-showcase", action });
 });
 

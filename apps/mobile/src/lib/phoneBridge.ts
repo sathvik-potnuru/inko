@@ -5,7 +5,7 @@
  */
 
 /** Pages the showcase can open on the phone. */
-export const PHONE_PAGES = ["/", "/train", "/progress", "/community"] as const;
+export const PHONE_PAGES = ["/", "/train", "/progress", "/community", "/recap"] as const;
 export type PhonePage = (typeof PHONE_PAGES)[number];
 
 /** From the showcase to the phone. */

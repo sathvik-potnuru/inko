@@ -9,17 +9,25 @@
 import { AnekDevanagari_800ExtraBold } from "@expo-google-fonts/anek-devanagari";
 import { AnekTelugu_800ExtraBold } from "@expo-google-fonts/anek-telugu";
 import { Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold } from "@expo-google-fonts/geist";
+import { SofiaSansExtraCondensed_800ExtraBold } from "@expo-google-fonts/sofia-sans-extra-condensed/800ExtraBold";
 import { useFonts } from "expo-font";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { communityFeed } from "../../lib/community";
+import { dayFrom } from "../../lib/dayLog";
+import { MUSCLE_LABEL } from "../../lib/exercises";
+import { formatVolume } from "../../lib/format";
+import { dayPart, helloWords, talkMs } from "../../lib/greeter";
 import { GREETINGS } from "../../lib/greetings";
 import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
 import { readFromPhone, readToPhone, type ToPhone } from "../../lib/phoneBridge";
+import { mostlyFor } from "../../lib/plates";
+import { keyNow, makeRecap, type Recap, type Scene as StoryScene } from "../../lib/recap";
 import { sampleGym } from "../../lib/sampleGym";
-import { estimatedMax, exerciseHistory } from "../../lib/stats";
+import { dayKey, estimatedMax, exerciseHistory, monthOf } from "../../lib/stats";
 import { useStore } from "../../store";
-import { darkColors, darkMuscles } from "../../theme";
+import { darkColors, darkMuscles, enamel, inkOn, platePaint } from "../../theme";
+import { GymCat } from "../GymCat";
 import styles from "./Showcase.module.css";
 
 const shown = {
@@ -54,7 +62,7 @@ const SIDE_BY_SIDE = "(min-width: 960px)";
 // ---------------------------------------------------------------------------------------------
 
 export function Showcase() {
-  useFonts({ Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold, AnekDevanagari_800ExtraBold, AnekTelugu_800ExtraBold });
+  useFonts({ Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold, SofiaSansExtraCondensed_800ExtraBold, AnekDevanagari_800ExtraBold, AnekTelugu_800ExtraBold });
   const router = useRouter();
   const started = useStore((st) => st.profile.name.length > 0);
   const wide = useMedia(SIDE_BY_SIDE);
@@ -100,7 +108,7 @@ export function Showcase() {
           <div id="features" className={styles.features}>
             <Feature
               title="It follows your workout"
-              lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough."
+              lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough. Tap the mic once: it closes when you stop talking, and opens by itself when Inko asks you something."
               action={wide ? { label: "Start Push 1 on the phone", ask: { from: "inko-showcase", action: "workout" } } : null}
               follow={{ from: "inko-showcase", action: "workout" }}
               send={phone.send}
@@ -132,22 +140,41 @@ export function Showcase() {
 
             <Feature
               title="Progress you can read"
-              lead="Records, estimated max, weekly volume, a calendar with your streak, and what to lift next time. All of it comes from the sets you logged."
+              lead="Records, estimated max, weekly volume and what to lift next time. The calendar is painted in the colour of the muscle you trained most each day, and every chart draws itself as you reach it. All of it comes from the sets you logged."
               action={wide ? { label: "Open Progress on the phone", ask: { from: "inko-showcase", action: "open", page: "/progress" } } : null}
               follow={{ from: "inko-showcase", action: "open", page: "/progress" }}
               send={phone.send}
             >
-              <BenchChart />
+              <PaintedMonth still={still} />
+              <BenchChart still={still} />
+            </Feature>
+
+            <Feature
+              title="Your week, as a story"
+              lead="On Sunday evening, or after a workout if you like, Inko plays your week back: what you lifted, the muscles you worked, your protein, the lift that grew most, and the days you showed up. It says what each one does for your body, and never claims more than it can know."
+              action={wide ? { label: "Play the story on the phone", ask: { from: "inko-showcase", action: "open", page: "/recap" } } : null}
+              follow={{ from: "inko-showcase", action: "open", page: "/recap" }}
+              send={phone.send}
+            >
+              <Story still={still} />
             </Feature>
 
             <Feature
               title="Train with your people"
-              lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
+              lead="Add friends with your personal code; a friend sees only your name until you both say yes to a space. In a space for your gym group or your family, you see each other's workouts and who kept to their weekly goal. Nobody outside it does."
               action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
               follow={{ from: "inko-showcase", action: "open", page: "/community" }}
               send={phone.send}
             >
               <SpaceBoard still={still} />
+            </Feature>
+
+            <Feature
+              title="A hello from Inko's cat"
+              lead="Once a day, Inko's cat pops up in a corner, waves, and says good morning, afternoon or evening by your name, in your language. It never shows during a workout, it only speaks when you tap it, and Me has a switch."
+              send={phone.send}
+            >
+              <CatHello still={still} />
             </Feature>
 
             <Feature
@@ -369,10 +396,11 @@ function PhoneIcon() {
   );
 }
 
-const TALK: { when: string; said: string; did: string; changed?: boolean }[] = [
+const TALK: { when: string; said: string; did: string; changed?: boolean; asked?: boolean }[] = [
   { when: "Bench on the screen", said: "60 kilo, 8 reps", did: "Set 2, 60 kg × 8" },
   { when: "During the rest", said: "No, 10 reps", did: "Set 2 is now 60 kg × 10", changed: true },
-  { when: "After the rest", said: "65 kilo, 6 reps", did: "Set 3, 65 kg × 6" },
+  { when: "After the rest", said: "65 kilo", did: "Inko asks “How many reps?”, and the mic opens", asked: true },
+  { when: "Straight after", said: "6 reps", did: "Set 3, 65 kg × 6" },
   { when: "Any time", said: "Dumbbell curls, 12 kilo, 12 reps", did: "Dumbbell curl added, 12 kg × 12" },
 ];
 
@@ -384,12 +412,22 @@ function Talk() {
           <span className={styles.talkWhen}>{t.when}</span>
           <span className={styles.talkSaid}>“{t.said}”</span>
           <span className={styles.talkDid}>
-            {t.changed ? <EditMark /> : <Tick />}
+            {t.changed ? <EditMark /> : t.asked ? <MicMark /> : <Tick />}
             {t.did}
           </span>
         </li>
       ))}
     </ol>
+  );
+}
+
+function MicMark() {
+  return (
+    <svg className={styles.edit} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9.25" />
+      <rect x="7.6" y="4.6" width="4.8" height="7.4" rx="2.4" />
+      <path d="M5.8 10.2a4.2 4.2 0 0 0 8.4 0M10 14.4v1.6" />
+    </svg>
   );
 }
 
@@ -668,6 +706,261 @@ function SpaceBoard({ still }: { still: boolean }) {
 }
 
 /** True while the element is on screen, so nothing plays where nobody can see it. */
+/** True from the first time the element is mostly on screen: things that draw themselves do it once. */
+function useSeen(ref: RefObject<HTMLElement | null>): boolean {
+  const inView = useInView(ref);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (inView) setSeen(true);
+  }, [inView]);
+  return seen;
+}
+
+/** Milliseconds since `on` last became true, ticking with the screen while it stays true. */
+function useClock(on: boolean): number {
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const start = performance.now() - ms;
+    let frame = requestAnimationFrame(function tick(now) {
+      setMs(now - start);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // Picks up where it stopped when it comes back on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+  return ms;
+}
+
+const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const PAINT_EVERY_MS = 55;
+
+/** This month in the demo, painted the way Progress paints it (`MonthCalendar.tsx`). */
+function PaintedMonth({ still }: { still: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  const seen = useSeen(box) || still;
+  const today = dayKey(new Date());
+  const { month, name, weeksMet } = useMemo(() => {
+    const now = new Date();
+    const gym = sampleGym();
+    const m = monthOf(gym.workouts, now.getFullYear(), now.getMonth());
+    return { month: m, name: now.toLocaleDateString("en-IN", { month: "long" }), weeksMet: m.weeks.filter((w) => w.trained >= gym.profile.weeklyGoal).length };
+  }, []);
+  const order = month.weeks.flatMap((w) => w.days.flatMap((d) => (d?.names.length ? [d.key] : [])));
+
+  return (
+    <figure className={`${styles.month} ${seen ? styles.painted : ""}`} ref={box}>
+      <div className={styles.monthHead}>
+        <span className={styles.monthName}>{name}</span>
+        <span className={styles.monthTotals}>
+          {month.trained} workout days · {formatVolume(month.volumeKg, "kg")} · {weeksMet} {weeksMet === 1 ? "week" : "weeks"} on goal
+        </span>
+      </div>
+      <div className={styles.monthGrid} role="img" aria-label={`${name} in the demo: ${month.trained} workout days, each painted in the colour of the muscle trained most.`}>
+        {WEEKDAYS.map((d, i) => (
+          <span key={`h${i}`} className={styles.weekday} aria-hidden="true">
+            {d}
+          </span>
+        ))}
+        {month.weeks.flatMap((w) =>
+          w.days.map((d, i) => {
+            if (!d) return <span key={`${w.key}-${i}`} aria-hidden="true" />;
+            const number = Number(d.key.slice(8));
+            if (!d.names.length) {
+              return (
+                <span key={d.key} className={`${styles.restDay} ${d.key === today ? styles.today : ""}`} aria-hidden="true">
+                  {number}
+                </span>
+              );
+            }
+            const paint = enamel[mostlyFor(d.muscles) ?? ""] ?? platePaint.black;
+            return (
+              <span key={d.key} className={`${styles.trainDay} ${d.key === today ? styles.today : ""}`} aria-hidden="true" style={{ "--paint": paint, "--ink": inkOn(paint), "--delay": `${order.indexOf(d.key) * PAINT_EVERY_MS}ms` } as CSSProperties}>
+                {number}
+              </span>
+            );
+          }),
+        )}
+      </div>
+      <ul className={styles.legend} aria-hidden="true">
+        {month.muscles.map(({ muscle }) => (
+          <li key={muscle}>
+            <span className={styles.legendDot} style={{ background: enamel[muscle] }} />
+            {MUSCLE_LABEL[muscle]}
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+const STORY_SCENE_MS = 4500;
+const COUNT_MS = 900;
+const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+/** The demo's weekly story: this week once it has as much in it as last week, otherwise last week. */
+function demoStory(): Recap | null {
+  const gym = sampleGym();
+  const now = keyNow("week");
+  const thisWeek = makeRecap("week", now, gym);
+  const lastWeek = makeRecap("week", dayFrom(now, -7), gym);
+  if (!thisWeek) return lastWeek;
+  return lastWeek && lastWeek.workouts.length > thisWeek.workouts.length ? lastWeek : thisWeek;
+}
+
+/** The same scenes as the story on the phone (`RecapPlayer.tsx`), from the demo's own week. */
+function Story({ still }: { still: boolean }) {
+  const story = useMemo(demoStory, []);
+  const box = useRef<HTMLDivElement>(null);
+  const inView = useInView(box);
+  const [held, setHeld] = useState(false);
+  const [index, setIndex] = useState(0);
+  const playing = inView && !still && !held;
+  const ms = useClock(playing);
+  const startedAt = useRef(0);
+  const sceneMs = ms - startedAt.current;
+  const count = story?.scenes.length ?? 0;
+
+  useEffect(() => {
+    if (playing && sceneMs >= STORY_SCENE_MS && count) {
+      startedAt.current = ms;
+      setIndex((i) => (i + 1) % count);
+    }
+  }, [playing, sceneMs, ms, count]);
+  if (!story || !count) return null;
+
+  const go = (by: number) => {
+    startedAt.current = ms;
+    setIndex((i) => (i + by + count) % count);
+  };
+  const scene = story.scenes[index]!;
+  const p = still ? 1 : ease(sceneMs / COUNT_MS);
+
+  return (
+    <div className={styles.storyWrap}>
+      <div className={styles.storyCard} ref={box} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} role="group" aria-roledescription="story" aria-label={`Arjun's story: ${story.when}`}>
+        <div className={styles.storyBars} aria-hidden="true">
+          {story.scenes.map((x, i) => (
+            <span key={x.id} className={styles.storyBar}>
+              <span style={{ width: `${i < index ? 100 : i > index ? 0 : still ? 100 : Math.min(100, (sceneMs / STORY_SCENE_MS) * 100)}%` }} />
+            </span>
+          ))}
+        </div>
+        <p className={styles.storyWhen}>{story.when}</p>
+        <div className={styles.storyScene} key={scene.id} aria-live="polite">
+          <p className={styles.storyTitle}>{scene.title}</p>
+          <p className={styles.storyValue}>{scene.show(scene.to * p)}</p>
+          <p className={styles.storyLabel}>{scene.label}</p>
+          <StoryPicture scene={scene} p={p} />
+          <p className={styles.storyWhy}>{scene.why}</p>
+        </div>
+        <button type="button" className={styles.storyBack} aria-label="Previous scene" onClick={() => go(-1)} />
+        <button type="button" className={styles.storyNext} aria-label="Next scene" onClick={() => go(1)} />
+      </div>
+      <p className={styles.caption}>Arjun's week, from the demo's made-up workouts. Tap either side to move through it.</p>
+    </div>
+  );
+}
+
+function StoryPicture({ scene, p }: { scene: StoryScene; p: number }) {
+  if (scene.id === "lift") {
+    // A bar with the plates the story counts, sliding on from the ends.
+    const plates = Array.from({ length: Math.max(1, Math.min(6, scene.plates)) }, (_, i) => i);
+    const paint = [platePaint.red, platePaint.blue, platePaint.yellow, platePaint.green, platePaint.white, platePaint.black];
+    return (
+      <svg className={styles.storyArt} viewBox="0 0 320 90" aria-hidden="true">
+        <rect x="10" y="41" width="300" height="8" rx="4" fill={platePaint.steel} />
+        {plates.map((i) => {
+          const x = 92 - i * 16 - (1 - p) * 60;
+          const h = 74 - i * 6;
+          return (
+            <g key={i} opacity={p}>
+              <rect x={x} y={45 - h / 2} width="13" height={h} rx="3" fill={paint[i]} />
+              <rect x={320 - x - 13} y={45 - h / 2} width="13" height={h} rx="3" fill={paint[i]} />
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+  if (scene.id === "muscles") {
+    const most = Math.max(1, ...scene.bars.map((b) => b.sets));
+    return (
+      <ul className={styles.storyBarsList} aria-hidden="true">
+        {scene.bars.slice(0, 5).map((b) => (
+          <li key={b.name}>
+            <span>{b.name}</span>
+            <span className={styles.storyTrack}>
+              <span style={{ width: `${(b.sets / most) * 100 * p}%`, background: enamel[b.name.toLowerCase()] ?? platePaint.steel }} />
+            </span>
+            <span>{Math.round(b.sets * p)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (scene.id === "food") {
+    const r = 34;
+    const round = 2 * Math.PI * r;
+    return (
+      <svg className={styles.storyArt} viewBox="0 0 320 90" aria-hidden="true">
+        <circle cx="160" cy="45" r={r} className={styles.storyRingBack} />
+        <circle cx="160" cy="45" r={r} className={styles.storyRing} strokeDasharray={round} strokeDashoffset={round * (1 - Math.min(1, scene.fill) * p)} transform="rotate(-90 160 45)" />
+      </svg>
+    );
+  }
+  if (scene.id === "stronger") {
+    const lo = Math.min(...scene.points);
+    const hi = Math.max(...scene.points);
+    const x = (i: number) => 20 + (i / Math.max(1, scene.points.length - 1)) * 280;
+    const y = (v: number) => 78 - ((v - lo) / Math.max(1, hi - lo)) * 64;
+    const d = scene.points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    return (
+      <svg className={styles.storyArt} viewBox="0 0 320 90" aria-hidden="true">
+        <path className={styles.storyLine} d={d} pathLength={1} strokeDasharray="1" strokeDashoffset={1 - p} />
+      </svg>
+    );
+  }
+  return (
+    <ol className={styles.storyDays} aria-hidden="true">
+      {scene.days.map((d, i) => (
+        <li key={i} className={d.done && p >= (i + 1) / scene.days.length ? styles.storyDayDone : undefined}>
+          {d.letter}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The languages the cat says hello in here, and how long each one stays. */
+const HELLO_LANGS = ["en", "hi", "te", "ta", "bn"] as const;
+const HELLO_MS = 3200;
+
+/** Inko's cat, as the app draws it (`GymCat.tsx`), greeting the demo's lifter. */
+function CatHello({ still }: { still: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inView = useInView(box);
+  const ms = useClock(inView && !still);
+  const part = dayPart(new Date().getHours());
+  const turn = Math.floor(ms / HELLO_MS) % HELLO_LANGS.length;
+  const into = ms % HELLO_MS;
+  const words = helloWords(part, "Arjun", HELLO_LANGS[turn]!);
+  const talking = !still && into < talkMs(words.title) ? into : null;
+  const script = words.lang === "hi" ? styles.devanagari : words.lang === "te" ? styles.telugu : "";
+
+  return (
+    <div className={styles.cat} ref={box}>
+      <div className={styles.catArt} aria-hidden="true">
+        <GymCat size={132} ms={still ? 0 : ms} talking={talking} waving={!still && into < 1400} />
+      </div>
+      <p key={turn} className={`${styles.catSays} ${script}`} lang={words.lang}>
+        {words.title}
+      </p>
+    </div>
+  );
+}
+
 function useInView(ref: RefObject<HTMLElement | null>): boolean {
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -681,7 +974,9 @@ function useInView(ref: RefObject<HTMLElement | null>): boolean {
 }
 
 /** The demo's bench press, from the same made-up workouts the phone shows. */
-function BenchChart() {
+function BenchChart({ still }: { still: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  const seen = useSeen(box) || still;
   const points = useMemo(() => {
     const history = exerciseHistory(sampleGym().workouts, "flat_barbell_bench");
     return history
@@ -707,10 +1002,10 @@ function BenchChart() {
   const weeks = Math.round((Date.now() - points[0]!.at) / (7 * 24 * 3600 * 1000));
 
   return (
-    <figure className={styles.chart}>
+    <figure className={`${styles.chart} ${seen ? styles.drawn : ""}`} ref={box}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Estimated max on bench went from ${first.toFixed(0)} kg to ${last.toFixed(0)} kg over ${weeks} weeks.`}>
         <line className={styles.chartBase} x1={0} x2={W} y1={H - pad.bottom} y2={H - pad.bottom} />
-        <path className={styles.chartLine} d={line} />
+        <path className={styles.chartLine} d={line} pathLength={1} />
         {points.map((p, i) => (
           <circle key={p.at} className={i === points.length - 1 ? styles.chartLast : styles.chartDot} cx={x(i)} cy={y(p.best)} r={i === points.length - 1 ? 5 : 2.5} />
         ))}

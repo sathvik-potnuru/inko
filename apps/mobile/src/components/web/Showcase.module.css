@@ -8,6 +8,9 @@
  */
 
 .page {
+  /* Titles in the app's tall, narrow plate lettering (decision 20). Anek takes over for Hindi and
+     Telugu, which neither Latin font has. Geist stays for the logo and the running text. */
+  --plate: "SofiaSansExtraCondensed_800ExtraBold", "AnekDevanagari_800ExtraBold", "AnekTelugu_800ExtraBold", system-ui, sans-serif;
   /* Geist for Latin letters; Anek takes over for Hindi and Telugu, which Geist doesn't have. */
   --display: "Geist_800ExtraBold", "AnekDevanagari_800ExtraBold", "AnekTelugu_800ExtraBold", system-ui, sans-serif;
   --display-soft: "Geist_600SemiBold", "AnekDevanagari_800ExtraBold", "AnekTelugu_800ExtraBold", system-ui, sans-serif;
@@ -208,11 +211,11 @@
 
 .said {
   margin: 0;
-  font-family: var(--display);
+  font-family: var(--plate);
   font-weight: 400;
-  font-size: clamp(44px, 6.2vw, 92px);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
+  font-size: clamp(56px, 7.6vw, 116px);
+  line-height: 0.98;
+  letter-spacing: -0.005em;
   color: var(--text);
   text-indent: -0.42em;
   padding-left: 0.42em;
@@ -344,11 +347,11 @@
 
 .title {
   margin: 0;
-  font-family: var(--display);
+  font-family: var(--plate);
   font-weight: 400;
-  font-size: clamp(28px, 3vw, 40px);
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  font-size: clamp(36px, 3.8vw, 52px);
+  line-height: 1.02;
+  letter-spacing: 0;
   color: var(--text);
 }
 
@@ -375,11 +378,11 @@
 
 .featureTitle {
   margin: 0 0 14px;
-  font-family: var(--display);
+  font-family: var(--plate);
   font-weight: 400;
-  font-size: clamp(30px, 3.2vw, 44px);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font-size: clamp(40px, 4.2vw, 58px);
+  line-height: 1;
+  letter-spacing: 0;
   color: var(--text);
 }
 
@@ -1031,6 +1034,27 @@
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
+  /* It draws itself once, the first time it's on screen. */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1400ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.drawn .chartLine {
+  stroke-dashoffset: 0;
+}
+
+.chart .chartDot,
+.chart .chartLast,
+.chart .chartValue {
+  opacity: 0;
+  transition: opacity 300ms ease 1100ms;
+}
+
+.drawn .chartDot,
+.drawn .chartLast,
+.drawn .chartValue {
+  opacity: 1;
 }
 
 .chartDot {
@@ -1059,6 +1083,384 @@
   font-size: 14px;
   color: var(--faint);
   max-width: 38em;
+}
+
+/* The painted month, as on Progress */
+
+.month {
+  margin: 32px 0 0;
+  max-width: 460px;
+}
+
+.monthHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.monthName {
+  font-family: var(--plate);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.monthTotals {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 12px;
+  color: var(--faint);
+  padding-bottom: 2px;
+}
+
+.restDay,
+.trainDay {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.restDay {
+  color: var(--faint);
+  background: var(--card);
+}
+
+.trainDay {
+  position: relative;
+  color: var(--faint);
+  background: var(--card);
+  overflow: hidden;
+}
+
+/* The plain day stays underneath, so there's never a hole while the paint comes in. */
+.trainDay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paint);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 260ms ease var(--delay), transform 260ms cubic-bezier(0.33, 1, 0.68, 1) var(--delay);
+}
+
+.trainDay {
+  transition: color 0ms linear var(--delay);
+}
+
+.painted .trainDay {
+  color: var(--ink);
+  font-family: var(--body-strong);
+}
+
+.painted .trainDay::before {
+  opacity: 1;
+  transform: none;
+}
+
+.trainDay {
+  z-index: 0;
+}
+
+.trainDay::before {
+  z-index: -1;
+}
+
+.today {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* The weekly story */
+
+.storyWrap {
+  margin-top: 32px;
+}
+
+.storyCard {
+  position: relative;
+  width: min(100%, 340px);
+  aspect-ratio: 9 / 15;
+  padding: 18px 22px 22px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.storyBars {
+  display: flex;
+  gap: 4px;
+}
+
+.storyBar {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.storyBar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.storyWhen {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--faint);
+  font-family: var(--body-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.storyScene {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  animation: storyIn 420ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes storyIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.storyTitle {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.storyValue {
+  margin: 2px 0 0;
+  font-family: var(--plate);
+  font-size: 72px;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.storyLabel {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.storyArt {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 18px 0 4px;
+}
+
+.storyRingBack {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 10;
+}
+
+.storyRing {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.storyLine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.storyBarsList {
+  list-style: none;
+  margin: 18px 0 4px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.storyBarsList li {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr) 1.6em;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.storyBarsList li span:last-child {
+  text-align: right;
+}
+
+.storyTrack {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.storyTrack span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.storyDays {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  margin: 18px 0 4px;
+  padding: 0;
+}
+
+.storyDays li {
+  flex: 1;
+  aspect-ratio: 1;
+  max-width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  font-size: 12px;
+  color: var(--faint);
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.storyDays .storyDayDone {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--body-strong);
+}
+
+.storyWhy {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Tapping either half moves through the story, as on a phone. */
+.storyBack,
+.storyNext {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.storyBack {
+  left: 0;
+}
+
+.storyNext {
+  right: 0;
+  width: 60%;
+}
+
+.storyBack:focus-visible,
+.storyNext:focus-visible {
+  outline-offset: -4px;
+  border-radius: 22px;
+}
+
+/* Inko's cat */
+
+.cat {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-top: 28px;
+}
+
+.catArt {
+  flex: none;
+  width: 132px;
+}
+
+.catSays {
+  position: relative;
+  margin: 0 0 96px;
+  padding: 12px 16px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--body-strong);
+  font-size: 17px;
+  line-height: 1.35;
+  min-height: 1.35em;
+  animation: storyIn 300ms ease;
+}
+
+.catSays.devanagari,
+.catSays.telugu {
+  font-size: 17px;
+  line-height: 1.5;
+  font-family: var(--display-soft);
 }
 
 /* How a set gets logged: a real sequence, so it's numbered */
@@ -1107,10 +1509,10 @@
 
 .endLine {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(32px, 4vw, 56px);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font-family: var(--plate);
+  font-size: clamp(44px, 5.2vw, 72px);
+  line-height: 1;
+  letter-spacing: 0;
   color: var(--text);
   max-width: 14em;
 }
@@ -1340,7 +1742,19 @@
   .feedLineIn,
   .memberOn .avatar,
   .liveDot,
-  .wave span {
+  .wave span,
+  .storyScene,
+  .catSays {
     animation: none !important;
+  }
+
+  .chartLine,
+  .chart .chartDot,
+  .chart .chartLast,
+  .chart .chartValue,
+  .trainDay,
+  .trainDay::before,
+  .storyDays li {
+    transition: none !important;
   }
 }
