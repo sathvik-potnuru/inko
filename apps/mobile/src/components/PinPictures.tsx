@@ -4,10 +4,12 @@ import { useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { exerciseById } from "../lib/exercises";
+import { loadingMs, plateOut } from "../lib/barMotion";
 import { useReducedMotion } from "../lib/platform";
 import { equipmentArt as art, scene, space, themedStyles } from "../theme";
 import { DemoStage, FLOOR, useProgress } from "./ExerciseDemo";
 import { Text } from "./Text";
+import { useDrawIn } from "./useDrawIn";
 
 const stops = (list: readonly string[]) => list.map((c, i) => <Stop key={i} offset={i / (list.length - 1)} stopColor={c} />);
 /** Chalk on the rubber. Always the same, so the picture doesn't change as it's drawn again. */
@@ -19,7 +21,7 @@ const STEP = 14;
 const BAR_Y = 86;
 
 /** A plate from its edge. Those further out are smaller, like on a real bar. */
-function Plate({ at, flip, day, id }: { at: number; flip: 1 | -1; day: "done" | "next" | "later"; id: string }) {
+function Plate({ at, flip, day, id, out }: { at: number; flip: 1 | -1; day: "done" | "next" | "later"; id: string; /** How far it still has to slide in, 1 to 0. */ out: number }) {
   const r = 50 - at * 4;
   const x = 200 + flip * (INSIDE + at * STEP) - (flip < 0 ? STEP - 2 : 0);
   const box = { x, y: BAR_Y - r, width: STEP - 2, height: r * 2, rx: 4 };
@@ -28,7 +30,7 @@ function Plate({ at, flip, day, id }: { at: number; flip: 1 | -1; day: "done" | 
     return <Rect {...box} fill={art.shine} fillOpacity={next ? 0.14 : 0} stroke={art.shine} strokeWidth={next ? 1.8 : 1} strokeOpacity={next ? 1 : 0.3} />;
   }
   return (
-    <G>
+    <G x={flip * out * 60} opacity={1 - out}>
       <Rect {...box} fill={`url(#${id}ivory)`} />
       <Rect x={x + 2} y={BAR_Y - r + 6} width={1.6} height={r * 2 - 12} rx={0.8} fill={art.shine} opacity={0.35} />
     </G>
@@ -38,10 +40,13 @@ function Plate({ at, flip, day, id }: { at: number; flip: 1 | -1; day: "done" | 
 /**
  * This week as a barbell: an ivory plate on each side for every day trained, a
  * white outline for the next one, and faint ones for the days after it. It's empty again each Monday.
+ * The plates slide on when it's first seen, like on Home's bar.
  */
 export function WeekBar({ done, goal, width, height }: { done: number; goal: number; width: number; height: number }) {
   const id = `f${useId().replace(/\W/g, "")}`;
   const plates = Array.from({ length: Math.min(7, Math.max(done, goal)) }, (_, i) => i);
+  const ms = Math.max(1, loadingMs(done));
+  const { ref, t } = useDrawIn(String(done), ms);
   // A little longer than the plates, so there's always bar to see at the ends.
   const end = INSIDE + plates.length * STEP + 12;
   // A tall picture gets more wall above and more floor below, so no plate is cut off.
@@ -50,7 +55,7 @@ export function WeekBar({ done, goal, width, height }: { done: number; goal: num
   const bottom = 200 + more - up;
   const all = { y: -up, width: 400, height: 200 + more };
   return (
-    <View aria-hidden style={{ height }}>
+    <View ref={ref} aria-hidden style={{ height }}>
       <Svg width="100%" height="100%" viewBox={`0 ${-up} 400 ${200 + more}`} preserveAspectRatio="xMidYMid slice">
         <Defs>
           <LinearGradient id={`${id}floor`} x1="0" y1="0" x2="0" y2="1">
@@ -96,7 +101,7 @@ export function WeekBar({ done, goal, width, height }: { done: number; goal: num
           <G key={flip}>
             <Rect x={200 + flip * (INSIDE - 5) - 3} y={BAR_Y - 9} width={6} height={18} rx={2} fill={`url(#${id}steel)`} />
             {plates.map((at) => (
-              <Plate key={at} at={at} flip={flip} day={at < done ? "done" : at === done ? "next" : "later"} id={id} />
+              <Plate key={at} at={at} flip={flip} day={at < done ? "done" : at === done ? "next" : "later"} id={id} out={plateOut(t * ms, at)} />
             ))}
           </G>
         ))}

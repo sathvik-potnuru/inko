@@ -12,6 +12,7 @@
  * a file.
  */
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
+import { PLATE } from "./lib/lettering";
 import { darkMuscles, themeFor, type Colors, type Look, type Scheme } from "./lib/themes";
 
 export { darkMuscles, inkOn, type Scheme } from "./lib/themes";
@@ -71,10 +72,15 @@ export const MAX_PAGE = 1440;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 5, md: 8, lg: 10, pill: 999 } as const;
 
+/** The tall, narrow lettering for titles and big numbers. Give it a size and a line height of about the same. */
+export const plate = { fontFamily: PLATE, fontWeight: "800" } as const;
+
 export const font = themedStyles(() => ({
-  title: { fontSize: 22, fontWeight: "800", color: colors.text, letterSpacing: -0.3 },
+  title: { ...plate, fontSize: 36, lineHeight: 40, color: colors.text },
+  /** The name of a part of a page. */
+  section: { ...plate, fontSize: 25, lineHeight: 30, color: colors.text },
   /** The one big number on a card. */
-  display: { fontSize: 52, lineHeight: 62, fontWeight: "800", color: colors.text, letterSpacing: -2, fontVariant: ["tabular-nums"] },
+  display: { ...plate, fontSize: 76, lineHeight: 78, color: colors.text, fontVariant: ["tabular-nums"] },
   heading: { fontSize: 17, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
   body: { fontSize: 15, color: colors.text, lineHeight: 21 },
   small: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
@@ -84,6 +90,26 @@ export const font = themedStyles(() => ({
 
 /** Colours for the gym picture on Home and the sign-in pages, which is dark in both themes. */
 export const scene = { bg: "#000000", text: "#F6F6F8", ball: "#F2E2C0", shine: "#FFFFFF", shade: "#8F8264", muted: "#B9B6AE", glass: "rgba(0, 0, 0, 0.55)", line: "rgba(255, 255, 255, 0.22)" };
+
+/**
+ * Enamel paint for the routine posters and the plates on the bar, one for each
+ * muscle. The same in every theme, like the equipment: it's paint, not interface.
+ * Each is a deeper shade of the muscle's colour in charts.
+ */
+export const enamel: Readonly<Record<string, string>> = {
+  // Dark enough for white letters, like most of the others.
+  chest: "#C23B22",
+  back: "#2F62B5",
+  legs: "#3F7D3A",
+  shoulders: "#E3A52C",
+  arms: "#7A4BB0",
+  core: "#1C8279",
+  cardio: "#C24A78",
+  /** Workouts for the whole body: bronze, because no muscle has it. */
+  full: "#8F6223",
+};
+/** Weight plates by colour, as in competitions. */
+export const platePaint = { red: "#D0342C", blue: "#2F62B5", yellow: "#E8B021", green: "#3F7D3A", white: "#EDEAE2", black: "#4A4B52", steel: "#B9BBC4" } as const;
 
 /** Materials for the equipment drawings, light to dark. The same in both themes. */
 export const equipmentArt = {

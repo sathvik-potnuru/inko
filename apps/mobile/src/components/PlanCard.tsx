@@ -7,7 +7,7 @@ import { dayTitle, todaysDay } from "../lib/plan";
 import { useLayout } from "../lib/layout";
 import { useStartPlanDay } from "../lib/useStartWorkout";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 import { UploadArt } from "./PlanPictures";
 import { Text } from "./Text";
 import { Button, Icon, SectionTitle } from "./ui";
@@ -106,6 +106,6 @@ const s = themedStyles(() => ({
   offer: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, paddingHorizontal: space.xs, marginTop: space.md },
   offerCard: { marginTop: 0, paddingVertical: space.lg, paddingHorizontal: 20, borderRadius: radius.lg, backgroundColor: colors.card },
   board: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.card },
-  name: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  name: { color: colors.text, ...plate, fontSize: 32, lineHeight: 34 },
   done: { flexDirection: "row", alignItems: "center", gap: space.sm },
 }));

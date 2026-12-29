@@ -36,6 +36,7 @@ import { Lora_400Regular } from "@expo-google-fonts/lora/400Regular";
 import { Lora_500Medium } from "@expo-google-fonts/lora/500Medium";
 import { Lora_600SemiBold } from "@expo-google-fonts/lora/600SemiBold";
 import { Lora_700Bold } from "@expo-google-fonts/lora/700Bold";
+import { SofiaSansExtraCondensed_800ExtraBold } from "@expo-google-fonts/sofia-sans-extra-condensed/800ExtraBold";
 import type { FontId, Weight } from "../lib/lettering";
 
 type Files = Record<string, number | string>;
@@ -50,7 +51,10 @@ const FILES: Record<Exclude<FontId, "system"> | "telugu", Files> = {
 };
 
 /** Loaded once at start (see app/_layout.tsx). */
-export const startFonts: Files = { ...FILES.noto, ...FILES.telugu };
+export const startFonts: Files = { ...FILES.noto, ...FILES.telugu, SofiaSansExtraCondensed_800ExtraBold };
+
+/** The tall, narrow letters for titles and big numbers, like the ones cast into a weight plate. */
+export const PLATE_FACE = { fontFamily: "SofiaSansExtraCondensed_800ExtraBold", fontWeight: undefined } as const;
 
 const NAME: Record<keyof typeof FILES, string> = { noto: "NotoSans", telugu: "NotoSansTelugu", inter: "Inter", nunito: "Nunito", poppins: "Poppins", lora: "Lora" };
 const ENDING: Record<Weight, string> = { 400: "400Regular", 500: "500Medium", 600: "600SemiBold", 700: "700Bold", 800: "800ExtraBold" };

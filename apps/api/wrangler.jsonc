@@ -46,7 +46,8 @@
     "staging": {
       "vars": {
         "SUPABASE_URL": "https://ooeyzdvgmhywxrgbvotr.supabase.co",
-        "APP_ORIGIN": "https://staging.inko-gym.pages.dev",
+        // The test site, then the links for one branch. Separated by a comma, without spaces.
+        "APP_ORIGIN": "https://staging.inko-gym.pages.dev,https://ui-revamp.inko-gym.pages.dev",
         // Every limit above must be here too: if one is missing, the server refuses everyone.
         // One person gets the same as on the live site. The totals are lower, because both
         // sites spend the same Sarvam credits.

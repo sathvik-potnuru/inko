@@ -1,17 +1,25 @@
 /**
- * A month of training, Monday first. Each training day is a tile with a strip in the
- * colours of the muscles it trained, and each week ends with how it went against the weekly goal. With room,
- * tiles also name the workout and the month's totals stand beside them.
+ * A month of training, Monday first. A training day is painted like its routine's
+ * card, in the colour of the muscle it trained most, with a strip for all its
+ * muscles if there were more. Rest days stay quiet, so the pattern of the month
+ * shows from far away. Each week ends with how it went against the weekly goal. With
+ * room, tiles also name the workout and the month's totals stand beside them.
+ *
+ * The month fills in day by day when it's scrolled into view or another month is chosen.
  */
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { MUSCLE_LABEL } from "../lib/exercises";
 import { formatVolume, monthName } from "../lib/format";
+import { inTurn } from "../lib/drawIn";
+import { mostlyFor } from "../lib/plates";
 import { dayKey, monthOf, type MonthDay } from "../lib/stats";
 import { useStore } from "../store";
-import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
+import { colors, enamel, font, inkOn, plate, platePaint, radius, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Icon, IconButton } from "./ui";
+import { CountUp } from "./CountUp";
+import { useDrawIn } from "./useDrawIn";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** From this width there is room for names, and for the totals at the side. */
@@ -26,6 +34,9 @@ export function MonthCalendar({ onPressDay }: { onPressDay: (dayKey: string) => 
   const roomy = width >= ROOMY;
   const month = useMemo(() => monthOf(workouts, cursor.y, cursor.m), [workouts, cursor]);
   const name = monthName(cursor.m);
+  const { ref, t } = useDrawIn(`${cursor.y}-${cursor.m}`, 1400);
+  const order = month.weeks.flatMap((w) => w.days.flatMap((d) => (d?.names.length ? [d.key] : [])));
+  const shown = (key: string) => inTurn(t, order.indexOf(key), order.length);
   const latest = `${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}` >= today.slice(0, 7);
 
   const move = (by: number) => {
@@ -39,32 +50,38 @@ export function MonthCalendar({ onPressDay }: { onPressDay: (dayKey: string) => 
     [String(met), met === 1 ? "week on goal" : "weeks on goal"],
   ] as const;
 
+  const fullBody = month.weeks.some((w) => w.days.some((d) => d && mostlyFor(d.muscles) === "full"));
   // The colours need their names beside them.
   const legend = month.muscles.length ? (
     <View style={s.legend}>
       {month.muscles.map(({ muscle }) => (
         <View key={muscle} style={s.legendItem}>
-          <View style={[s.dot, { backgroundColor: muscleColors[muscle] }]} />
+          <View style={[s.dot, { backgroundColor: enamel[muscle] }]} />
           <Text style={font.tiny}>{MUSCLE_LABEL[muscle]}</Text>
         </View>
       ))}
+      {fullBody ? (
+        <View style={s.legendItem}>
+          <View style={[s.dot, { backgroundColor: enamel.full }]} />
+          <Text style={font.tiny}>Full body</Text>
+        </View>
+      ) : null}
     </View>
   ) : null;
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={roomy && s.beside}>
+    <View ref={ref} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={roomy && s.beside}>
       <View style={roomy ? s.side : undefined}>
         <View style={s.head}>
           <IconButton name="chevron-back" label="Previous month" onPress={() => move(-1)} />
-          <Text style={[font.heading, { flex: 1, textAlign: "center" }]}>{`${name} ${cursor.y}`}</Text>
+          <Text style={[font.section, { flex: 1, textAlign: "center" }]} numberOfLines={1}>{`${name} ${cursor.y}`}</Text>
           {latest ? <View style={{ width: 44 }} /> : <IconButton name="chevron-forward" label="Next month" onPress={() => move(1)} />}
         </View>
         <View style={roomy ? s.totals : s.totalsRow}>
-          {totals.map(([value, label]) => (
-            <View key={label} style={!roomy && { flex: 1 }}>
-              <Text style={[s.total, roomy && s.totalBig]} numberOfLines={1} adjustsFontSizeToFit>
-                {value}
-              </Text>
+          {totals.map(([value, label], i) => (
+            // The weight in the middle is the longest.
+            <View key={label} style={!roomy && { flex: i === 1 ? 1.4 : 1 }}>
+              <CountUp style={[s.total, roomy && s.totalBig]} value={value} />
               <Text style={font.tiny}>{label}</Text>
             </View>
           ))}
@@ -81,58 +98,83 @@ export function MonthCalendar({ onPressDay }: { onPressDay: (dayKey: string) => 
           ))}
           <Text style={[font.tiny, s.goal, { textAlign: "center" }]}>Goal</Text>
         </View>
-        {month.weeks.map((w) => (
-          <View key={w.key} style={s.week}>
-            {w.days.map((d, i) =>
-              d ? <Day key={d.key} day={d} roomy={roomy} today={today} month={name} onPress={onPressDay} /> : <View key={i} style={[s.slot, roomy && s.roomy]} />,
-            )}
-            <View style={s.goal} accessible accessibilityLabel={w.trained ? `${w.trained} of ${weeklyGoal} days this week` : undefined}>
-              {w.trained >= weeklyGoal ? (
-                <Icon name="checkmark-circle" size={20} color={colors.success} />
-              ) : w.trained ? (
-                <Text style={[font.small, s.count]}>{`${w.trained}/${weeklyGoal}`}</Text>
-              ) : null}
+        {month.weeks.map((w) => {
+          // The goal shows once the week's last training day is there.
+          const last = w.days.findLast((d) => d?.names.length);
+          const result = last ? shown(last.key) : 1;
+          return (
+            <View key={w.key} style={s.week}>
+              {w.days.map((d, i) =>
+                d ? <Day key={d.key} day={d} roomy={roomy} today={today} month={name} shown={d.names.length ? shown(d.key) : 1} onPress={onPressDay} /> : <View key={i} style={[s.slot, roomy && s.roomy]} />,
+              )}
+              <View style={[s.goal, { opacity: result, transform: [{ scale: 0.6 + 0.4 * result }] }]} accessible accessibilityLabel={w.trained ? `${w.trained} of ${weeklyGoal} days this week` : undefined}>
+                {w.trained >= weeklyGoal ? (
+                  <Icon name="checkmark-circle" size={20} color={colors.success} />
+                ) : w.trained ? (
+                  <Text style={[font.small, s.count]}>{`${w.trained}/${weeklyGoal}`}</Text>
+                ) : null}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
         {roomy ? null : legend}
       </View>
     </View>
   );
 }
 
-function Day({ day, roomy, today, month, onPress }: { day: MonthDay; roomy: boolean; today: string; month: string; onPress: (key: string) => void }) {
+interface DayProps {
+  day: MonthDay;
+  roomy: boolean;
+  today: string;
+  month: string;
+  /** How far its paint has come in, 0 to 1. */
+  shown: number;
+  onPress: (key: string) => void;
+}
+
+function Day({ day, roomy, today, month, shown, onPress }: DayProps) {
   const number = Number(day.key.slice(8));
-  const tall = { height: roomy ? 68 : 44 };
+  const now = day.key === today;
+  const tile = [s.slot, roomy && s.roomy, day.key < today && s.rest];
+  const digits = <Text style={[s.number, day.key > today && { color: colors.textFaint }]}>{number}</Text>;
   if (!day.names.length) {
-    const now = day.key === today;
     return (
-      <View style={[s.slot, tall, roomy && s.roomy, day.key < today && s.rest, now && s.today]}>
-        <Text style={[s.number, day.key > today && { color: colors.textFaint }]}>{number}</Text>
+      <View style={[tile, now && s.today]}>
+        {digits}
         {now && roomy ? <Text style={font.tiny}>Today</Text> : null}
       </View>
     );
   }
   const what = day.names.length > 1 ? `${day.names.length} workouts` : day.names[0]!;
   const sets = `${day.sets} ${day.sets === 1 ? "set" : "sets"}`;
+  const paint = enamel[mostlyFor(day.muscles) ?? ""] ?? platePaint.black;
+  const ink = { color: inkOn(paint) };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${number} ${month}: ${what}, ${sets}, ${day.muscles.map((m) => MUSCLE_LABEL[m.muscle].toLowerCase()).join(", ")}`}
       onPress={() => onPress(day.key)}
-      style={({ pressed }) => [s.slot, tall, roomy && s.roomy, s.on, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [tile, pressed && { opacity: 0.7 }]}
     >
-      <Text style={[s.number, s.onText]}>{number}</Text>
-      {roomy ? (
-        <Text style={[s.name, s.onText]} numberOfLines={1}>
-          {what}
-        </Text>
-      ) : null}
-      <View style={s.strip}>
-        {day.muscles.map((m) => (
-          <View key={m.muscle} style={{ flex: m.sets, backgroundColor: muscleColors[m.muscle] }} />
-        ))}
+      {/* The plain day stays underneath, so there's never a hole while the paint comes in. */}
+      {digits}
+      <View style={[s.paint, roomy && s.roomy, { backgroundColor: paint, opacity: shown, transform: [{ scale: 0.7 + 0.3 * shown }] }]}>
+        <Text style={[s.number, ink]}>{number}</Text>
+        {roomy ? (
+          <Text style={[s.name, what.length > 8 && s.longName, ink]} numberOfLines={1}>
+            {what}
+          </Text>
+        ) : null}
+        {day.muscles.length > 1 ? (
+          <View style={s.strip}>
+            {day.muscles.map((m) => (
+              <View key={m.muscle} style={{ flex: m.sets, backgroundColor: enamel[m.muscle] }} />
+            ))}
+          </View>
+        ) : null}
       </View>
+      {now ? <View pointerEvents="none" style={[s.paint, s.today]} /> : null}
     </Pressable>
   );
 }
@@ -142,21 +184,22 @@ const s = themedStyles(() => ({
   side: { width: 200, gap: space.lg },
   head: { flexDirection: "row", alignItems: "center" },
   totals: { gap: space.md },
-  totalsRow: { flexDirection: "row", gap: space.sm, marginBottom: space.md },
-  total: { color: colors.text, fontSize: 17, lineHeight: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  totalBig: { fontSize: 26, lineHeight: 34 },
+  totalsRow: { flexDirection: "row", gap: space.sm, marginTop: space.sm, marginBottom: space.lg },
+  total: { ...plate, color: colors.text, fontSize: 28, lineHeight: 32 },
+  totalBig: { fontSize: 38, lineHeight: 40 },
   week: { flexDirection: "row", gap: 4, marginBottom: 4, alignItems: "center" },
   weekday: { flex: 1, textAlign: "center" },
-  slot: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, overflow: "hidden", borderWidth: 1.5, borderColor: "transparent" },
-  roomy: { alignItems: "flex-start", justifyContent: "flex-start", paddingHorizontal: 10, paddingTop: 8 },
-  rest: { backgroundColor: colors.cardRaised },
-  today: { borderColor: colors.accent },
-  on: { backgroundColor: colors.accent, borderColor: colors.accent },
+  slot: { flex: 1, minWidth: 0, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  roomy: { height: 80, alignItems: "flex-start", justifyContent: "flex-start", paddingHorizontal: 12, paddingTop: 8 },
+  rest: { backgroundColor: colors.card },
+  today: { borderWidth: 2, borderColor: colors.accent, borderRadius: radius.sm },
+  paint: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, overflow: "hidden" },
   number: { color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  name: { fontSize: 13, lineHeight: 18, fontWeight: "500", maxWidth: "100%" },
-  onText: { color: colors.onAccent },
-  // On its own ground, because some muscle colours are close to the accent.
-  strip: { position: "absolute", left: 3, right: 3, bottom: 2, height: 8, padding: 1.5, flexDirection: "row", gap: 1.5, borderRadius: 2, backgroundColor: colors.onAccent },
+  name: { ...plate, fontSize: 28, lineHeight: 32, maxWidth: "100%" },
+  /** So a name like "Calisthenics" fits in the tile. */
+  longName: { fontSize: 20 },
+  // Lines in the page's colour keep each muscle apart from the paint and from the next one.
+  strip: { position: "absolute", left: 0, right: 0, bottom: 0, height: 8, paddingTop: 2, flexDirection: "row", gap: 2, backgroundColor: colors.bg },
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: 4, marginTop: space.sm },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 8, height: 8, borderRadius: 4 },

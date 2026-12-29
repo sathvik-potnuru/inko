@@ -39,6 +39,17 @@ export interface Lettering {
 }
 export const INKO_LETTERING: Lettering = { font: "noto", style: "normal", size: "normal" };
 
+/** Written as a style's fontFamily, it asks for the plate lettering (theme.ts `plate`). */
+export const PLATE = "plate";
+/** Other fonts are about this much wider, so words made for the plate lettering are drawn smaller in them and still fit. */
+export const PLATE_FALLBACK = 0.68;
+
+/**
+ * Whether words can be drawn in the plate lettering. Someone who chose another
+ * font gets that font everywhere, and Indian scripts aren't in this one.
+ */
+export const usesPlate = (words: string, chosen: FontId): boolean => chosen === "noto" && !INDIAN.test(words);
+
 /** The weights we have files for. */
 export type Weight = 400 | 500 | 600 | 700 | 800;
 

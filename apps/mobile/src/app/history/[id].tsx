@@ -1,6 +1,7 @@
 /** A finished workout. Opened with ?summary=1 right after finishing, it celebrates first. */
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo } from "react";
+import type { MuscleGroup } from "@inko/shared";
 import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +9,7 @@ import { Ring } from "../../components/charts";
 import { DeleteWorkout } from "../../components/DeleteWorkout";
 import { EquipmentBadge } from "../../components/ExerciseDemo";
 import { PostWorkout } from "../../components/PostWorkout";
+import { MuscleSplit } from "../../components/ProgressParts";
 import { RecapPlayer } from "../../components/RecapPlayer";
 import { useLog } from "../../components/RecapParts";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
@@ -16,7 +18,7 @@ import { useDemo } from "../../lib/demoMode";
 import { wordsIn } from "../../lib/greetings";
 import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
-import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
+import { exerciseById, exerciseKind } from "../../lib/exercises";
 import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
 import { makeRecap } from "../../lib/recap";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
@@ -24,7 +26,7 @@ import { notify } from "../../lib/platform";
 import { dayKey, doneSets, formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
 import type { Unit, WorkoutSet } from "../../lib/types";
 import { useStore } from "../../store";
-import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
+import { colors, font, radius, space, themedStyles } from "../../theme";
 
 function setText(s: WorkoutSet, exerciseId: string, unit: Unit): string {
   const kind = exerciseKind(exerciseId);
@@ -59,7 +61,7 @@ export default function WorkoutDetail() {
   }
 
   const prs = workoutPRs(workout, workouts);
-  const muscles = new Map<string, number>();
+  const muscles = new Map<MuscleGroup, number>();
   for (const e of workout.exercises) {
     const m = exerciseById(e.exerciseId).muscleGroup;
     muscles.set(m, (muscles.get(m) ?? 0) + doneSets(e.sets).length);
@@ -99,12 +101,12 @@ export default function WorkoutDetail() {
           <Cell wide={5}>
             <View>
               <View style={s.stats}>
-                <Stat label="Duration" value={formatDuration(workoutDurationSeconds(workout))} />
-                <Stat label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
+                <Stat live label="Duration" value={formatDuration(workoutDurationSeconds(workout))} />
+                <Stat live label="Volume" value={formatVolume(workoutVolume(workout), unit)} />
               </View>
               <View style={[s.stats, { marginTop: space.sm }]}>
-                <Stat label="Sets" value={String(totalSets)} />
-                <Stat ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
+                <Stat live label="Sets" value={String(totalSets)} />
+                <Stat live ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
               </View>
 
               {goals ? (
@@ -146,17 +148,7 @@ export default function WorkoutDetail() {
             ) : null}
 
             <Section title="Muscles" fill={false} style={{ gap: space.sm }}>
-              {[...muscles.entries()].map(([m, n]) => (
-                <View key={m} style={s.muscle}>
-                  <Text style={[font.small, { width: 80, color: colors.text }]}>{MUSCLE_LABEL[m as keyof typeof MUSCLE_LABEL]}</Text>
-                  <View style={s.track}>
-                    <View style={[s.fill, { width: `${(n / totalSets) * 100}%`, backgroundColor: muscleColors[m] }]} />
-                  </View>
-                  <Text style={[font.small, { width: 52, textAlign: "right" }]}>
-                    {n} {n === 1 ? "set" : "sets"}
-                  </Text>
-                </View>
-              ))}
+              <MuscleSplit sets={[...muscles]} />
             </Section>
           </Cell>
           <Cell wide={7}>
@@ -218,9 +210,6 @@ const s = themedStyles(() => ({
   stats: { flexDirection: "row", gap: space.sm },
   goals: { flexDirection: "row", alignItems: "center", gap: space.lg, marginTop: space.sm },
   pr: { flexDirection: "row", alignItems: "center", gap: space.md },
-  muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
-  fill: { height: 8, borderRadius: radius.pill },
   exercise: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md },
   sets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   set: { justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.cardRaised },

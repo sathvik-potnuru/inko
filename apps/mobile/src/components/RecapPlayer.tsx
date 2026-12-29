@@ -9,7 +9,7 @@ import Svg, { Circle, ClipPath, Defs, G, Line, Path, Polyline, Rect, Text as Svg
 import { useReducedMotion } from "../lib/platform";
 import type { Recap, Scene } from "../lib/recap";
 import { recordStory } from "../lib/recapVideo";
-import { equipmentArt as art, radius, scene as ink, space, themedStyles } from "../theme";
+import { equipmentArt as art, plate, radius, scene as ink, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Icon, type IconName } from "./ui";
 
@@ -284,7 +284,7 @@ const s = themedStyles(() => ({
   // The tallest words fit, so nothing below jumps between scenes.
   words: { minHeight: 196, paddingHorizontal: space.xl, gap: 2 },
   title: { color: ink.muted, fontSize: 15, lineHeight: 20, fontWeight: "500" },
-  value: { color: ink.ball, fontSize: 38, lineHeight: 50, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  value: { color: ink.ball, ...plate, fontSize: 60, lineHeight: 62, fontVariant: ["tabular-nums"] },
   label: { color: ink.text, fontSize: 15, lineHeight: 21, fontWeight: "700" },
   why: { color: ink.muted, fontSize: 14, lineHeight: 20, marginTop: space.sm },
   controls: { flexDirection: "row", justifyContent: "center", gap: space.lg, paddingBottom: space.md },

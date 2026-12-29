@@ -17,7 +17,7 @@ import { useClipRecorder } from "../lib/useClipRecorder";
 import { sendQuestion, voiceAvailable, type Words } from "../lib/voiceApi";
 import { canReplyIn, replyLanguage, VOICE_TEXT } from "../lib/voiceText";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 import { BarChart, LineChart } from "./charts";
 import { EquipmentIcon } from "./EquipmentIcon";
 import { Text, TextInput } from "./Text";
@@ -382,7 +382,7 @@ const s = themedStyles(() => ({
   body: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
   foot: { paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   status: { minHeight: 140, alignItems: "center", justifyContent: "center", gap: space.md },
-  big: { fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.8, color: colors.text, fontVariant: ["tabular-nums"] },
+  big: { ...plate, fontSize: 42, lineHeight: 44, color: colors.text, fontVariant: ["tabular-nums"] },
   note: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text },
   tiles: { flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.md },
   tile: { gap: 2 },

@@ -1,8 +1,9 @@
 /** One space: who is in it, how to invite someone, and its workouts. */
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { Avatar, Board, FeedEnd, MemberWorkout, Problem, ShareSwitch, useBoard, useSpaceFeed } from "../../components/SpaceParts";
+import { Loader } from "../../components/Loader";
 import { Text } from "../../components/Text";
 import { Button, IconButton, Screen } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
@@ -67,7 +68,7 @@ export default function SpacePage() {
         ) : list ? (
           <Problem text="You're not in this space any more." />
         ) : (
-          <ActivityIndicator color={colors.accent} />
+          <Loader />
         )}
       </Screen>
     );

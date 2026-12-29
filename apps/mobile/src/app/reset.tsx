@@ -81,7 +81,7 @@ export default function Reset() {
 }
 
 const s = themedStyles(() => ({
-  title: { ...font.title, fontSize: 28, lineHeight: 38 },
+  title: { ...font.title, fontSize: 48, lineHeight: 50 },
   body: { ...font.small, fontSize: 15, lineHeight: 24 },
   label: { color: colors.text, fontSize: 15, fontWeight: "600", marginTop: space.lg, marginBottom: space.sm },
   input: { backgroundColor: colors.card, color: colors.text, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: 15, fontSize: 17, borderWidth: 1, borderColor: colors.border },

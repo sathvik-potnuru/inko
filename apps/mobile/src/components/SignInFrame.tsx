@@ -14,7 +14,7 @@ import { useReducedMotion } from "../lib/platform";
 import { SIGN_IN_TEXT } from "../lib/signInText";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, font, radius, scene, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, scene, space, themedStyles } from "../theme";
 import { ChalkLine } from "./Chalk";
 import { LanguageList } from "./LanguageList";
 import { Text } from "./Text";
@@ -225,7 +225,7 @@ const s = themedStyles(() => ({
   dot: { position: "absolute", backgroundColor: scene.ball },
   /** Tall enough for the longest greeting, so the form below never moves. */
   greeting: { minHeight: 176, gap: space.xs },
-  hello: { color: colors.text, fontSize: 34, lineHeight: 52, fontWeight: "800" },
+  hello: { color: colors.text, ...plate, fontSize: 54, lineHeight: 60 },
   lead: { color: colors.textMuted, fontSize: 16, lineHeight: 26 },
   hands: {
     flexDirection: "row",

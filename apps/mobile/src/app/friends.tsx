@@ -1,9 +1,10 @@
 /** Your friend code, adding someone with theirs, requests, and the people you're friends with. */
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { FriendRequests, useTask } from "../components/FriendParts";
 import { Avatar, Problem } from "../components/SpaceParts";
+import { Loader } from "../components/Loader";
 import { Text, TextInput } from "../components/Text";
 import { Button, IconButton, Screen } from "../components/ui";
 import { Cell, Grid, Section } from "../components/web/Grid";
@@ -41,7 +42,7 @@ export default function FriendsPage() {
         ) : problem ? (
           <Problem text={problem} onRetry={() => void loadFriends()} />
         ) : (
-          <ActivityIndicator color={colors.accent} />
+          <Loader />
         )}
       </Screen>
     );

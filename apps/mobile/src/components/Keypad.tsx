@@ -14,7 +14,7 @@ import { create } from "zustand";
 import { formatNumber } from "../lib/format";
 import { useLayout } from "../lib/layout";
 import { buzz } from "../lib/platform";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 import { Icon } from "./ui";
 
 export interface KeypadTarget {
@@ -230,7 +230,7 @@ const s = themedStyles(() => ({
   /** On a wide window it's a small card in the corner. */
   floating: { left: "auto", right: space.xl, bottom: space.xl, width: 380, borderRadius: radius.lg, borderWidth: 1, paddingBottom: space.md },
   head: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xs, marginBottom: space.md },
-  value: { fontSize: 28, fontWeight: "800", color: colors.accent, fontVariant: ["tabular-nums"] },
+  value: { ...plate, fontSize: 44, lineHeight: 46, color: colors.accent, fontVariant: ["tabular-nums"] },
   close: { padding: 4 },
   grid: { flexDirection: "row", gap: space.sm },
   digits: { flex: 3, gap: space.sm },
@@ -245,7 +245,7 @@ const s = themedStyles(() => ({
     justifyContent: "center",
   },
   keyPressed: { backgroundColor: colors.border },
-  keyText: { fontSize: 22, fontWeight: "600", color: colors.text },
+  keyText: { ...plate, fontSize: 32, lineHeight: 36, color: colors.text },
   stepKey: { height: 52, borderRadius: radius.md, backgroundColor: colors.cardRaised, alignItems: "center", justifyContent: "center" },
   stepText: { fontSize: 16, fontWeight: "700", color: colors.accent },
   nextKey: { flex: 1, borderRadius: radius.md, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },

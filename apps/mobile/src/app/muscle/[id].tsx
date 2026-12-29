@@ -61,8 +61,8 @@ export default function Muscle() {
           <Grid>
             <Cell wide={12}>
               <View style={s.stats}>
-                <Stat label="Sets, last 30 days" value={String(data.month)} accent />
-                <Stat label="30 days before" value={String(data.monthBefore)} />
+                <Stat live label="Sets, last 30 days" value={String(data.month)} accent />
+                <Stat live label="30 days before" value={String(data.monthBefore)} />
               </View>
             </Cell>
             <Cell wide={6}>

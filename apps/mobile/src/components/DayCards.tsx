@@ -5,13 +5,15 @@ import { bodyTrend, emptyDay, shown, showWater } from "../lib/dayLog";
 import { formatDate, formatNumber } from "../lib/format";
 import { guideRef } from "../lib/guideTargets";
 import { summary } from "../lib/history";
+import { useLayout } from "../lib/layout";
 import { buzz } from "../lib/platform";
 import { dayKey } from "../lib/stats";
 import { VOICE_TEXT } from "../lib/voiceText";
 import { useStore } from "../store";
-import { colors, font, space, themedStyles } from "../theme";
+import { colors, font, plate, space, themedStyles } from "../theme";
 import { voiceAvailable } from "../lib/voiceApi";
 import { Sparkline } from "./charts";
+import { GlideBar } from "./GlideBar";
 import { ScanTiles } from "./ScanTiles";
 import { Text } from "./Text";
 import { Button } from "./ui";
@@ -19,13 +21,14 @@ import { Cell, Section } from "./web/Grid";
 
 /** The same answer as asking "How am I doing?", in the chosen language. Like the rest of this page, only finished workouts count. */
 export function HowAmIDoing() {
+  const wide = useLayout() === "wide";
   const language = useStore((st) => st.language);
   const workouts = useStore((st) => st.workouts);
   const goal = useStore((st) => st.profile.weeklyGoal);
   return (
     <Section title="How you're doing">
       <View ref={guideRef("doing")} collapsable={false}>
-        <Text style={s.summary}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
+        <Text style={[s.summary, wide && { fontSize: 36, lineHeight: 42 }]}>{summary("week", workouts, null, goal, VOICE_TEXT[language ?? "en"])}</Text>
       </View>
     </Section>
   );
@@ -78,9 +81,7 @@ function FoodCard() {
         <Button small label="+20 g" onPress={() => add("proteinG", 20)} />
       </View>
       {goal ? (
-        <View style={s.track}>
-          <View style={[s.fill, { width: `${Math.min(1, protein / goal) * 100}%`, backgroundColor: protein >= goal ? colors.success : colors.accent }]} />
-        </View>
+        <GlideBar share={protein / goal} color={protein >= goal ? colors.success : colors.accent} />
       ) : null}
       <View style={s.line}>
         <View style={{ flex: 1, gap: 6 }}>
@@ -120,9 +121,7 @@ function BodyCard() {
 }
 
 const s = themedStyles(() => ({
-  summary: { color: colors.text, fontSize: 17, lineHeight: 28, fontWeight: "600" },
+  summary: { ...plate, color: colors.text, fontSize: 30, lineHeight: 36 },
   line: { flexDirection: "row", alignItems: "center", gap: space.md },
-  value: { color: colors.text, fontSize: 24, lineHeight: 32, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3 },
+  value: { color: colors.text, ...plate, fontSize: 38, lineHeight: 40, fontVariant: ["tabular-nums"] },
 }));

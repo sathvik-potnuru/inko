@@ -15,7 +15,8 @@ People only need the web app's link.
 
 There is also a **test site**, for trying a branch before it goes live:
 https://staging.inko-gym.pages.dev, with the voice server `inko-api-staging`. See
-[Trying a branch before it goes live](#trying-a-branch-before-it-goes-live).
+[Trying a branch before it goes live](#trying-a-branch-before-it-goes-live). One branch can also have
+[its own link](#a-link-for-one-branch).
 
 ```mermaid
 flowchart LR
@@ -144,10 +145,37 @@ flowchart LR
   `env.staging` for the test site. If one is missing, that server refuses everyone.
 - The live command names the live server too: add `--env ""` when you change its key.
 
+## A link for one branch
+
+To show a design without changing the test site for everyone, put the branch on its own link.
+`ui-revamp` is on https://ui-revamp.inko-gym.pages.dev.
+
+From the main folder, on that branch:
+
+```bash
+EXPO_PUBLIC_API_URL=https://inko-api-staging.inko-gym.workers.dev npm run export:web -w @inko/mobile -- --clear
+```
+
+```bash
+npx wrangler pages deploy apps/mobile/dist --project-name inko-gym --branch ui-revamp
+```
+
+- **`--branch` decides the link.** `main` there would replace the live site.
+- `apps/mobile/.env` needs the Supabase address and publishable key, or the link has no login.
+- **Voice uses the test site's server,** and shares its daily limits. That server answers only the
+  addresses in `APP_ORIGIN` under `env.staging` in `wrangler.jsonc`. Add a new link there, after a
+  comma, and run `npm run deploy:api:staging`. For a link without voice, leave `EXPO_PUBLIC_API_URL` empty.
+- **A push to `staging` deploys that server again** with the list in the `staging` branch. If the link
+  isn't in it, voice stops there until the branch is merged into `staging`.
+- **Accounts and workouts are the real ones,** as on the test site.
+- It doesn't update by itself. Run both commands again after a change.
+- Anyone with the link can open it. Cloudflare asks search engines not to list it.
+
 ## Problems we found and fixed
 
 | Problem | Fix |
 |---|---|
+| Voice failed on the office network, on the live site too. It blocks every `workers.dev` address | Use another network, such as mobile data. For good: give the voice server our own domain |
 | The first voice server upload failed: the name `inko` was taken | Chose `inko-gym` in the dashboard |
 | The new server didn't answer at first | Waited about two minutes for Cloudflare to make its security certificate |
 | `wrangler pages project create` made a Worker instead of a Pages project | Deleted it and added `--force`, needed only when creating the project |
@@ -163,6 +191,10 @@ flowchart LR
   about two and a half minutes.
 
 ## Known limits
+
+- **The first visit is slow on a slow connection.** It took about 25 seconds on ours, with an empty page
+  at first, then 1.3 seconds the next time. About 4 MB of it is fonts, and all of them load at the start.
+  If the icon font takes over 12 seconds, icons are missing until the page is opened again.
 
 - **Not tested yet:** guest login, saving and voice on the live link, and Safari on iPhone.
 - Changes to the database tables are run by hand in Supabase.

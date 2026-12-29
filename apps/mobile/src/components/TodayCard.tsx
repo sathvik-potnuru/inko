@@ -4,7 +4,7 @@ import { useLayout } from "../lib/layout";
 import { suggestToday } from "../lib/today";
 import { useStartWorkout } from "../lib/useStartWorkout";
 import { useStore } from "../store";
-import { colors, font, space, themedStyles } from "../theme";
+import { colors, font, plate, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Button, SectionTitle } from "./ui";
 import { Section } from "./web/Grid";
@@ -47,4 +47,4 @@ export function TodayCard() {
   );
 }
 
-const s = themedStyles(() => ({ name: { color: colors.text, fontSize: 20, fontWeight: "800" } }));
+const s = themedStyles(() => ({ name: { color: colors.text, ...plate, fontSize: 48, lineHeight: 50 } }));

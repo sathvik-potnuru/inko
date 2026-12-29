@@ -1,14 +1,15 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { GymFloor } from "../../components/GymFloor";
 import { PlanCard } from "../../components/PlanCard";
 import { TodayCard } from "../../components/TodayCard";
+import { RoutinePoster } from "../../components/RoutinePoster";
 import { ScanTiles } from "../../components/ScanTiles";
 import { Text } from "../../components/Text";
 import { Button, Chip, Empty, Icon, Screen, SectionTitle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
-import { exerciseById, MUSCLE_GROUPS, MUSCLE_LABEL, searchExercises } from "../../lib/exercises";
+import { MUSCLE_GROUPS, MUSCLE_LABEL, searchExercises } from "../../lib/exercises";
 import { namesOf, stationsFor } from "../../lib/gymFloor";
 import { useLayout } from "../../lib/layout";
 import { CALISTHENICS_NAME, calisthenicsRoutine } from "../../lib/sampleRoutines";
@@ -68,9 +69,9 @@ export default function Train() {
             <PlanCard />
             <Section title="Routines">
               {routines.length === 0 ? none : null}
-              {routines.map((r, i) => (
+              {routines.map((r) => (
                 <View key={r.id} onPointerEnter={() => setPointed(r.id)} onPointerLeave={() => setPointed(null)}>
-                  <RoutineRow last={i === routines.length - 1} routine={r} onOpen={() => router.push(`/routine/${r.id}`)} onStart={() => start(r.id)} />
+                  <RoutineRow routine={r} onOpen={() => router.push(`/routine/${r.id}`)} onStart={() => start(r.id)} />
                 </View>
               ))}
               {calisthenics}
@@ -150,37 +151,11 @@ function Gym({ routines, pointed = null }: { routines: Routine[]; pointed?: stri
   );
 }
 
-/** Tap the row to see or change the routine. The round button starts it. */
-function RoutineRow({ routine, last, onOpen, onStart }: { routine: Routine; /** Without the line under it. */ last?: boolean; onOpen: () => void; onStart: () => void }) {
-  const sets = routine.exercises.reduce((n, e) => n + e.sets.length, 0);
+/** Tap the poster to see or change the routine. The round button starts it. */
+function RoutineRow({ routine, onOpen, onStart }: { routine: Routine; onOpen: () => void; onStart: () => void }) {
   return (
-    <View style={[s.row, last && { borderBottomWidth: 0 }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${routine.name}`} onPress={onOpen} style={{ flex: 1, gap: 6 }}>
-        <Text style={s.name} numberOfLines={1}>
-          {routine.name}
-        </Text>
-        <Text style={font.small} numberOfLines={2}>
-          {routine.exercises.map((e) => exerciseById(e.exerciseId).name).join(", ") || "No exercises yet"}
-        </Text>
-        {/* One part per exercise, as wide as its sets and in its muscle's colour. */}
-        <View style={s.muscles}>
-          {routine.exercises.map((e) => (
-            <View
-              key={e.id}
-              style={{
-                flex: Math.max(1, e.sets.length),
-                height: 5,
-                borderRadius: 3,
-                backgroundColor: muscleColors[exerciseById(e.exerciseId).muscleGroup] ?? colors.accent,
-              }}
-            />
-          ))}
-        </View>
-        <Text style={s.meta}>{sets} sets</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Start ${routine.name}`} onPress={onStart} style={s.play}>
-        <Icon name="play" size={18} color={colors.onAccent} />
-      </Pressable>
+    <View style={{ marginBottom: space.md }}>
+      <RoutinePoster routine={routine} openLabel={`Edit ${routine.name}`} onOpen={onOpen} onStart={onStart} />
     </View>
   );
 }
@@ -191,18 +166,6 @@ const s = themedStyles(() => ({
   muscleLinks: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   muscleLink: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   muscleDot: { width: 10, height: 10, borderRadius: 5 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.lg,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  name: { color: colors.text, fontSize: 20, fontWeight: "800" },
-  muscles: { flexDirection: "row", gap: 3, marginTop: 4 },
-  meta: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
-  play: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingLeft: 3, backgroundColor: colors.accent },
   library: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.lg, paddingHorizontal: space.xs, marginTop: space.sm },
   libraryText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
 }));
