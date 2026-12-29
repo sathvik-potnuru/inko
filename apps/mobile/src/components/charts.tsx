@@ -92,6 +92,7 @@ export function BarChart({
   format,
   action,
   onOpen,
+  start,
 }: {
   values: number[];
   labels: string[];
@@ -99,6 +100,8 @@ export function BarChart({
   format: (n: number) => string;
   action?: (index: number) => ReactNode;
   onOpen?: (index: number) => void;
+  /** The bar to show first. */
+  start?: number;
 }) {
   const { width, onLayout } = useWidth();
   const max = Math.max(1, ...values);
@@ -113,8 +116,8 @@ export function BarChart({
   const [picked, setPicked] = useState<number | null>(null);
   // On a Monday this week is still empty, and "0 kg" was the first thing people read.
   const first = !values[last] && values[last - 1] ? last - 1 : last;
-  const ready = over ?? picked ?? first;
-  const shown = over ?? focused ?? picked ?? first;
+  const ready = over ?? picked ?? start ?? first;
+  const shown = over ?? focused ?? picked ?? start ?? first;
   const press = (i: number) => {
     setPicked(i);
     if (i === ready) onOpen?.(i);

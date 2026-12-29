@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { AskHost } from "../components/AskInko";
 import { DemoFrame } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
@@ -117,6 +118,7 @@ export default function RootLayout() {
         <Guide />
         <Keypad />
         <DemoHost />
+        <AskHost />
         <DialogHost />
       </Fragment>
     </PhoneFrame>

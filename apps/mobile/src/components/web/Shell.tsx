@@ -7,6 +7,7 @@ import { Link, usePathname, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { soundsLikeAQuestion } from "../../lib/ask";
 import { searchExercises, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatClock } from "../../lib/format";
 import { guideRef } from "../../lib/guideTargets";
@@ -15,6 +16,7 @@ import { useNow } from "../../lib/platform";
 import { daysThisWeek, streakHint, weekDays, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
 import { colors, font, isDark, radius, space, themedStyles } from "../../theme";
+import { askAvailable, AskMic, askTyped, Examples, useExamples, worthAsking } from "../AskInko";
 import { EquipmentIcon } from "../EquipmentIcon";
 import { Text, TextInput } from "../Text";
 import { Icon, IconButton, type IconName } from "../ui";
@@ -139,7 +141,7 @@ function TopBar({ path, narrow }: { path: string; narrow: boolean }) {
   const name = useStore((st) => st.profile.name);
   return (
     <View style={[s.top, narrow && { paddingHorizontal: space.md }]}>
-      <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search />}</View>
+      <View style={{ flex: 1 }}>{path === "/exercises" ? null : <Search key={path} narrow={narrow} inWorkout={path === "/workout"} />}</View>
       {path === "/" || path === "/workout" ? null : <Resume small={narrow} />}
       <IconButton
         name={isDark() ? "sunny-outline" : "moon-outline"}
@@ -181,13 +183,19 @@ function Resume({ small }: { small: boolean }) {
 
 const RESULTS = 6;
 
-/** Finds an exercise from any page. "/" jumps to it. */
-function Search() {
+/**
+ * Finds an exercise, or asks Inko about past workouts, from any page. "/" jumps to it.
+ *
+ * @param inWorkout hides the mic: a workout has its own, and two would confuse
+ */
+function Search({ narrow, inWorkout }: { narrow: boolean; inWorkout: boolean }) {
+  const examples = useExamples();
   const router = useRouter();
   const box = useRef<ComponentRef<typeof View>>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const found = query.trim() ? searchExercises(query, null) : [];
+  const typed = query.trim();
+  const found = typed ? searchExercises(query, null) : [];
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -217,6 +225,16 @@ function Search() {
     setQuery("");
     router.push(href);
   };
+  const askInko = () => {
+    setOpen(false);
+    askTyped(typed);
+  };
+  const submit = () => {
+    if (!typed) return;
+    // A phrase that is no exercise is probably a question too, in any language.
+    if (askAvailable && (soundsLikeAQuestion(typed) || (found.length === 0 && worthAsking(typed)))) askInko();
+    else go({ pathname: "/exercises", params: { q: typed } });
+  };
   return (
     <View ref={box} style={s.search}>
       <Icon name="search" size={17} color={colors.textMuted} />
@@ -227,30 +245,43 @@ function Search() {
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onSubmitEditing={() => query.trim() && go({ pathname: "/exercises", params: { q: query.trim() } })}
-        accessibilityLabel="Search exercises"
-        placeholder="Search exercises"
+        onSubmitEditing={submit}
+        accessibilityLabel="Search exercises or ask Inko"
+        placeholder={narrow ? "Search or ask Inko" : "Search exercises or ask Inko"}
         placeholderTextColor={colors.textMuted}
         autoCorrect={false}
         style={s.searchInput}
       />
-      {open && query.trim() ? (
+      {inWorkout ? null : <AskMic onStart={() => setOpen(false)} />}
+      {open && (typed || examples.length > 0) ? (
         <View style={s.results}>
-          {found.slice(0, RESULTS).map((e) => (
-            <Pressable
-              key={e.id}
-              accessibilityRole="link"
-              onPress={() => go(`/exercise/${e.id}`)}
-              style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}
-            >
-              <EquipmentIcon exerciseId={e.id} size={36} />
-              <View style={{ flex: 1 }}>
-                <Text style={font.body}>{e.name}</Text>
-                <Text style={font.small}>{MUSCLE_LABEL[e.muscleGroup]}</Text>
-              </View>
-            </Pressable>
-          ))}
-          {found.length === 0 ? <Text style={[font.small, { padding: space.md }]}>Nothing matches “{query.trim()}”</Text> : null}
+          {typed ? (
+            <>
+              {found.slice(0, RESULTS).map((e) => (
+                <Pressable
+                  key={e.id}
+                  accessibilityRole="link"
+                  onPress={() => go(`/exercise/${e.id}`)}
+                  style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}
+                >
+                  <EquipmentIcon exerciseId={e.id} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={font.body}>{e.name}</Text>
+                    <Text style={font.small}>{MUSCLE_LABEL[e.muscleGroup]}</Text>
+                  </View>
+                </Pressable>
+              ))}
+              {found.length === 0 && !soundsLikeAQuestion(typed) ? <Text style={[font.small, { padding: space.md }]}>No exercise matches “{typed}”</Text> : null}
+              {askAvailable && (found.length === 0 || soundsLikeAQuestion(typed)) ? (
+                <Pressable accessibilityRole="button" onPress={askInko} style={({ pressed }) => [s.result, pressed && { backgroundColor: colors.cardRaised }]}>
+                  <Icon name="chatbubble-ellipses-outline" size={20} color={colors.accent} />
+                  <Text style={[font.body, { flex: 1 }]}>Ask Inko “{typed}”</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <Examples title="Ask Inko" onPick={() => setOpen(false)} />
+          )}
         </View>
       ) : null}
     </View>
@@ -306,7 +337,7 @@ const s = themedStyles(() => ({
   resumeText: { flexShrink: 1, color: colors.onAccent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   search: {
     width: "100%",
-    maxWidth: 380,
+    maxWidth: 440,
     height: 40,
     flexDirection: "row",
     alignItems: "center",

@@ -1,0 +1,155 @@
+{
+ "date": "2026-12-28",
+ "rows": [
+  {
+   "said": "Show my last workout",
+   "right": false,
+   "ms": 1006,
+   "got": "summary - today"
+  },
+  {
+   "said": "What did I do yesterday?",
+   "right": false,
+   "ms": 1019,
+   "got": "summary - week"
+  },
+  {
+   "said": "How much weight did I lift last week?",
+   "right": false,
+   "ms": 341,
+   "got": "summary - week"
+  },
+  {
+   "said": "What was my workout on Monday?",
+   "right": false,
+   "ms": 356,
+   "got": "summary - week"
+  },
+  {
+   "said": "Total volume this month",
+   "right": false,
+   "ms": 376,
+   "got": "off_topic"
+  },
+  {
+   "said": "Is my bench press improving?",
+   "right": false,
+   "ms": 658,
+   "got": "summary - week"
+  },
+  {
+   "said": "How many chest sets did I do this week?",
+   "right": false,
+   "ms": 312,
+   "got": "summary - week"
+  },
+  {
+   "said": "Am I getting stronger in deadlift?",
+   "right": false,
+   "ms": 727,
+   "got": "summary - week"
+  },
+  {
+   "said": "What are my records this month?",
+   "right": false,
+   "ms": 772,
+   "got": "off_topic"
+  },
+  {
+   "said": "Which muscle have I not trained?",
+   "right": false,
+   "ms": 672,
+   "got": "off_topic"
+  },
+  {
+   "said": "How was last week?",
+   "right": false,
+   "ms": 396,
+   "got": "summary - week"
+  },
+  {
+   "said": "What's my best squat?",
+   "right": true,
+   "ms": 33,
+   "got": "best back_squat any"
+  },
+  {
+   "said": "When did I last train legs?",
+   "right": true,
+   "ms": 17,
+   "got": "last legs any"
+  },
+  {
+   "said": "What's my strongest lift?",
+   "right": false,
+   "ms": 815,
+   "got": "off_topic"
+  },
+  {
+   "said": "bench pr",
+   "right": false,
+   "ms": 406,
+   "got": "log_sets"
+  },
+  {
+   "said": "How many days did I go to the gym in last 30 days?",
+   "right": false,
+   "ms": 321,
+   "got": "summary - week"
+  },
+  {
+   "said": "मैंने कल क्या किया था?",
+   "right": false,
+   "ms": 795,
+   "got": "off_topic"
+  },
+  {
+   "said": "मेरा bench बढ़ रहा है क्या?",
+   "right": false,
+   "ms": 621,
+   "got": "summary - week"
+  },
+  {
+   "said": "நேத்து என்ன workout பண்ணேன்?",
+   "right": false,
+   "ms": 377,
+   "got": "summary - week"
+  },
+  {
+   "said": "போன வாரம் எவ்வளவு weight தூக்கினேன்?",
+   "right": false,
+   "ms": 648,
+   "got": "last - last_week"
+  },
+  {
+   "said": "நான் கடைசியா எப்போ chest பண்ணேன்?",
+   "right": true,
+   "ms": 676,
+   "got": "last chest any"
+  },
+  {
+   "said": "నేను నిన్న ఏం చేశాను?",
+   "right": false,
+   "ms": 648,
+   "got": "off_topic"
+  },
+  {
+   "said": "Bench 60 kilo, 8 reps",
+   "right": true,
+   "ms": 397,
+   "got": "log_sets"
+  },
+  {
+   "said": "What should I eat today?",
+   "right": true,
+   "ms": 772,
+   "got": "off_topic"
+  },
+  {
+   "said": "What's the weather?",
+   "right": true,
+   "ms": 714,
+   "got": "off_topic"
+  }
+ ]
+}

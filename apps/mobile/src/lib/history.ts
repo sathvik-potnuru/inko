@@ -3,10 +3,10 @@
  * phone. Our own code counts and fixed sentences say it, so no number can be made up, and
  * nobody's history is sent anywhere.
  */
-import type { Control, HistoryPeriod, MuscleGroup } from "@inko/shared";
+import { WEEKDAYS, type Control, type MuscleGroup, type PastPeriod } from "@inko/shared";
 import { exerciseById, inMinutes, MUSCLE_LABEL } from "./exercises";
 import { formatNumber, formatSeconds, formatWeight, toDisplayWeight } from "./format";
-import { allPRs, dayKey, daysThisWeek, doneSets, finished, trainedDays, weekStart, workoutSetCount, workoutVolume } from "./stats";
+import { allPRs, dayKey, daysThisWeek, doneSets, finished, trainedDays, weekKey, weekStart, workoutSetCount, workoutVolume } from "./stats";
 import type { Unit, Workout, WorkoutSet } from "./types";
 import type { VoiceText } from "./voiceText";
 
@@ -20,10 +20,10 @@ const MOST_SENTENCES = 3;
 
 const noon = (key: string) => Date.parse(`${key}T12:00:00Z`);
 /** Whole training days between two moments. */
-const daysBetween = (from: string, to: Date) => Math.round((noon(dayKey(to)) - noon(dayKey(from))) / DAY_MS);
+export const daysBetween = (from: string, to: Date) => Math.round((noon(dayKey(to)) - noon(dayKey(from))) / DAY_MS);
 
 /** The workout in progress counts too, with what is ticked so far. */
-function withActive(workouts: Workout[], active: Workout | null, now: Date): Workout[] {
+export function withActive(workouts: Workout[], active: Workout | null, now: Date): Workout[] {
   return finished(active && workoutSetCount(active) > 0 ? [{ ...active, endedAt: now.toISOString() }, ...workouts] : workouts);
 }
 
@@ -84,26 +84,63 @@ export function summary(period: "today" | "week", workouts: Workout[], active: W
   return hint ? [...sentences.slice(0, MOST_SENTENCES - 1), hint].join(" ") : sentences.slice(0, MOST_SENTENCES).join(" ");
 }
 
-function inPeriod(period: HistoryPeriod, now: Date): (w: Workout) => boolean {
-  if (period === "any") return () => true;
-  if (period === "today") return (w) => dayKey(w.startedAt) === dayKey(now);
-  if (period === "week" || period === "last_week") {
-    const start = weekStart(now);
-    if (period === "last_week") start.setDate(start.getDate() - 7);
-    return (w) => weekStart(w.startedAt).getTime() === start.getTime();
+/** Training days from and to, both included, as "2026-12-26". */
+export interface Span {
+  from: string;
+  to: string;
+}
+
+const shift = (key: string, days: number) => new Date(noon(key) + days * DAY_MS).toISOString().slice(0, 10);
+const LAST_DAY = "9999-12-31";
+
+/** The days a question is about. */
+export function spanOf(period: PastPeriod, now: Date): Span {
+  const today = dayKey(now);
+  if (period === "any") return { from: "", to: LAST_DAY };
+  if (period === "today") return { from: today, to: today };
+  if (period === "yesterday") return { from: shift(today, -1), to: shift(today, -1) };
+  if (typeof period === "object") return { from: shift(today, 1 - period.days), to: today };
+  const weekday = (WEEKDAYS as readonly PastPeriod[]).indexOf(period);
+  if (weekday >= 0) {
+    // Someone asking on a Monday about "Monday" means last week's. They'd say "today" for today.
+    const back = (new Date(noon(today)).getUTCDay() - weekday + 7) % 7 || 7;
+    return { from: shift(today, -back), to: shift(today, -back) };
   }
-  // Training days are "2026-12-26", so a month is the start of one.
-  const [year, month] = dayKey(now).split("-").map(Number) as [number, number];
-  if (period === "year") return (w) => dayKey(w.startedAt).startsWith(`${year}-`);
+  if (period === "week" || period === "last_week") {
+    const monday = shift(weekKey(now), period === "week" ? 0 : -7);
+    return { from: monday, to: shift(monday, 6) };
+  }
+  const [year, month] = today.split("-").map(Number) as [number, number];
+  if (period === "year" || period === "last_year") {
+    const y = period === "year" ? year : year - 1;
+    return { from: `${y}-01-01`, to: `${y}-12-31` };
+  }
   // In March, "December" is last year's.
-  const wanted = period === "month" ? month : period === "last_month" ? ((month + 10) % 12) + 1 : period;
-  const key = `${wanted > month ? year - 1 : year}-${String(wanted).padStart(2, "0")}-`;
-  return (w) => dayKey(w.startedAt).startsWith(key);
+  const wanted = period === "month" ? month : period === "last_month" ? ((month + 10) % 12) + 1 : (period as number);
+  const key = `${wanted > month ? year - 1 : year}-${String(wanted).padStart(2, "0")}`;
+  // Days are compared as text, so "-31" also ends the shorter months.
+  return { from: `${key}-01`, to: `${key}-31` };
+}
+
+export function inSpan({ from, to }: Span): (w: Workout) => boolean {
+  return (w) => {
+    const day = dayKey(w.startedAt);
+    return day >= from && day <= to;
+  };
 }
 
 /** The heaviest set, then the one with more reps, then the longest. */
-const better = (a: WorkoutSet, b: WorkoutSet) =>
+export const better = (a: WorkoutSet, b: WorkoutSet) =>
   (a.weightKg ?? 0) - (b.weightKg ?? 0) || (a.reps ?? 0) - (b.reps ?? 0) || (a.seconds ?? 0) - (b.seconds ?? 0);
+
+const timeOf = (seconds: number, exerciseId: string) => (inMinutes(exerciseId) ? `${formatNumber(seconds / 60)} min` : formatSeconds(seconds));
+
+/** "85 kg × 8", "12 reps" or "45s". */
+export function showSet({ weightKg, reps, seconds }: WorkoutSet, exerciseId: string, unit: Unit): string {
+  if (seconds !== null) return timeOf(seconds, exerciseId);
+  const weight = weightKg === null ? "" : formatWeight(weightKg, unit);
+  return weight && reps !== null ? `${weight} × ${reps}` : weight || `${reps ?? 0} rep${reps === 1 ? "" : "s"}`;
+}
 
 export interface Answer {
   ok: boolean;
@@ -116,7 +153,7 @@ export interface Answer {
  * @param openExerciseId the exercise on the screen, which "this" means
  */
 export function answer(
-  question: Extract<Control, { type: "ask" }>,
+  question: Omit<Extract<Control, { type: "ask" }>, "type" | "period"> & { period: PastPeriod },
   workouts: Workout[],
   active: Workout | null,
   openExerciseId: string | null,
@@ -135,7 +172,7 @@ export function answer(
       .flatMap((e) => doneSets(e.sets));
   // "Last time" means before now, not the set done a minute ago.
   const found = (question.about === "last" ? finished(workouts) : withActive(workouts, active, now))
-    .filter(inPeriod(question.period, now))
+    .filter(inSpan(spanOf(question.period, now)))
     .filter((w) => setsIn(w).length > 0)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   if (found.length === 0) return same(text.nothingFound, false);
@@ -154,10 +191,9 @@ export function answer(
   const best = candidates.reduce((a, b) => (better(b.set, a.set) > 0 ? b : a));
   const when = text.daysAgo(daysBetween(best.w.startedAt, now));
   const { weightKg, reps, seconds } = best.set;
-  const time = seconds === null ? "" : inMinutes(id) ? `${formatNumber(seconds / 60)} min` : formatSeconds(seconds);
+  const time = seconds === null ? "" : timeOf(seconds, id);
   const repsText = reps === null ? "" : `${reps} rep${reps === 1 ? "" : "s"}`;
-  const weight = weightKg === null ? "" : formatWeight(weightKg, unit);
-  const shown = time || (weight && reps !== null ? `${weight} × ${reps}` : weight || repsText);
+  const shown = showSet(best.set, id, unit);
   const spoken = time || [weightKg === null ? "" : text.spokenWeight(formatNumber(toDisplayWeight(weightKg, unit)), unit), repsText].filter(Boolean).join(", ");
   return { ok: true, message: `${about}: ${shown}, ${when}.`, speech: `${about}: ${spoken}, ${when}.` };
 }

@@ -1,4 +1,4 @@
-import type { Action, Control, Question } from "./actions";
+import type { Action, Control, Question, PastQuestion } from "./actions";
 
 /**
  * What the server and the app say to each other about one command.
@@ -64,6 +64,8 @@ export interface CommandResult {
   question: Question | null;
   /** Set for "skip rest" or "next exercise". Then there are no actions and no question. */
   control?: Control;
+  /** Set for a question from "Ask Inko" (`mode=ask`). Then there are no actions and no question. */
+  asked?: PastQuestion;
   /**
    * More about a question. An older app ignores it and shows the question.
    * "rest": the sentence was about the rest timer, so the app can say which words work.

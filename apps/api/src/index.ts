@@ -37,6 +37,7 @@ import { machineFromPhoto, MAX_PHOTO_BYTES, mealFromPhoto, mealFromWords, readPh
 import { routineFromWords } from "./sarvam/routine";
 import { transcribe } from "./sarvam/saaras";
 import { checkPlanFile, MAX_PLAN_BYTES, readPlan } from "./sarvam/vision";
+import { readPastQuestion } from "./sarvam/pastQuestion";
 import { understand } from "./understand";
 
 /** What Cloudflare passes in. The key is a secret; the rest is set in wrangler.jsonc. */
@@ -209,6 +210,8 @@ app.get("/health", (c) => c.json({ ok: true }));
  * `exercises` is the ids of the exercises in the workout, with commas between them.
  * `double_check` is "on" or "off": whether Prism looks at the result before the
  * app saves it. Without it, the check is on.
+ * `mode` is "ask" for "Ask Inko": the words are a question about past workouts and
+ * never a set, and `asked` in the answer says what to look up.
  *
  * The steps are: hear, understand, check. The app saves the result on the
  * phone, so this server stores only how many commands each person sent today.
@@ -226,7 +229,8 @@ app.post("/v1/commands", async (c) => {
   const language = z.enum(SPEECH_LANGUAGES).safeParse(form?.get("language") ?? "unknown");
   const context = readContext(form?.get("context"));
   const doubleCheck = z.enum(["on", "off"]).safeParse(form?.get("double_check") ?? "on");
-  if (!id.success || !language.success || !context || !doubleCheck.success) return fail("bad_request");
+  const mode = z.enum(["command", "ask"]).safeParse(form?.get("mode") ?? "command");
+  if (!id.success || !language.success || !context || !doubleCheck.success || !mode.success) return fail("bad_request");
 
   const typed = typeof text === "string" ? text.trim() : "";
   if (audio instanceof File) {
@@ -255,6 +259,23 @@ app.post("/v1/commands", async (c) => {
       transcript = typed;
     }
     const heardAt = Date.now();
+
+    if (mode.data === "ask") {
+      // Our own rules know the plainest questions. "This" needs an exercise on the screen, and here there is none.
+      const known = readAsk(transcript);
+      const asked =
+        known?.type === "ask" && known.exercise !== "open"
+          ? { about: known.about, exercise: known.exercise, muscle: known.muscle, period: known.period }
+          : await readPastQuestion(transcript, sarvam);
+      return c.json({
+        id: id.data,
+        transcript,
+        lang,
+        actions: [],
+        ...(typeof asked === "string" ? { question: asked } : { question: null, asked }),
+        timings_ms: { stt: heardAt - startedAt, llm: Date.now() - heardAt },
+      } satisfies CommandResult);
+    }
 
     // "Skip rest", "repeat" and "when did I last do this?" are read by our own code, so 105B isn't needed.
     const control = readControl(transcript) ?? readAsk(transcript);
