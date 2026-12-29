@@ -5,7 +5,7 @@ import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
-import { RecapWhen } from "../../components/RecapParts";
+import { recapWhenText } from "../../components/RecapParts";
 import { ReminderCard } from "../../components/ReminderCard";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
@@ -86,6 +86,7 @@ export default function Me() {
   const speakReplies = useStore((s) => s.speakReplies);
   const voice = useStore((s) => s.voice);
   const greeter = useStore((s) => s.greeter);
+  const recap = useStore((s) => s.recap);
   const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   /** Account and data are about the real person, so the demo doesn't show them. */
@@ -235,8 +236,11 @@ export default function Me() {
       id: "recap",
       view: (
         <PinCard icon="film-outline" title="Your story">
-          <RecapWhen />
-          <Button label="Watch my week" icon="play-circle-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
+          <Text style={font.small}>{recapWhenText(recap)}</Text>
+          <View style={s.chips}>
+            <Button label="Watch my week" icon="play-circle-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
+            <Button label="Choose when" variant="ghost" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
+          </View>
         </PinCard>
       ),
     },

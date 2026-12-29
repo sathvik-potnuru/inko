@@ -47,13 +47,14 @@ const shown = {
 } as CSSProperties;
 
 /** The phone is drawn at this size, then made smaller to fit the window. */
-const SCREEN = { width: 375, height: 780 };
-const BEZEL = 12;
+/** A little narrower than most phones, so the app's words come out larger once the phone is scaled up. */
+const SCREEN = { width: 360, height: 760 };
+const BEZEL = 10;
 const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
 /** Room for the words and buttons under the phone, and the bar at the top. */
-const BELOW_PHONE = 150;
+const BELOW_PHONE = 84;
 /** The Guide / Try it myself switch above the phone. */
-const ABOVE_PHONE = 48;
+const ABOVE_PHONE = 44;
 const TOP_BAR = 64;
 
 /** From this width the phone sits beside the words. Below it, "Try the demo" opens it full screen. */
@@ -1215,7 +1216,6 @@ function Stage({ phone }: { phone: Phone }) {
       </div>
 
       <div className={styles.controls}>
-        <p className={styles.stageNote}>The real app with a made-up gym. It follows the page as you scroll; tap it to take over. Nothing here is saved.</p>
         <div className={styles.stageActions}>
           <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "guide" })}>
             What to try
@@ -1224,6 +1224,7 @@ function Stage({ phone }: { phone: Phone }) {
             Start over
           </button>
         </div>
+        <p className={styles.stageNote}>Sample data from a made-up gym. Nothing you do here is saved.</p>
       </div>
     </aside>
   );
@@ -1231,7 +1232,8 @@ function Stage({ phone }: { phone: Phone }) {
 
 /** How much smaller the phone must be to fit the window's height. */
 function usePhoneScale(): number {
-  const fit = () => Math.min(1, Math.max(0.6, (window.innerHeight - TOP_BAR - ABOVE_PHONE - BELOW_PHONE - 32) / FRAME.height));
+  // Up to 1.2, so on a tall window the app is as easy to read as on a real phone.
+  const fit = () => Math.min(1.2, Math.max(0.6, (window.innerHeight - TOP_BAR - ABOVE_PHONE - BELOW_PHONE - 32) / FRAME.height));
   const [scale, setScale] = useState(fit);
   useEffect(() => {
     const onResize = () => setScale(fit());
