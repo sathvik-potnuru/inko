@@ -304,7 +304,7 @@ export default function Me() {
           {accountEmail ? (
             <>
               <Text style={font.body}>{accountEmail}</Text>
-              {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account")} /> : null}
+              {status.state === "signed_out" ? <Button label="Sign in again" variant="primary" onPress={() => router.push("/account?mode=again")} /> : null}
               <Button
                 label={busy === "logout" ? "Saving, then logging out…" : "Log out"}
                 icon="log-out-outline"

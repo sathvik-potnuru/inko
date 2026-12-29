@@ -119,6 +119,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | With no internet, an expired login looked like no login, so a new guest could replace the old one | The app now tells these apart, and never turns an account into a guest |
 | A guest was made before the person could choose "Sign in" | Nothing is sent until the welcome screen is done |
 | Safari doesn't support one of the headers our web database needs | We use `require-corp` instead of `credentialless`. It works in a Chromium browser. Not yet tested in Safari |
+| Someone already signed in could open the welcome and sign-in pages by their address, and someone who wasn't could open pages such as a workout or an exercise | One list says who may open each page, and the app sends everyone else to Home or Welcome |
 
 ## Results
 
