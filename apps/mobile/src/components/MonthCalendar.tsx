@@ -56,8 +56,11 @@ export function MonthCalendar({ trained, onPressDay }: { trained: Set<string>; o
             <View key={i} style={s.cell}>
               <Pressable
                 disabled={!on || !onPressDay}
+                accessibilityRole={on && onPressDay ? "button" : undefined}
+                accessibilityLabel={on && onPressDay ? `Workout on ${d} ${monthName(cursor.m)}` : undefined}
+                hitSlop={4}
                 onPress={() => onPressDay?.(k)}
-                style={[s.day, on && s.dayOn, k === todayKey && !on && s.dayToday]}
+                style={({ pressed }) => [s.day, pressed && { opacity: 0.6 }, on && s.dayOn, k === todayKey && !on && s.dayToday]}
               >
                 <Text style={[s.dayText, on && { color: colors.onAccent, fontWeight: "700" }]}>{d}</Text>
               </Pressable>

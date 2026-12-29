@@ -17,10 +17,11 @@ import { confirm, notify } from "../../lib/platform";
 import { hush, say, unlockSpeaker } from "../../lib/speak";
 import { daysThisWeek, finished, weekStreak } from "../../lib/stats";
 import { checkLogin, flush, getSyncStatus, onSyncStatus, type SyncStatus } from "../../lib/sync";
+import { lookName } from "../../lib/themes";
 import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore, type Store } from "../../store";
 import type { Workout } from "../../lib/types";
-import { colors, font, radius, space, themedStyles, type ThemeChoice } from "../../theme";
+import { colors, font, isDark, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
 
@@ -76,6 +77,7 @@ export default function Me() {
   const profile = useStore((s) => s.profile);
   const injuries = useStore((s) => s.injuries);
   const theme = useStore((s) => s.theme);
+  const look = useStore((s) => s.looks[isDark() ? "dark" : "light"]);
   const language = useStore((s) => s.language);
   const [choosing, setChoosing] = useState(false);
   const speakReplies = useStore((s) => s.speakReplies);
@@ -212,6 +214,7 @@ export default function Me() {
               );
             })}
           </View>
+          <Button label={lookName(look, isDark() ? "dark" : "light")} icon="color-palette-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/appearance")} />
         </PinCard>
       ),
     },

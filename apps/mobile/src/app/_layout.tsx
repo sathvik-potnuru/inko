@@ -4,26 +4,35 @@ import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DemoFrame, DemoGuide } from "../components/DemoBar";
+import { DemoFrame } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
-import { fontFiles, Text } from "../components/Text";
+import { Guide } from "../components/Guide";
+import { loadFont, startFonts } from "../components/fonts";
+import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startSync } from "../lib/sync";
 import { useStore } from "../store";
-import { colors, font, MAX_WIDTH, setScheme, themedStyles } from "../theme";
+import type { FontId } from "../lib/lettering";
+import { colors, font, MAX_WIDTH, setTheme, themedStyles } from "../theme";
 
 export default function RootLayout() {
   const [state, setState] = useState<"loading" | "ready" | Error>("loading");
-  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const [fontsLoaded, fontError] = useFonts(startFonts);
 
   const choice = useStore((st) => st.theme);
   const phone = useColorScheme() === "light" ? "light" : "dark";
   const scheme = choice === "auto" ? phone : choice;
-  setScheme(scheme);
+  const look = useStore((st) => st.looks[scheme]);
+  const lettering = useStore((st) => st.lettering);
+  // The font being drawn. A new one takes over once its files are here, so words never jump through a wrong font.
+  const [ready, setReady] = useState<FontId | null>(null);
+  const shown = { ...lettering, font: ready ?? "noto" };
+  setLettering(shown);
+  const themeKey = `${setTheme(scheme, look)}:${JSON.stringify(shown)}`;
 
   // Tells the system too, so the keyboard, scroll bars and page edges match.
   useEffect(() => {
@@ -34,7 +43,7 @@ export default function RootLayout() {
     } else {
       Appearance.setColorScheme(choice === "auto" ? "unspecified" : choice);
     }
-  }, [scheme, choice]);
+  }, [scheme, choice, themeKey]);
 
   useEffect(() => {
     start().then(
@@ -44,11 +53,21 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    if (state !== "ready") return;
+    let old = false;
+    // A font that can't be loaded gives way to Inko's own; it never blocks the app.
+    void loadFont(lettering.font).then((ok) => !old && setReady(ok ? lettering.font : "noto"));
+    return () => {
+      old = true;
+    };
+  }, [state, lettering.font]);
+
+  useEffect(() => {
     if (state === "ready") return startSync();
   }, [state]);
 
   // A font that fails to load falls back to the system font; it never blocks the app.
-  if (state !== "ready" || (!fontsLoaded && !fontError)) {
+  if (state !== "ready" || ready === null || (!fontsLoaded && !fontError)) {
     return (
       <PhoneFrame>
         <View style={s.center}>
@@ -69,7 +88,7 @@ export default function RootLayout() {
     <PhoneFrame>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {/* A new key redraws every screen in the new colours. */}
-      <Fragment key={scheme}>
+      <Fragment key={themeKey}>
         <DemoFrame>
           <Shell>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -81,9 +100,9 @@ export default function RootLayout() {
             </Stack>
           </Shell>
         </DemoFrame>
+        <Guide />
         <Keypad />
         <DemoHost />
-        <DemoGuide />
         <DialogHost />
       </Fragment>
     </PhoneFrame>

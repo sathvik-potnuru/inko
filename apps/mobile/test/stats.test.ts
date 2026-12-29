@@ -3,13 +3,19 @@ import {
   dayKey,
   daysThisWeek,
   estimatedMax,
+  exercisesDone,
   exerciseTrend,
+  groupPRs,
+  mainLifts,
+  allPRs,
   previousSets,
   suggestExercises,
   suggestNext,
   streakHint,
+  weeklyTotals,
   weekStreak,
   workoutPRs,
+  workoutsWhere,
   workoutVolume,
 } from "../src/lib/stats";
 import type { SetType, Workout } from "../src/lib/types";
@@ -184,5 +190,60 @@ describe("one exercise over two months", () => {
     expect(ideas).toHaveLength(3);
     expect(ideas.every((e) => e.muscleGroup === "chest" && e.id !== bench)).toBe(true);
     expect(suggestExercises(list[0]!, list, (id) => id === ideas[0]!.id).map((e) => e.id)).not.toContain(ideas[0]!.id);
+  });
+});
+
+describe("what Progress opens", () => {
+  // Monday 21 to Friday 25 December 2026.
+  const squat = workout("2026-12-21T18:00:00", "back_squat", [[60, 8], [60, 8]]);
+  const bench = workout("2026-12-23T18:00:00", "flat_barbell_bench", [[50, 8], [50, 8, "normal", false]]);
+  const late = workout("2026-12-26T01:00:00", "back_squat", [[70, 8]]);
+  const all = [late, bench, squat];
+  const now = new Date("2026-12-28T12:00:00");
+
+  it("finds a day's workouts, with one after midnight on the day it belongs to", () => {
+    expect(workoutsWhere(all, { day: "2026-12-25" })).toEqual([late]);
+    expect(workoutsWhere(all, { day: "2026-12-26" })).toEqual([]);
+  });
+
+  it("finds a week's and a muscle's workouts", () => {
+    expect(workoutsWhere(all, { week: "2026-12-21" })).toEqual(all);
+    expect(workoutsWhere(all, { week: "2026-12-21", muscle: "legs" })).toEqual([late, squat]);
+    expect(workoutsWhere(all, { muscle: "core" })).toEqual([]);
+  });
+
+  it("doesn't count a muscle whose sets were never ticked", () => {
+    const skipped = workout("2026-12-24T18:00:00", "flat_barbell_bench", [[50, 8, "normal", false]]);
+    expect(workoutsWhere([skipped], { muscle: "chest" })).toEqual([]);
+    expect(exercisesDone([skipped])).toEqual([]);
+  });
+
+  it("counts a muscle's sets per week, and its key finds the same workouts", () => {
+    const weeks = weeklyTotals(all, 2, now, "legs");
+    expect(weeks.map((w) => [w.sets, w.workouts])).toEqual([[3, 2], [0, 0]]);
+    expect(workoutsWhere(all, { week: weeks[0]!.key, muscle: "legs" })).toHaveLength(2);
+    expect(weeklyTotals(all, 1, new Date("2026-12-24T12:00:00"))[0]).toMatchObject({ sets: 4, workouts: 3 });
+  });
+
+  it("lists the exercises done most first", () => {
+    expect(exercisesDone(all).map((e) => [e.exerciseId, e.workouts, e.lastAt])).toEqual([
+      ["back_squat", 2, late.startedAt],
+      ["flat_barbell_bench", 1, bench.startedAt],
+    ]);
+    expect(exercisesDone(all, { muscle: "chest" }).map((e) => e.exerciseId)).toEqual(["flat_barbell_bench"]);
+    expect(exercisesDone(all, { since: new Date("2026-12-22T00:00:00") })[0]!.workouts).toBe(1);
+  });
+
+  it("compares one exercise for each muscle, done at least twice", () => {
+    const alsoPress = workout("2026-12-22T18:00:00", "leg_press", [[100, 8]]);
+    const pressAgain = workout("2026-12-24T18:00:00", "leg_press", [[100, 8]]);
+    const since = new Date("2026-12-01T00:00:00");
+    expect(mainLifts([...all, alsoPress, pressAgain], since).map((e) => e.exerciseId)).toEqual(["back_squat"]);
+  });
+
+  it("puts the PRs of one exercise in one workout together", () => {
+    const prs = allPRs(all);
+    expect(prs.length).toBeGreaterThan(1);
+    expect(groupPRs(prs)).toEqual([prs]);
   });
 });

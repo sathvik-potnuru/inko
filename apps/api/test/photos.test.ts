@@ -158,8 +158,22 @@ it("asks once more about a question our rules don't know", async () => {
 });
 
 it.each([
+  ["How are you doing?", "any", "week"],
+  ["कैसा चल रहा है", "week", "week"],
+  ["ఈరోజు ఎలా జరుగుతోంది", "today", "today"],
+])("gives the person's own week for \"%s\"", async (said, period, shown) => {
+  const sent = stub(offTopic, tool({ about: "how_its_going", exercise: "none", muscle: null, period }));
+  const { body } = await command(said);
+  expect(sent).toHaveLength(2);
+  // An action, not a control, so an older app understands it too.
+  expect(body).toMatchObject({ actions: [{ type: "get_summary", period: shown }], question: null });
+  expect(body.control).toBeUndefined();
+});
+
+it.each([
   ["something else", { about: "something_else", exercise: "none", muscle: null, period: "any" }],
   ["a time we can't look up", { about: "last_time", exercise: "back_squat", muscle: null, period: "other" }],
+  ["how last month went", { about: "how_its_going", exercise: "none", muscle: null, period: "last_month" }],
   ["the best of nothing", { about: "best", exercise: "none", muscle: "legs", period: "any" }],
 ])("keeps the first answer for %s", async (_, answer) => {
   stub(offTopic, tool(answer));
@@ -173,5 +187,8 @@ it("doesn't ask twice about ordinary talk", async () => {
   await command("the music is loud");
   expect(sent).toHaveLength(1);
   expect(soundsLikeQuestion("बेंच कब किया था")).toBe(true);
+  // "How's it going", without a question mark, in each language.
+  for (const said of ["how's it going", "कैसा चल रहा है", "ఎలా జరుగుతోంది", "எப்படி போகுது", "ಹೇಗೆ ನಡೀತಿದೆ", "എങ്ങനെ പോകുന്നു", "कसं चाललंय", "কেমন চলছে", "કેવું ચાલે છે", "ਕਿਵੇਂ ਚੱਲ ਰਿਹਾ ਹੈ", "କେମିତି ଚାଲିଛି"])
+    expect(soundsLikeQuestion(said), said).toBe(true);
   expect(soundsLikeQuestion("bench 60 kilo 8 reps")).toBe(false);
 });

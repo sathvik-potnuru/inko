@@ -4,17 +4,19 @@ import { ScrollView, View } from "react-native";
 import { Text } from "../../components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ring } from "../../components/charts";
+import { EquipmentBadge } from "../../components/ExerciseDemo";
 import { PostWorkout } from "../../components/PostWorkout";
 import { Button, Card, Empty, Icon, IconButton, SectionTitle, Stat, usePageStyle } from "../../components/ui";
 import { Cell, Grid, Section } from "../../components/web/Grid";
 import { useDemo } from "../../lib/demoMode";
 import { wordsIn } from "../../lib/greetings";
+import { guideRef } from "../../lib/guideTargets";
 import { useLayout } from "../../lib/layout";
 import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../../lib/exercises";
 import { formatDate, formatDuration, formatNumber, formatSeconds, formatVolume, toDisplayWeight } from "../../lib/format";
 import { goalResult, goalText, hasGoal, resultText, workoutGoals } from "../../lib/goals";
 import { confirm, notify } from "../../lib/platform";
-import { formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
+import { doneSets, formatPR, PR_LABEL, workoutDurationSeconds, workoutPRs, workoutSetCount, workoutVolume } from "../../lib/stats";
 import type { Unit, WorkoutSet } from "../../lib/types";
 import { useStore } from "../../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../../theme";
@@ -51,7 +53,7 @@ export default function WorkoutDetail() {
   const muscles = new Map<string, number>();
   for (const e of workout.exercises) {
     const m = exerciseById(e.exerciseId).muscleGroup;
-    muscles.set(m, (muscles.get(m) ?? 0) + e.sets.length);
+    muscles.set(m, (muscles.get(m) ?? 0) + doneSets(e.sets).length);
   }
   const goals = workoutGoals(workout);
   const totalSets = workoutSetCount(workout);
@@ -86,7 +88,7 @@ export default function WorkoutDetail() {
               </View>
               <View style={[s.stats, { marginTop: space.sm }]}>
                 <Stat label="Sets" value={String(totalSets)} />
-                <Stat label="PRs" value={String(prs.length)} accent={prs.length > 0} />
+                <Stat ref={guideRef("records")} label="PRs" value={String(prs.length)} accent={prs.length > 0} />
               </View>
 
               {goals ? (
@@ -145,7 +147,10 @@ export default function WorkoutDetail() {
             {app ? <SectionTitle>Exercises</SectionTitle> : null}
             {workout.exercises.map((e) => (
               <Card key={e.id} style={app && { marginBottom: space.md }} onPress={() => router.push(`/exercise/${e.exerciseId}`)}>
-                <Text style={[font.heading, { marginBottom: space.sm }]}>{exerciseById(e.exerciseId).name}</Text>
+                <View style={s.exercise}>
+                  <EquipmentBadge exerciseId={e.exerciseId} size={42} />
+                  <Text style={[font.heading, { flex: 1 }]}>{exerciseById(e.exerciseId).name}</Text>
+                </View>
                 {e.notes ? <Text style={[font.small, { marginBottom: 6 }]}>{e.notes}</Text> : null}
                 <View style={s.sets}>
                   {e.sets.map((st) => (
@@ -209,6 +214,7 @@ const s = themedStyles(() => ({
   muscle: { flexDirection: "row", alignItems: "center", gap: space.sm },
   track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.cardRaised, overflow: "hidden" },
   fill: { height: 8, borderRadius: radius.pill },
+  exercise: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md },
   sets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   set: { justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   setText: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },

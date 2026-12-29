@@ -1,33 +1,40 @@
+import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { View } from "react-native";
 import { Text } from "../../components/Text";
 import { Cell, Grid, Section } from "../../components/web/Grid";
-import { HistoryTable, MuscleBars, PrList, VolumeBars } from "../../components/ProgressParts";
+import { HistoryHead, HistoryRow, LiftList, MuscleBars, prCounts, PrList, TrainingCalendar, VolumeBars } from "../../components/ProgressParts";
 import { DayCards, HowAmIDoing } from "../../components/DayCards";
-import { MonthCalendar } from "../../components/MonthCalendar";
-import { Empty, Screen, Stat } from "../../components/ui";
+import { Button, Empty, Screen, Stat } from "../../components/ui";
 import { WorkoutCard } from "../../components/WorkoutCard";
 import { formatDuration } from "../../lib/format";
 import { useLayout } from "../../lib/layout";
-import { allPRs, setsPerMuscle, trainedDays, workoutDurationSeconds, weekStreak } from "../../lib/stats";
+import { allPRs, daysBefore, mainLifts, setsPerMuscle, trainedDays, TREND_DAYS, workoutDurationSeconds, weekStreak } from "../../lib/stats";
 import { useStore } from "../../store";
 import { font, space, themedStyles } from "../../theme";
 
+/** Past workouts shown here. The rest are one tap away, so the page stays short after a year of training. */
+const RECENT = 3;
+
 export default function Progress() {
+  const router = useRouter();
   const layout = useLayout();
   const app = layout === "app";
+  const table = layout === "medium" || layout === "wide";
   const workouts = useStore((s) => s.workouts);
   const streak = weekStreak(workouts, useStore((s) => s.profile.weeklyGoal));
 
   const data = useMemo(() => {
-    const monthStart = new Date();
-    monthStart.setDate(monthStart.getDate() - 30);
+    const monthStart = daysBefore(30);
     const prs = allPRs(workouts);
     return {
       trained: trainedDays(workouts),
       muscles: setsPerMuscle(workouts, monthStart),
       prs,
+      prCounts: prCounts(prs),
       prsThisMonth: prs.filter((p) => new Date(p.at) >= monthStart).length,
+      workoutsThisMonth: workouts.filter((w) => new Date(w.startedAt) >= monthStart).length,
+      lifts: mainLifts(workouts, daysBefore(TREND_DAYS)),
       avgDuration: workouts.length ? workouts.reduce((t, w) => t + workoutDurationSeconds(w), 0) / workouts.length : 0,
     };
   }, [workouts]);
@@ -35,7 +42,12 @@ export default function Progress() {
   if (workouts.length === 0) {
     return (
       <Screen title="Progress">
-        <Empty icon="stats-chart-outline" title="Your progress shows up here" body="Finish a workout to see your calendar, volume, PRs and history." />
+        <Empty
+          icon="stats-chart-outline"
+          title="Your progress shows up here"
+          body="Finish a workout to see your calendar, volume, PRs and history."
+          action={<Button label="Go to Train" variant="primary" style={{ marginTop: space.sm }} onPress={() => router.dismissTo("/train")} />}
+        />
         <Grid>
           <DayCards />
         </Grid>
@@ -43,6 +55,7 @@ export default function Progress() {
     );
   }
 
+  const recent = workouts.slice(0, RECENT);
   return (
     <Screen title="Progress">
       <Grid>
@@ -50,45 +63,64 @@ export default function Progress() {
           <HowAmIDoing />
         </Cell>
         <Cell wide={6}>
-          <View style={s.stats}>
-            <Stat label="Workouts" value={String(workouts.length)} />
-            <Stat label="PRs, last 30 days" value={String(data.prsThisMonth)} accent />
+          <View style={[s.stats, app && { marginTop: space.sm }]}>
+            <Stat label="All workouts" value={String(workouts.length)} onPress={() => router.push("/history")} />
+            <Stat label="PRs, last 30 days" value={String(data.prsThisMonth)} accent onPress={() => router.push("/records")} />
           </View>
         </Cell>
         <Cell wide={6}>
           <View style={[s.stats, app && { marginTop: space.sm }]}>
+            <Stat label="Workouts, last 30 days" value={String(data.workoutsThisMonth)} />
             <Stat label="Average time" value={formatDuration(data.avgDuration)} />
-            <Stat label="Training days" value={String(data.trained.size)} />
           </View>
         </Cell>
 
-        <Cell wide={8}>
+        <Cell wide={8} medium={6}>
           <Section title="Volume per week">
             <VolumeBars height={app ? undefined : 230} />
           </Section>
         </Cell>
         <Cell wide={4} medium={6}>
           <Section title="Calendar" right={<Text style={font.small}>{streak}-week streak</Text>}>
-            <MonthCalendar trained={data.trained} />
-          </Section>
-        </Cell>
-        <DayCards />
-        <Cell wide={6} medium={6}>
-          <Section title="Sets per muscle, last 30 days" style={{ gap: app ? space.sm : space.lg }}>
-            <MuscleBars sets={data.muscles} />
-          </Section>
-        </Cell>
-        <Cell wide={6}>
-          <Section title="Recent PRs" style={{ gap: space.md }}>
-            <PrList prs={data.prs} />
+            <TrainingCalendar trained={data.trained} />
           </Section>
         </Cell>
 
         <Cell wide={12}>
-          <Section title="History" bare>
-            {layout === "medium" || layout === "wide" ? <HistoryTable /> : workouts.map((w) => <WorkoutCard key={w.id} workout={w} />)}
+          <Section
+            title="Past workouts"
+            bare
+            right={workouts.length > RECENT ? <Button small variant="ghost" label={`See all ${workouts.length}`} onPress={() => router.push("/history")} /> : undefined}
+          >
+            {table ? (
+              <View role="table">
+                <HistoryHead />
+                {recent.map((w) => (
+                  <HistoryRow key={w.id} workout={w} prs={data.prCounts.get(w.id) ?? 0} />
+                ))}
+              </View>
+            ) : (
+              recent.map((w) => <WorkoutCard key={w.id} workout={w} />)
+            )}
           </Section>
         </Cell>
+
+        <Cell wide={6} medium={6}>
+          <Section title="Sets per muscle, last 30 days">
+            <MuscleBars sets={data.muscles} />
+          </Section>
+        </Cell>
+        <Cell wide={6} medium={6}>
+          <Section title="Your main lifts, last 2 months">
+            {data.lifts.length ? <LiftList lifts={data.lifts} /> : <Text style={font.small}>Do an exercise in two workouts to see if it's going up.</Text>}
+          </Section>
+        </Cell>
+        <Cell wide={12}>
+          <Section title="Recent PRs" right={data.prs.length ? <Button small variant="ghost" label="See all" onPress={() => router.push("/records")} /> : undefined}>
+            <PrList prs={data.prs} />
+          </Section>
+        </Cell>
+        <DayCards />
       </Grid>
     </Screen>
   );

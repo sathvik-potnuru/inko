@@ -15,6 +15,15 @@ Calm, dark, big numbers. If something isn't needed for the next set, it's one ta
 
 All colours come from `src/theme.ts`. No hex codes in screens.
 
+The table is Inko's own theme, the default. People can choose others (`src/lib/themes.ts`),
+so name a colour by its job and never count on it being ivory or black:
+
+- Words on the accent use `onAccent`, and words on green use `onSuccess`. On any other colour, use `inkOn(colour)`.
+- A new colour in `Colors` needs a value for both of Inko's themes and a rule in `buildTheme`.
+- Look at a new screen in Inko dark, Gruvbox dark and Nord light.
+- People can also change the font and its size. Give text room to grow by 20%, and check a new
+  screen on a phone with Poppins, Bold and Largest: that's the widest it gets.
+
 | Role | Dark | Light | Use |
 |---|---|---|---|
 | Background | black | white | Every screen |
@@ -23,7 +32,7 @@ All colours come from `src/theme.ts`. No hex codes in screens.
 | Careful | amber | brown | Injuries, below the goal |
 | Muscle colours | | | Only in charts and thin bars |
 
-Black and ivory lead. Green is a small signal: if a screen looks green, it's wrong.
+In Inko's own theme, black and ivory lead. Green is a small signal: if a screen looks green, it's wrong.
 Colour never carries meaning alone: add a tick, a sign or a word.
 
 ## Layout

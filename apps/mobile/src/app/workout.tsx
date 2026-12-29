@@ -22,6 +22,7 @@ import { exerciseById, exerciseKind, MUSCLE_LABEL } from "../lib/exercises";
 import { suggestedNumbers } from "../lib/nextSet";
 import { formatClock, formatNumber, formatRest, formatSeconds, formatVolume, toDisplayWeight } from "../lib/format";
 import { showDialog } from "../components/Dialog";
+import { guideRef } from "../lib/guideTargets";
 import { useLayout } from "../lib/layout";
 import { MOVES } from "../lib/moves";
 import { buzz, confirm, useNow } from "../lib/platform";
@@ -202,7 +203,9 @@ export default function WorkoutScreen() {
           <Text style={s.clock}>{`${formatClock((now - new Date(active.startedAt).getTime()) / 1000)} · ${formatVolume(workoutVolume(active), unit)}`}</Text>
         </View>
         <View style={[s.topSide, { alignItems: "flex-end" }]}>
-          <Button label="Finish" variant="primary" small onPress={finish} />
+          <View ref={guideRef("finish")} collapsable={false}>
+            <Button label="Finish" variant="primary" small onPress={finish} />
+          </View>
         </View>
       </View>
 

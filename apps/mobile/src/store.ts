@@ -16,6 +16,8 @@ import type { Lang } from "./lib/signInText";
 import { readyExercises, type Plan } from "./lib/plan";
 import { previousSets } from "./lib/stats";
 import type { DayLog, PlannedSet, Post, Profile, Routine, SetGoal, SetType, SyncOp, Workout, WorkoutExercise, WorkoutSet } from "./lib/types";
+import { INKO_LETTERING, type Lettering } from "./lib/lettering";
+import { INKO_LOOKS, type Looks } from "./lib/themes";
 import type { ThemeChoice } from "./theme";
 
 export interface RestTimer {
@@ -37,6 +39,10 @@ interface Data {
   syncQueue: SyncOp[];
   /** Light, dark or auto. Belongs to this phone, so it isn't synced. */
   theme: ThemeChoice;
+  /** The colours chosen for light and for dark. Belongs to this phone too. */
+  looks: Looks;
+  /** The font, font style and font size. Belongs to this phone too. */
+  lettering: Lettering;
   /** Chosen on the sign-in pages. Null until then. Belongs to this phone, like the theme. */
   language: Lang | null;
   /** Workouts open already listening. Belongs to this phone. */
@@ -152,6 +158,8 @@ export const INITIAL: Data = {
   routineDraft: null,
   syncQueue: [],
   theme: "auto",
+  looks: INKO_LOOKS,
+  lettering: INKO_LETTERING,
   language: null,
   handsFree: false,
   accountEmail: null,

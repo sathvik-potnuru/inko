@@ -11,10 +11,12 @@ import { clean } from "../lib/dayLog";
 import { isDemo } from "../lib/demoMode";
 import { parseCustomExercises } from "../lib/exercises";
 import { parseInjuries } from "../lib/injuries";
+import { parseLettering } from "../lib/lettering";
 import { sweepPhotos } from "../lib/photos";
 import { parsePlan } from "../lib/plan";
 import { isLang } from "../lib/signInText";
 import { sampleRoutines, samplesWithShortRest } from "../lib/sampleRoutines";
+import { parseLooks } from "../lib/themes";
 import type { DayLog, Post, Routine, Workout } from "../lib/types";
 import { INITIAL, useStore, type Store, type StoreData } from "../store";
 import * as repo from "./repo";
@@ -112,6 +114,8 @@ function persistChanges(db: repo.Db): () => void {
     if (s.plan !== prev.plan) write(db, (d) => repo.saveState(d, "plan", s.plan ? JSON.stringify(s.plan) : null));
     if (s.planDraft !== prev.planDraft) write(db, (d) => repo.saveState(d, "plan_draft", s.planDraft ? JSON.stringify(s.planDraft) : null));
     if (s.theme !== prev.theme) write(db, (d) => repo.saveState(d, "theme", s.theme));
+    if (s.looks !== prev.looks) write(db, (d) => repo.saveState(d, "looks", JSON.stringify(s.looks)));
+    if (s.lettering !== prev.lettering) write(db, (d) => repo.saveState(d, "lettering", JSON.stringify(s.lettering)));
     if (s.language !== prev.language) write(db, (d) => repo.saveState(d, "language", s.language));
     if (s.handsFree !== prev.handsFree) write(db, (d) => repo.saveState(d, "hands_free", s.handsFree ? "1" : null));
     if (s.speakReplies !== prev.speakReplies) write(db, (d) => repo.saveState(d, "speak_replies", s.speakReplies ? "on" : "off"));
@@ -178,6 +182,8 @@ async function loadStore(db: repo.Db) {
     injuries: parseInjuries(data.state.injuries),
     customExercises: parseCustomExercises(data.state.custom_exercises),
     theme: data.state.theme === "light" || data.state.theme === "dark" ? data.state.theme : "auto",
+    looks: parseLooks(data.state.looks),
+    lettering: parseLettering(data.state.lettering),
     language: isLang(data.state.language) ? data.state.language : null,
     handsFree: data.state.hands_free === "1",
     speakReplies: data.state.speak_replies !== "off",
