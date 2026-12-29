@@ -11,10 +11,11 @@ import { useStore } from "../store";
 import { resetDemo } from "./demo";
 import { hideTips, useDemo } from "./demoMode";
 import type { PlayStep } from "./phoneBridge";
+import { REPS as STORY_REPS } from "./scrollStory";
 
 const WEIGHT = 65;
 /** Reps of the first set at each step. Null while it isn't done yet. */
-const REPS: Record<Exclude<PlayStep, "home">, number | null> = { start: null, set: 8, fix: 10, finish: 10, progress: 10 };
+const REPS: Record<Exclude<PlayStep, "home">, number | null> = { start: null, set: STORY_REPS.first, fix: STORY_REPS.fixed, finish: STORY_REPS.fixed, progress: STORY_REPS.fixed };
 
 /** A new Push 1 with its first set done, or not yet. */
 function workoutWith(reps: number | null): void {
@@ -23,7 +24,11 @@ function workoutWith(reps: number | null): void {
   startWorkout(routines.find((r) => r.name === "Push 1")?.id);
   const bench = useStore.getState().active?.exercises[0];
   const first = bench?.sets[0];
-  if (!bench || !first || reps === null) return;
+  if (!bench || !first) return;
+  // Push 1 plans 8 reps, but the story does fewer so the scroll is short. Its goal must match,
+  // or the set the story calls done would show as a missed goal.
+  useStore.getState().setGoal(bench.id, first.id, { ...(first.goal ?? { seconds: null }), weightKg: WEIGHT, reps: STORY_REPS.first });
+  if (reps === null) return;
   useStore.getState().updateSet(bench.id, first.id, { weightKg: WEIGHT, reps });
   useStore.getState().toggleSetDone(bench.id, first.id);
 }

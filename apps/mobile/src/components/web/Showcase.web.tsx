@@ -224,9 +224,9 @@ interface Saying {
 /** Sentences Inko is tested with, in the order a workout would go. The Hindi and Telugu ones come from the guide. */
 const SAYINGS: Saying[] = [
   { said: "Bench saath kilo, aath reps", lang: "hi-Latn", script: "latin", kg: "60", reps: "8", note: "Set 1" },
-  { said: guideSays("set", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "8", note: "Set 2" },
-  { said: guideSays("set", "te"), lang: "te", script: "telugu", kg: "65", reps: "8", note: "Set 3" },
-  { said: guideSays("fix", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "10", note: "Set 3 changed" },
+  { said: guideSays("set", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "5", note: "Set 2" },
+  { said: guideSays("set", "te"), lang: "te", script: "telugu", kg: "65", reps: "5", note: "Set 3" },
+  { said: guideSays("fix", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "7", note: "Set 3 changed" },
 ];
 const WORD_MS = 170;
 const ROW_AFTER_MS = 260;

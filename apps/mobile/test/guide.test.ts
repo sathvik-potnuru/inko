@@ -100,8 +100,8 @@ describe("asking how it's going", () => {
 
 describe("what a tip says", () => {
   it("answers the mic", () => {
-    expect(tipFor("set", at())).toMatchObject({ target: "mic", say: "Bench 65 kilo, 8 reps", other: "touch" });
-    expect(tipFor("set", at({ mic: "listening" }))).toMatchObject({ target: "mic", say: "Bench 65 kilo, 8 reps" });
+    expect(tipFor("set", at())).toMatchObject({ target: "mic", say: "Bench 65 kilo, 5 reps", other: "touch" });
+    expect(tipFor("set", at({ mic: "listening" }))).toMatchObject({ target: "mic", say: "Bench 65 kilo, 5 reps" });
     expect(tipFor("set", at({ mic: "thinking" })).say).toBeUndefined();
     expect(tipFor("set", at({ lang: "te" })).say).toContain("బెంచ్");
     expect(tipFor("set", at({ lang: "ta" })).say).toContain("Bench");

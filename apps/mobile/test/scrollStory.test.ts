@@ -2,8 +2,8 @@
 import { expect, it } from "vitest";
 import { CHAPTERS, lifterAt, passing, pinned, REPS } from "../src/lib/scrollStory";
 
-it("counts eight reps while the first chapter scrolls, and ten after the third", () => {
-  expect([0, 0.13, 0.5, 0.999, 1, 1.9].map((s) => lifterAt(s).reps)).toEqual([0, 1, 4, 7, 8, 8]);
+it("counts five reps while the first chapter scrolls, and seven after the third", () => {
+  expect([0, 0.2, 0.5, 0.999, 1, 1.9].map((s) => lifterAt(s).reps)).toEqual([0, 1, 2, 4, 5, 5]);
   expect(lifterAt(2.05).reps).toBe(REPS.first);
   expect(lifterAt(2.7).reps).toBe(REPS.fixed);
   expect(lifterAt(3.5).reps).toBeNull();

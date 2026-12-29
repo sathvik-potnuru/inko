@@ -32,8 +32,8 @@ export const passing = ({ top, height }: Place, view: number): number => ramp(vi
 /** The chapters beside the phone, in order. Each is also a step the phone plays. */
 export const CHAPTERS = ["start", "set", "fix", "finish", "progress"] as const satisfies readonly PlayStep[];
 
-/** The set in the story: 8 reps are lifted, then two more turn it into 10. */
-export const REPS = { first: 8, fixed: 10 } as const;
+/** The set in the story: 5 reps are lifted, then two more turn it into 7. Few, so the scroll is short. */
+export const REPS = { first: 5, fixed: 7 } as const;
 
 export interface Lifter {
   hip: Point;

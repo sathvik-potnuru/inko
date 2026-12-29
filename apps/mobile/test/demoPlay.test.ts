@@ -36,7 +36,7 @@ function check(step: PlayStep, page: string): void {
   } else {
     expect(page).toBe("/workout");
     expect(workouts).toHaveLength(before);
-    expect(firstSet()).toEqual(step === "start" ? { done: false } : { done: true, kg: 65, reps: step === "set" ? 8 : 10 });
+    expect(firstSet()).toEqual(step === "start" ? { done: false } : { done: true, kg: 65, reps: step === "set" ? 5 : 7 });
   }
   expect([showing, praise]).toEqual(step === "start" ? ["set", false] : [step, true]);
 }
