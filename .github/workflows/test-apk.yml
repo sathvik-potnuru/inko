@@ -72,6 +72,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
+          cache-dependency-path: package-lock.json
           # The version React Native's build tools ask for.
           java-version: 17
           cache: gradle
