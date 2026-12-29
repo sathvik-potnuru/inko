@@ -43,7 +43,7 @@ const Nested = createContext(false);
 export function Text({ style, font, brand, steady, ...rest }: TextProps & { font?: FontId; brand?: boolean; steady?: boolean }) {
   const nested = useContext(Nested);
   const flat = StyleSheet.flatten(style) ?? {};
-  if (brand) return <RNText {...rest} style={[flat, face("noto", weightFor(flat.fontWeight, "normal")), unmeasured(flat)]} />;
+  if (brand) return <RNText {...rest} style={[flat, face("geist", weightFor(flat.fontWeight, "normal")), unmeasured(flat)]} />;
   const words = wordsIn(rest.children);
   const own = flat.fontWeight != null || !nested || fontOf(words, "inter") !== "inter";
   const text = <RNText {...rest} style={[flat, !steady && sizes(flat, nested ? undefined : 14), own && faceFor(flat.fontWeight, words, font), unmeasured(flat)]} />;

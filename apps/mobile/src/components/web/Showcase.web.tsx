@@ -7,16 +7,15 @@
  * only exists in browsers. Every colour still comes from `theme.ts`.
  */
 import { AnekDevanagari_800ExtraBold } from "@expo-google-fonts/anek-devanagari";
-import { AnekLatin_600SemiBold, AnekLatin_800ExtraBold } from "@expo-google-fonts/anek-latin";
 import { AnekTelugu_800ExtraBold } from "@expo-google-fonts/anek-telugu";
-import { NotoSans_400Regular, NotoSans_600SemiBold } from "@expo-google-fonts/noto-sans";
+import { Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold } from "@expo-google-fonts/geist";
 import { useFonts } from "expo-font";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { communityFeed } from "../../lib/community";
 import { GREETINGS } from "../../lib/greetings";
 import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
-import { readFromPhone, type ToPhone } from "../../lib/phoneBridge";
+import { readFromPhone, readToPhone, type ToPhone } from "../../lib/phoneBridge";
 import { sampleGym } from "../../lib/sampleGym";
 import { estimatedMax, exerciseHistory } from "../../lib/stats";
 import { useStore } from "../../store";
@@ -31,12 +30,12 @@ const shown = {
   "--text": darkColors.text,
   "--muted": darkColors.textMuted,
   "--faint": darkColors.textFaint,
-  "--ivory": darkColors.accent,
-  "--ivory-soft": darkColors.accentSoft,
-  "--on-ivory": darkColors.onAccent,
-  "--mint": darkColors.success,
+  "--accent": darkColors.accent,
+  "--accent-soft": darkColors.accentSoft,
+  "--on-accent": darkColors.onAccent,
+  "--done": darkColors.success,
   "--red": darkColors.danger,
-  "--bronze": darkColors.chartPast,
+  "--quiet": darkColors.chartPast,
 } as CSSProperties;
 
 /** The phone is drawn at this size, then made smaller to fit the window. */
@@ -45,6 +44,8 @@ const BEZEL = 12;
 const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
 /** Room for the words and buttons under the phone, and the bar at the top. */
 const BELOW_PHONE = 150;
+/** The Guide / Try it myself switch above the phone. */
+const ABOVE_PHONE = 48;
 const TOP_BAR = 64;
 
 /** From this width the phone sits beside the words. Below it, "Try the demo" opens it full screen. */
@@ -53,13 +54,15 @@ const SIDE_BY_SIDE = "(min-width: 960px)";
 // ---------------------------------------------------------------------------------------------
 
 export function Showcase() {
-  useFonts({ AnekLatin_600SemiBold, AnekLatin_800ExtraBold, AnekDevanagari_800ExtraBold, AnekTelugu_800ExtraBold, NotoSans_400Regular, NotoSans_600SemiBold });
+  useFonts({ Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold, AnekDevanagari_800ExtraBold, AnekTelugu_800ExtraBold });
   const router = useRouter();
   const started = useStore((st) => st.profile.name.length > 0);
   const wide = useMedia(SIDE_BY_SIDE);
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const phone = usePhone();
   const scroller = useRef<HTMLDivElement>(null);
+
+  useFollow(phone, wide);
 
   const startLabel = started ? "Open Inko" : "Start training";
   const start = () => router.push(started ? "/" : "/welcome");
@@ -90,13 +93,16 @@ export function Showcase() {
 
       <div className={styles.split}>
         <main className={styles.story}>
-          <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onGuide={() => phone.send({ from: "inko-showcase", action: "guide" })} />
+          <div data-follow={follow({ from: "inko-showcase", action: "open", page: "/" })}>
+            <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onGuide={() => phone.send({ from: "inko-showcase", action: "guide" })} />
+          </div>
 
           <div id="features" className={styles.features}>
             <Feature
               title="It follows your workout"
               lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough."
               action={wide ? { label: "Start Push 1 on the phone", ask: { from: "inko-showcase", action: "workout" } } : null}
+              follow={{ from: "inko-showcase", action: "workout" }}
               send={phone.send}
             >
               <Talk />
@@ -105,9 +111,10 @@ export function Showcase() {
             <Feature
               title="Checked before it's saved"
               lead="Speech models slip on numbers. Inko places each number by the word beside it, and Sarvam Prism scores the whole set against what you said. If it doesn't fit, Inko asks you to say it again instead of guessing."
+              follow={{ from: "inko-showcase", action: "workout" }}
               send={phone.send}
             >
-              <Checked />
+              <Checked still={still} />
             </Feature>
 
             <Feature title="Answers in your language" lead="Turn on spoken replies and Inko confirms every set out loud, in a male or female voice, in any of these." send={phone.send}>
@@ -117,6 +124,7 @@ export function Showcase() {
             <Feature
               title="Hands-free between sets"
               lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
+              follow={{ from: "inko-showcase", action: "workout" }}
               send={phone.send}
             >
               <HandsFree still={still} />
@@ -126,6 +134,7 @@ export function Showcase() {
               title="Progress you can read"
               lead="Records, estimated max, weekly volume, a calendar with your streak, and what to lift next time. All of it comes from the sets you logged."
               action={wide ? { label: "Open Progress on the phone", ask: { from: "inko-showcase", action: "open", page: "/progress" } } : null}
+              follow={{ from: "inko-showcase", action: "open", page: "/progress" }}
               send={phone.send}
             >
               <BenchChart />
@@ -135,6 +144,7 @@ export function Showcase() {
               title="Train with your people"
               lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
               action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
+              follow={{ from: "inko-showcase", action: "open", page: "/community" }}
               send={phone.send}
             >
               <SpaceBoard still={still} />
@@ -328,10 +338,13 @@ interface PhoneAction {
   ask: ToPhone;
 }
 
-function Feature({ title, lead, action, send, children }: { title: string; lead: string; action?: PhoneAction | null; send: (ask: ToPhone) => void; children?: ReactNode }) {
+/**
+ * @param follow the screen the phone shows while this part of the page is in the middle of the window
+ */
+function Feature({ title, lead, action, follow: screen, send, children }: { title: string; lead: string; action?: PhoneAction | null; follow?: ToPhone; send: (ask: ToPhone) => void; children?: ReactNode }) {
   const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
-    <section className={styles.feature} aria-labelledby={id}>
+    <section className={styles.feature} aria-labelledby={id} data-follow={screen ? follow(screen) : undefined}>
       <h2 id={id} className={styles.featureTitle}>
         {title}
       </h2>
@@ -389,16 +402,26 @@ function EditMark() {
   );
 }
 
-function Checked() {
+function Checked({ still }: { still: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inView = useInView(box);
+  const [caught, setCaught] = useState(still);
+  useEffect(() => {
+    if (inView) setCaught(true);
+  }, [inView]);
   return (
-    <div className={styles.check}>
+    <div ref={box} className={styles.check} data-caught={caught ? "yes" : "no"}>
       <p className={styles.talkSaid}>“15 kilo, 35 reps”</p>
       <p className={styles.checkWrong}>
         <span className={styles.cross} aria-hidden="true">
           ×
         </span>
         <span>
-          Read as <s>35 kg × 15 reps</s>
+          Read as{" "}
+          <s className={styles.strike}>
+            <span>35 kg × 15 reps</span>
+          </s>
+          <span className={styles.caught}>Prism: doesn't match what you said</span>
         </span>
       </p>
       <p className={styles.checkNote}>Both numbers were said, so a simple check would pass it. This one doesn't match your words, so Inko asks again and saves nothing.</p>
@@ -739,31 +762,86 @@ interface Phone {
   frame: RefObject<HTMLIFrameElement | null>;
   /** Whether the app in the phone has started and can be asked things. */
   ready: boolean;
+  /** Whether a tip of the guide is showing: Guide mode. */
+  tips: boolean;
+  /** The phone's page, and when it was last touched. Refs, so following reads them without starting again. */
+  path: RefObject<string>;
+  touchedAt: RefObject<number>;
   send: (ask: ToPhone) => void;
 }
 
 function usePhone(): Phone {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<{ path: string; tips: boolean } | null>(null);
+  const touchedAt = useRef(0);
+  const path = useRef("/");
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       const said = readFromPhone(e.data);
-      if (said) setReady(true);
+      if (said?.event === "touch") touchedAt.current = Date.now();
+      else if (said) {
+        path.current = said.path;
+        setState({ path: said.path, tips: said.tips });
+      }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
   const send = (ask: ToPhone) => frame.current?.contentWindow?.postMessage(ask, window.location.origin);
-  return { frame, ready, send };
+  return { frame, ready: state !== null, tips: state?.tips ?? true, path, touchedAt, send };
+}
+
+/** A screen for the phone, written into the page so the part of the page that wants it carries it. */
+const follow = (screen: ToPhone): string => JSON.stringify(screen);
+
+/** After someone touches the phone, the page leaves it alone for this long. */
+const HANDS_OFF_MS = 15_000;
+
+/**
+ * The phone follows the page: as each part reaches the middle of the window, the
+ * phone opens its screen. Someone using the phone takes over, and the page waits
+ * until they've left it alone for a while.
+ */
+function useFollow(phone: Phone, wide: boolean) {
+  const latest = useRef(phone);
+  latest.current = phone;
+  useEffect(() => {
+    if (!wide) return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        const { ready, path, touchedAt, send } = latest.current;
+        const entry = entries.find((e) => e.isIntersecting);
+        if (!entry || !ready || Date.now() - touchedAt.current < HANDS_OFF_MS) return;
+        const screen = readToPhone(JSON.parse((entry.target as HTMLElement).dataset.follow ?? "null"));
+        if (!screen) return;
+        const there = screen.action === "open" ? path.current === screen.page : screen.action === "workout" ? path.current === "/workout" : false;
+        if (!there) send(screen);
+      },
+      // A thin line across the middle of the window.
+      { rootMargin: "-48% 0px -48% 0px" },
+    );
+    document.querySelectorAll<HTMLElement>("[data-follow]").forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [wide]);
 }
 
 function Stage({ phone }: { phone: Phone }) {
   const scale = usePhoneScale();
   return (
     <aside className={styles.stage} aria-label="Try Inko on this phone">
+      <div className={styles.modeRow} style={{ width: FRAME.width * scale }}>
+        <div className={styles.modes} role="group" aria-label="How to use the phone">
+          <button type="button" className={styles.mode} aria-pressed={phone.tips} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "tips", on: true })}>
+            Guide
+          </button>
+          <button type="button" className={styles.mode} aria-pressed={!phone.tips} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "tips", on: false })}>
+            Try it myself
+          </button>
+        </div>
+      </div>
       <div className={styles.phoneBox} style={{ width: FRAME.width * scale, height: FRAME.height * scale }}>
         <div className={styles.phone} style={{ width: FRAME.width, height: FRAME.height, padding: BEZEL, transform: `scale(${scale})` }}>
           <iframe
@@ -784,7 +862,7 @@ function Stage({ phone }: { phone: Phone }) {
       </div>
 
       <div className={styles.controls}>
-        <p className={styles.stageNote}>This is the real app with a made-up gym. Tap around, or tap the mic and say a set. Nothing here is saved.</p>
+        <p className={styles.stageNote}>The real app with a made-up gym. It follows the page as you scroll; tap it to take over. Nothing here is saved.</p>
         <div className={styles.stageActions}>
           <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "guide" })}>
             What to try
@@ -800,7 +878,7 @@ function Stage({ phone }: { phone: Phone }) {
 
 /** How much smaller the phone must be to fit the window's height. */
 function usePhoneScale(): number {
-  const fit = () => Math.min(1, Math.max(0.6, (window.innerHeight - TOP_BAR - BELOW_PHONE - 32) / FRAME.height));
+  const fit = () => Math.min(1, Math.max(0.6, (window.innerHeight - TOP_BAR - ABOVE_PHONE - BELOW_PHONE - 32) / FRAME.height));
   const [scale, setScale] = useState(fit);
   useEffect(() => {
     const onResize = () => setScale(fit());
