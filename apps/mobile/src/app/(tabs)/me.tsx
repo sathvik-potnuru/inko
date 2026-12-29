@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
 import { recapWhenText } from "../../components/RecapParts";
 import { ReminderCard } from "../../components/ReminderCard";
+import { SectionMenu, useSections } from "../../components/SectionMenu";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
 import { formatRest } from "../../lib/format";
@@ -28,8 +29,14 @@ import { colors, font, isDark, plate, radius, space, themedStyles, type ThemeCho
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
 
-/** The tall cards first and the short ones in the gaps, which keeps the columns even enough to fit a laptop. */
-const WIDE_ORDER = ["profile", "injuries", "account", "data", "voice", "check", "goal", "rest", "theme", "language", "units", "picture"];
+/** One topic at a time: which cards belong together, in reading order. A section without cards isn't shown. */
+const SECTIONS = [
+  { id: "you", title: "You", cards: ["profile", "goal", "recap", "greeter"] },
+  { id: "training", title: "Training", cards: ["rest", "units", "injuries", "picture", "reminders"] },
+  { id: "voice", title: "Voice", cards: ["voice", "check"] },
+  { id: "display", title: "Display", cards: ["theme", "language"] },
+  { id: "account", title: "Account", cards: ["account", "data"] },
+];
 
 const THEMES: { id: ThemeChoice; label: string; icon: "contrast" | "sunny" | "moon" }[] = [
   { id: "auto", label: "Auto", icon: "contrast" },
@@ -71,11 +78,7 @@ function syncText(status: SyncStatus, waiting: number): string {
 export default function Me() {
   const layout = useLayout();
   const app = layout === "app";
-  const wide = layout === "wide";
-  /** On a laptop every card should fit without scrolling, so the pictures give way first. */
-  const { width: windowWidth, height } = useWindowDimensions();
-  // Three columns, on narrower windows, need more height than four.
-  const short = wide && height < (windowWidth < 1310 ? 1000 : 850);
+  const roomy = layout === "wide" || layout === "medium";
   const workouts = useStore((st) => st.workouts);
   const profile = useStore((s) => s.profile);
   const injuries = useStore((s) => s.injuries);
@@ -157,7 +160,7 @@ export default function Me() {
       id: "profile",
       wideOnPhone: true,
       picture: {
-        height: short ? 120 : 170,
+        height: 170,
         draw: (w, h) => <WeekBar done={days} goal={profile.weeklyGoal} width={w} height={h} />,
       },
       view: (
@@ -193,7 +196,7 @@ export default function Me() {
       view: (
         <PinCard icon="trophy-outline" title="Weekly goal">
           <Stepper
-            inRow={wide}
+            inRow={roomy}
             value={String(profile.weeklyGoal)}
             unit="days a week"
             less={{ label: "Fewer days", onPress: () => updateProfile({ weeklyGoal: Math.max(1, profile.weeklyGoal - 1) }) }}
@@ -234,6 +237,7 @@ export default function Me() {
     },
     {
       id: "recap",
+      wideOnPhone: true,
       view: (
         <PinCard icon="film-outline" title="Your story">
           <Text style={font.small}>{recapWhenText(recap)}</Text>
@@ -244,7 +248,7 @@ export default function Me() {
         </PinCard>
       ),
     },
-    !short && { id: "picture", tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
+    { id: "picture", wideOnPhone: true, tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
     voiceAvailable && {
       id: "voice",
       view: (
@@ -266,7 +270,7 @@ export default function Me() {
       view: (
         <PinCard icon="timer-outline" title="Rest between sets">
           <Stepper
-            inRow={wide}
+            inRow={roomy}
             value={formatRest(profile.defaultRestSeconds)}
             unit="for new exercises"
             less={{ label: "Less rest", onPress: () => moveRest(-1), disabled: restAt === 0 }}
@@ -379,13 +383,23 @@ export default function Me() {
   ];
 
   const pins = all.filter((p) => p !== false);
-  if (wide) pins.sort((a, b) => WIDE_ORDER.indexOf(a.id) - WIDE_ORDER.indexOf(b.id));
+  /** On a phone the story takes a whole row, so the two small cards go first and fill theirs. */
+  const inOrder = (cards: string[]) => (roomy || !cards.includes("recap") ? cards : ["profile", "goal", "greeter", "recap"]);
+  const sections = SECTIONS.map(({ cards, ...section }) => ({ ...section, pins: inOrder(cards).flatMap((id) => pins.find((p) => p.id === id) ?? []) })).filter((x) => x.pins.length);
+  const { scroller, at, place, onScrollTo, go } = useSections(sections.map((x) => x.id));
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen title="Me" wholeWidth>
-        <PinBoard pins={pins} />
-        {wide ? null : <Text style={[font.tiny, { textAlign: "center", marginTop: space.lg }]}>Inko prototype</Text>}
+      <Screen title="Me" scrollRef={scroller} onScrollTo={onScrollTo} pinned={<SectionMenu items={sections} at={at} onGo={go} />}>
+        {sections.map((x) => (
+          <View key={x.id} onLayout={(e) => place(x.id, e.nativeEvent.layout.y)} style={s.section}>
+            <Text style={font.section} accessibilityRole="header">
+              {x.title}
+            </Text>
+            <PinBoard scrolls most={2} pins={x.pins} />
+          </View>
+        ))}
+        <Text style={[font.tiny, { textAlign: "center", marginTop: space.xxl }]}>Inko prototype</Text>
       </Screen>
       {choosing ? <LanguageList automatic onClose={() => setChoosing(false)} /> : null}
     </View>
@@ -427,6 +441,7 @@ function Stepper({ value, unit, less, more, inRow }: { inRow: boolean; value: st
 }
 
 const s = themedStyles(() => ({
+  section: { paddingTop: space.xxl, paddingBottom: space.lg, gap: space.lg },
   input: {
     backgroundColor: colors.cardRaised,
     color: colors.text,

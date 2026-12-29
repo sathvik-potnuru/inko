@@ -1,5 +1,5 @@
 /** Small building blocks shared by every screen. */
-import { useRef, type ReactNode, type Ref } from "react";
+import { useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { Pressable, ScrollView, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { drawIcon, type IconName } from "./icons";
 import { CountUp } from "./CountUp";
@@ -32,6 +32,8 @@ export function Screen({
   wholeWidth,
   startAt = 0,
   onScrollTo,
+  pinned,
+  scrollRef,
 }: {
   children: ReactNode;
   title?: string;
@@ -44,9 +46,14 @@ export function Screen({
   wholeWidth?: boolean;
   /** Opens scrolled this far down, for a page that was just drawn again. */
   startAt?: number;
-  onScrollTo?: (y: number) => void;
+  /** `atEnd`: the page can't scroll any further. */
+  onScrollTo?: (y: number, atEnd: boolean) => void;
+  /** Under the title, and stays at the top while the rest scrolls. */
+  pinned?: ReactNode;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
-  const scroller = useRef<ScrollViewInstance>(null);
+  const ownRef = useRef<ScrollViewInstance>(null);
+  const scroller = scrollRef ?? ownRef;
   const started = useRef(startAt === 0);
   const insets = useSafeAreaInsets();
   const layout = useLayout();
@@ -69,18 +76,21 @@ export function Screen({
   return (
     <ScrollView
       ref={scroller}
-      onScroll={onScrollTo && ((e) => onScrollTo(e.nativeEvent.contentOffset.y))}
+      onScroll={onScrollTo && (({ nativeEvent: e }) => onScrollTo(e.contentOffset.y, e.contentOffset.y + e.layoutMeasurement.height >= e.contentSize.height - 2))}
       scrollEventThrottle={32}
       onContentSizeChange={() => {
         if (started.current) return;
         started.current = true;
         scroller.current?.scrollTo({ y: startAt, animated: false });
       }}
-      style={styles.screen}
-      contentContainerStyle={web ? [styles.webPage, { padding: sides }, wholeWidth && { maxWidth: "100%" }] : { paddingTop: insets.top + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
+      stickyHeaderIndices={pinned ? [header ? 1 : 0] : undefined}
+      // A pinned row must stop under the phone's clock, not behind it.
+      style={[styles.screen, !!pinned && !web && { marginTop: insets.top }]}
+      contentContainerStyle={web ? [styles.webPage, { padding: sides }, wholeWidth && { maxWidth: "100%" }] : { paddingTop: (pinned ? 0 : insets.top) + space.md, paddingBottom: bottomSpace, paddingHorizontal: space.lg }}
       keyboardShouldPersistTaps="handled"
     >
       {header}
+      {pinned}
       {children}
     </ScrollView>
   );
