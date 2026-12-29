@@ -72,7 +72,12 @@ export const FEED_PAGE = 30;
 export const MAX_SPACE_NAME = 30;
 
 /** Something the person can be told, in plain words. */
-export class SpaceProblem extends Error {}
+export class SpaceProblem extends Error {
+  /** @param notSetUp the Supabase project doesn't have this function yet */
+  constructor(message: string, readonly notSetUp = false) {
+    super(message);
+  }
+}
 
 const PROBLEMS: Record<string, string> = {
   wrong_code: "That code doesn't match a space. Check it, or ask for a new one.",
@@ -80,6 +85,13 @@ const PROBLEMS: Record<string, string> = {
   too_many_spaces: "You're already in 10 spaces, the most there can be. Leave one first.",
   not_a_member: "You're not in this space any more.",
   not_the_owner: "Only the person who runs this space can do that.",
+  wrong_friend_code: "That code doesn't match anyone. Check it with your friend.",
+  own_code: "That's your own code. Enter your friend's.",
+  too_many_friends: "You have 100 friends and requests, the most there can be. Remove one first.",
+  they_are_full: "They can't take more friend requests right now.",
+  request_gone: "They took this request back.",
+  not_friends: "You're not friends any more, so send them the code instead.",
+  invite_gone: "This invite doesn't work any more. Ask for a new one.",
 };
 const OFFLINE = "Couldn't reach Inko. Check your internet and try again.";
 
@@ -88,7 +100,7 @@ export function explainSpace(error: { message: string; code?: string }): string 
   return PROBLEMS[error.message] ?? OFFLINE;
 }
 
-async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   if (isDemo()) throw new SpaceProblem("Spaces are for real workouts, so they aren't part of the demo.");
   if (!supabase) throw new SpaceProblem("Spaces need Inko's online account, which isn't set up yet.");
   try {
@@ -97,7 +109,7 @@ async function call<T>(name: string, args: Record<string, unknown> = {}): Promis
     throw new SpaceProblem(e instanceof SignedOut ? "Sign in again in Me to see your spaces." : OFFLINE);
   }
   const { data, error } = await supabase.rpc(name, args);
-  if (error) throw new SpaceProblem(explainSpace(error));
+  if (error) throw new SpaceProblem(explainSpace(error), error.code === "PGRST202");
   return data as T;
 }
 
@@ -161,7 +173,9 @@ export const loadBoard = (space: string) => call<BoardRow[]>("space_board", { p_
 export async function leaveSpacesAsGuest(client: SupabaseClient, guest: Session): Promise<void> {
   try {
     const { error } = await client.auth.setSession(guest);
-    if (!error) await client.rpc("leave_all_spaces");
+    if (error) return;
+    await client.rpc("leave_all_spaces");
+    await client.rpc("leave_all_friends");
   } catch {
     // The owner can still remove them.
   }
@@ -171,9 +185,13 @@ export async function leaveSpacesAsGuest(client: SupabaseClient, guest: Session)
 export const showCode = (code: string) => code.replace(/(.{4})(?=.)/g, "$1-");
 export const cleanCode = (typed: string) => typed.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 12);
 
+export type Sent = "sent" | "copied" | "failed";
+
+export const sendInvite = (space: Space): Promise<Sent> =>
+  sendMessage(`Join "${space.name}" on Inko so we can see each other's workouts. In Inko, open Community, tap "Join with a code" and enter ${showCode(space.invite_code)}`);
+
 /** Opens the phone's share sheet. On a laptop it copies the message. */
-export async function sendInvite(space: Space): Promise<"sent" | "copied" | "failed"> {
-  const message = `Join "${space.name}" on Inko so we can see each other's workouts. In Inko, open Community, tap "Join with a code" and enter ${showCode(space.invite_code)}`;
+export async function sendMessage(message: string): Promise<Sent> {
   try {
     if (Platform.OS !== "web") {
       await Share.share({ message });

@@ -59,7 +59,7 @@ interface Env {
   DAILY_USE?: DurableObjectNamespace<DailyUse>;
   /** "1" turns off the login check and limits. Only `npm run dev` sets it, never wrangler.jsonc. */
   DEV_SKIP_LOGIN?: string;
-  /** The web app's address once it is online, such as "https://inko.pages.dev". */
+  /** The web app's address once it is online, such as "https://inko.pages.dev". Several are separated by commas. */
   APP_ORIGIN?: string;
 }
 
@@ -133,11 +133,13 @@ function readWorkoutExercises(field: string | File | null | undefined): string[]
 // yes. The web app runs on its own port, so it needs this. The Android app
 // isn't a web page, so the rule doesn't apply there.
 // This is not a login: it only stops other websites, not scripts.
+// Each address must match in full. Allowing everything that ends in "pages.dev"
+// would let in anyone's site, because Cloudflare gives those out for free.
 const LOCAL_PAGE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 app.use(
   "/v1/*",
   cors({
-    origin: (origin, c) => (LOCAL_PAGE.test(origin) || origin === c.env.APP_ORIGIN ? origin : null),
+    origin: (origin, c) => (LOCAL_PAGE.test(origin) || c.env.APP_ORIGIN?.split(",").includes(origin) ? origin : null),
     allowMethods: ["POST"],
   }),
 );

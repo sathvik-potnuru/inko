@@ -5,7 +5,7 @@
 import { MAX_PLAN_MB, MAX_PLAN_PAGES } from "@inko/shared";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EquipmentBadge } from "../components/ExerciseDemo";
 import { InjuryBadge } from "../components/InjuryBadge";
@@ -13,6 +13,7 @@ import { closeKeypad } from "../components/Keypad";
 import { ScrollIntoViewContext, SetRows } from "../components/SetRows";
 import { PinBoard, type Pin } from "../components/PinBoard";
 import { PlanFigure, UploadArt } from "../components/PlanPictures";
+import { Loader } from "../components/Loader";
 import { Text } from "../components/Text";
 import { Button, Chip, Icon, IconButton, usePageStyle } from "../components/ui";
 import { useKeypadScroll } from "../components/useKeypadScroll";
@@ -31,7 +32,7 @@ import { useStartPlanDay } from "../lib/useStartWorkout";
 import { canDrop, useFileDrop } from "../lib/useFileDrop";
 import { sendPlan, voiceAvailable, type PlanReply } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, darkMuscles, font, MAX_PAGE, muscleColors, radius, scene, space, themedStyles } from "../theme";
+import { colors, darkMuscles, font, MAX_PAGE, muscleColors, plate, radius, scene, space, themedStyles } from "../theme";
 
 type Problem = Extract<PlanReply, { ok: false }>["code"];
 
@@ -225,7 +226,7 @@ function Board() {
   if (busy) {
     return (
       <View style={s.reading} accessibilityLiveRegion="polite">
-        <ActivityIndicator size="large" color={colors.accent} />
+        <Loader />
         <Text style={font.heading}>{busy === "checking" ? "Checking the file" : "Reading your plan"}</Text>
         {busy === "reading" ? (
           <>
@@ -485,7 +486,7 @@ const s = themedStyles(() => ({
   photoButtons: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   link: { color: colors.accent, fontWeight: "700" },
   poster: { padding: space.lg, paddingTop: space.sm, gap: space.md },
-  posterTitle: { color: scene.text, fontSize: 20, lineHeight: 26, fontWeight: "800" },
+  posterTitle: { ...plate, color: scene.text, fontSize: 32, lineHeight: 34 },
   posterText: { color: scene.muted, fontSize: 13, lineHeight: 18 },
   posterDay: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 22 },
   posterWeekday: { width: 32, color: scene.muted, fontSize: 12 },
@@ -496,7 +497,7 @@ const s = themedStyles(() => ({
   reading: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, padding: space.xl },
   problem: { flexDirection: "row", gap: space.md, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  day: { color: colors.text, fontSize: 24, lineHeight: 32, fontWeight: "800" },
+  day: { ...plate, color: colors.text, fontSize: 38, lineHeight: 40 },
   block: { gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg },
   head: { flexDirection: "row", alignItems: "center", gap: space.md },
   name: { color: colors.text, fontSize: 18, fontWeight: "800" },

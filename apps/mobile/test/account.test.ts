@@ -83,6 +83,7 @@ vi.mock("@supabase/supabase-js", () => {
       storage: { from: () => bucket },
       rpc: (name: string, { p }: any = {}) =>
         online(() => {
+          if (name === "leave_all_friends") return { error: null };
           if (name === "leave_all_spaces") {
             cloud.left.push(user()!.id);
             return { error: null };

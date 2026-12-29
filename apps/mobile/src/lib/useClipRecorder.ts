@@ -1,6 +1,6 @@
 /**
- * Records one short clip. Start and stop are separate taps, or in hands-free
- * mode it stops by itself when the person has finished talking.
+ * Records one short clip. It stops with a tap, or by itself when the person has
+ * finished talking if `Listen` says so.
  *
  * Opening a microphone takes a moment and anything said before then is lost,
  * so `state` is "recording" only once it is really listening.
@@ -8,7 +8,7 @@
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
-import { SpeechGate } from "./speechGate";
+import { ANSWER_END_MS, SpeechGate } from "./speechGate";
 
 /** Sarvam refuses clips over 30 seconds, so stop just before. */
 const MAX_MS = 29_000;
@@ -17,8 +17,18 @@ const TAIL_MS = 400;
 /** A working mic starts and stops well within this. */
 const MIC_WAIT_MS = 5000;
 
-/** Hands-free: a clip with no speech is thrown away after this, and a new one starts. */
-const QUIET_CLIP_MS = 12_000;
+/**
+ * How a recording ends by itself:
+ * - tap: after a pause. If nothing was heard it's still sent, because a quiet voice in a
+ *   loud gym can be missed here, and words someone tapped to say must not be lost.
+ * - answer: Inko asked something and opened the mic. After a short pause, or thrown away when nobody answers.
+ * - hands_free: after a pause, with the earphones' mic. Thrown away when nobody talks, and a new one starts.
+ * - hands_free_answer: the same, but with the short pause.
+ */
+export type Listen = "tap" | "answer" | "hands_free" | "hands_free_answer";
+const QUIET_MS: Record<Listen, number> = { tap: 10_000, answer: 8000, hands_free: 12_000, hands_free_answer: 12_000 };
+/** A mic that can't tell how loud it is reports about -160. Then only a tap can end the clip. */
+const NO_LEVEL = -120;
 const LEVEL_CHECK_MS = 100;
 
 /** One channel at 16 kHz is enough for speech, and small clips upload faster. */
@@ -63,7 +73,7 @@ export function useClipRecorder(onClip: (uri: string) => void, onProblem: (messa
   const [startedAt, setStartedAt] = useState(0);
   const limit = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watch = useRef<ReturnType<typeof setInterval> | null>(null);
-  /** True once hands-free hears someone talking. */
+  /** True while someone is talking, for a clip that ends by itself. */
   const [hearing, setHearing] = useState(false);
   /** The phone's own mic, to go back to after using the earphones' one. */
   const phoneMic = useRef<string | null>(null);
@@ -113,7 +123,8 @@ export function useClipRecorder(onClip: (uri: string) => void, onProblem: (messa
     }
   };
 
-  const start = async (handsFree = false) => {
+  /** @param listen how it ends by itself. Without it only a tap ends it, for long texts with pauses */
+  const start = async (listen?: Listen) => {
     if (state !== "idle") return;
     setState("opening");
     try {
@@ -124,6 +135,7 @@ export function useClipRecorder(onClip: (uri: string) => void, onProblem: (messa
       }
       // No time limit here: the browser may be showing its permission question.
       await recorder.prepareToRecordAsync();
+      const handsFree = listen === "hands_free" || listen === "hands_free_answer";
       if (handsFree) useHeadset();
       recorder.record();
       live.current = true;
@@ -134,7 +146,7 @@ export function useClipRecorder(onClip: (uri: string) => void, onProblem: (messa
       }
       setStartedAt(Date.now());
       setState("recording");
-      if (handsFree) stopAfterSpeech();
+      if (listen) stopAfterSpeech(listen);
       limit.current = setTimeout(() => void stop(0), MAX_MS);
     } catch {
       setState("idle");
@@ -142,14 +154,20 @@ export function useClipRecorder(onClip: (uri: string) => void, onProblem: (messa
     }
   };
 
-  const stopAfterSpeech = () => {
-    const gate = new SpeechGate();
+  const stopAfterSpeech = (listen: Listen) => {
+    const gate = new SpeechGate(listen === "answer" || listen === "hands_free_answer" ? ANSWER_END_MS : undefined);
     const from = Date.now();
+    let works = false;
     watch.current = setInterval(() => {
-      const heard = gate.push(recorder.getStatus().metering ?? -160, Date.now());
+      const level = recorder.getStatus().metering ?? -160;
+      works ||= level > NO_LEVEL;
+      const heard = gate.push(level, Date.now());
       setHearing(heard === "speaking");
       if (heard === "ended") void stop(0);
-      else if (heard === "quiet" && Date.now() - from > QUIET_CLIP_MS) void stop(0, false);
+      else if (heard === "quiet" && Date.now() - from > QUIET_MS[listen]) {
+        if (listen !== "tap") void stop(0, false);
+        else if (works) void stop(0);
+      }
     }, LEVEL_CHECK_MS);
   };
 

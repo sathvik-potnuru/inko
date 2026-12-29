@@ -138,13 +138,16 @@ it.each(["not json", "{}", JSON.stringify({ ...CONTEXT, today: [{ exercise_id: "
 it.each([
   ["http://localhost:8081", "http://localhost:8081"],
   ["https://inko.example", "https://inko.example"],
+  ["https://branch.inko.example", "https://branch.inko.example"],
   ["https://other.example", null],
+  ["https://other.inko.example", null],
+  ["https://inko.example,https://branch.inko.example", null],
   ["http://localhost.other.example", null],
 ])("lets only our own pages call it: %s", async (origin, allowed) => {
   const response = await app.request(
     "/v1/commands",
     { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } },
-    { APP_ORIGIN: "https://inko.example" },
+    { APP_ORIGIN: "https://inko.example,https://branch.inko.example" },
   );
   expect(response.headers.get("Access-Control-Allow-Origin")).toBe(allowed);
 });

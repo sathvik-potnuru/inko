@@ -28,6 +28,8 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
   const room = MOST_PHOTOS - photos.length;
+  /** Nothing of the person's own yet, so there is nothing to post. */
+  const empty = !caption.trim() && photos.length === 0;
 
   if (post) {
     return (
@@ -79,6 +81,7 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
     }, "The photo couldn't be taken. Try again.");
   const send = () =>
     run(async () => {
+      if (empty) return;
       const kept: string[] = [];
       for (const p of photos) kept.push(await keepPhoto(p));
       useStore.getState().addPost({ workoutId, caption, photos: kept });
@@ -121,8 +124,9 @@ export function PostWorkout({ workoutId }: { workoutId: string }) {
         multiline
         style={s.caption}
       />
-      <Button label="Post to feed" icon="send-outline" disabled={busy} onPress={send} />
+      <Button label="Post to feed" icon="send-outline" disabled={busy || empty} onPress={send} />
       <SocialShare workoutId={workoutId} caption={caption} photo={photos[0] ?? null} />
+      {empty ? <Text style={font.small}>Write something or add a photo first, then you can post or share it.</Text> : null}
       <Text style={font.tiny}>{spacesAvailable ? "People in the spaces where you share your workouts see your post. Nobody else does." : "Posts stay on this device, because Inko's online account isn't set up."}</Text>
     </View>
   );

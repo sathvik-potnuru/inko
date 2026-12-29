@@ -317,7 +317,7 @@ The Sarvam key is stored as a Cloudflare secret, never in the repo or the app.
 | Supabase says anonymous sign-ins are disabled | Step 2.2. |
 | Creating an account says to open a link in an email | Turn **Confirm email** off (step 2.2). |
 | Voice says it couldn't check your login | `SUPABASE_URL` in `wrangler.jsonc` must be the same project as in the app, and its signing key must be ES256 or RS256 (step 2.2). |
-| Voice works on the phone but not on the web link | `APP_ORIGIN` must match the link exactly (step 5.6). |
+| Voice works on the phone but not on the web link | `APP_ORIGIN` must match the link exactly (step 5.6). If it does, the network may block `workers.dev`: try mobile data. |
 | Web link shows an old version | Run `npm run deploy:web` again; hard-refresh the page. |
 | Want a fresh start | **Me → Delete my account.** It clears that browser or phone, and deletes your user and everything of yours in Supabase. |
 | "Your account couldn't be deleted" although you're online | Run `20261227040000_delete_account.sql` (step 2.3). |

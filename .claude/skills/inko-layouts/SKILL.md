@@ -43,8 +43,8 @@ Take the arrangement from the references, never their colours, pictures, names o
   | In the reference | Dark | Light |
   |---|---|---|
   | Page background | black | white |
-  | Cards and tiles | `colors.card` | `colors.card` (light grey) |
-  | Main button, current page, chart lines and bars, rings, floor edge | indigo `#8B93F5` | indigo `#4F46E5` |
+  | Cards and tiles | `colors.card` | `colors.card` (ivory) |
+  | Main button, current page, chart lines and bars, rings, floor edge | ivory `#F2E2C0` | bronze `#6B5524` |
   | Ticked set, goal reached, going up | mint | green |
 
   Muscle colours appear only in charts and on equipment. All of them come from `src/theme.ts`;
@@ -56,7 +56,7 @@ Take the arrangement from the references, never their colours, pictures, names o
 
 ## 2a. The showcase page (website only)
 
-Visitors who haven't started yet arrive at `/about` (CONTEXT.md decision 62). It has its own frame:
+Visitors who haven't started yet arrive at `/about` (CONTEXT.md decision 67). It has its own frame:
 no menu, no top bar from `Shell`, always the whole window, always dark.
 
 | Width | Layout |
@@ -115,11 +115,11 @@ centred. Under 768 px it becomes the app version.
 
 ## 4. Pages in the app
 
-- **Home**: stays bare. Inko's opening, Start, hands-free, the week, routines. The gym floor
+- **Home**: stays bare. Inko's opening, what to train next with Start, the week as a barbell, routines as painted cards. The gym floor
   does **not** go here: Home was already too busy once.
 - **Train**: the gym floor is the header, about a third of the screen (section 5). Then today's
   goals from the uploaded plan, or one card with a small drawing to get a plan. Routines
-  below as plain rows, then the exercise library.
+  below as painted cards, then the exercise library.
 - **Plan**: one dashed card to drop or choose a file, with one simple line drawing, then a pinboard that scrolls (`PinBoard scrolls`) with ready-made weeks as posters, each a button with its own figure that moves when pointed at. Then check it (one card per line, with the page's own words), then the days as chips.
 - **Workout**: the scene (section 6).
 - **Workout summary**: numbers first, then "Share it" with photo tiles, a caption and Post to feed.
@@ -129,8 +129,8 @@ centred. Under 768 px it becomes the app version.
 
 **Built**: `components/GymFloor.tsx`.
 
-- A tile in isometric view: 30° angles, one light from the top left, soft shadow, accent edge
-  (indigo in both). Dark rubber floor in both themes.
+- A tile in isometric view: 30° angles, one light from the top left, soft shadow, ivory edge
+  (bronze in light). Dark rubber floor in both themes.
 - On it, five or six pieces of our own equipment: rack with a barbell, dumbbells, cable machine,
   leg press, pull-up bar, mat. One small figure in the style of `ExerciseDemo`.
 - It does something: choosing a routine lights up the equipment it uses and dims the rest.
@@ -177,10 +177,13 @@ light or dark, account. Each page keeps its own title below it.
 
 | Card | Columns | From |
 |---|---|---|
-| Greeting with the gym picture, Start, hands-free, and workouts, volume and PRs this week | 12 | `components/web/HomePage.tsx` |
-| Weekly goal ring, sets per muscle ring, routines with Start | 4 + 4 + 4 | store, `lib/stats.ts` |
+| Greeting with the gym picture, what to train next, Start, hands-free | 12 | `components/NextUp.tsx` |
+| The week as a barbell, with days and weight lifted | 12 | `components/ThisWeek.tsx` |
+| Routines as painted cards | 12 | `components/RoutinePoster.tsx` |
 | Volume per week, the exercise done most | 6 + 6 | same as Progress, `ExerciseTrend` |
-| Recent PRs, month calendar | 6 + 6 | same as Progress |
+| Previous workouts, sets per muscle ring | 6 + 6 | `lib/stats.ts` |
+| Recent PRs | 12 | same as Progress |
+| Month calendar | 12 | same as Progress |
 
 Write a page once with `Grid`, `Cell` and `Section`: in the app they come out one under the other.
 

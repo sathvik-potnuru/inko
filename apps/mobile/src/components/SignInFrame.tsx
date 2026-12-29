@@ -4,7 +4,7 @@
  * it fills the left half and the form is on the right.
  */
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { GREETINGS } from "../lib/greetings";
@@ -14,7 +14,8 @@ import { useReducedMotion } from "../lib/platform";
 import { SIGN_IN_TEXT } from "../lib/signInText";
 import { voiceAvailable } from "../lib/voiceApi";
 import { useStore } from "../store";
-import { colors, font, radius, scene, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, scene, space, themedStyles } from "../theme";
+import { ChalkLine } from "./Chalk";
 import { LanguageList } from "./LanguageList";
 import { Text } from "./Text";
 import { Icon, IconButton } from "./ui";
@@ -38,7 +39,8 @@ function Gym({ fadeTo, fadeTop = false }: { fadeTo: string; /** When the picture
   return (
     <View accessible accessibilityLabel="inko" accessibilityRole="image" style={{ alignSelf: "stretch", height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Image source={require("../../assets/gym.jpg")} resizeMode="cover" style={{ width, height }} />
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+      {/* A little larger than the picture: sizes are rounded to whole pixels, and a line of it showed along the edge. */}
+      <Svg width={width + 2} height={height + 2} style={{ position: "absolute", left: 0, top: 0 }}>
         <Defs>
           <LinearGradient id={`${id}Fade`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={fadeTo} stopOpacity={0} />
@@ -49,8 +51,9 @@ function Gym({ fadeTo, fadeTop = false }: { fadeTo: string; /** When the picture
             <Stop offset="1" stopColor={fadeTo} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        {fadeTop ? <Rect x={0} y={-1} width={width} height={height * 0.3} fill={`url(#${id}FadeTop)`} /> : null}
-        <Rect x={0} y={height * 0.72} width={width} height={height * 0.28 + 1} fill={`url(#${id}Fade)`} />
+        {fadeTop ? <Rect x={0} y={-1} width={width + 2} height={height * 0.3} fill={`url(#${id}FadeTop)`} /> : null}
+        <Rect x={0} y={height * 0.72} width={width + 2} height={height * 0.28} fill={`url(#${id}Fade)`} />
+        <Rect x={0} y={height - 1} width={width + 2} height={3} fill={fadeTo} />
       </Svg>
       <View style={[s.name, { top }]}>
         <View style={{ alignItems: "center" }}>
@@ -78,6 +81,7 @@ export function Greeting({ onPicture = false }: { onPicture?: boolean }) {
   return (
     <View style={s.greeting}>
       <Text style={[s.hello, onPicture && { color: scene.text }]}>{hello}</Text>
+      <ChalkLine width={170} color={onPicture ? scene.ball : colors.accent} />
       <Text style={[s.lead, onPicture && { color: scene.muted }]}>{lead}</Text>
     </View>
   );
@@ -168,7 +172,7 @@ export function SignInFrame({ children, greet = false, onClose }: {
   );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={s.page}>
+    <KeyboardAvoidingView behavior={Platform.OS === "web" ? undefined : "padding"} style={s.page}>
       {split ? (
         <View style={s.half}>
           <Gym fadeTo={scene.bg} fadeTop />
@@ -184,7 +188,8 @@ export function SignInFrame({ children, greet = false, onClose }: {
         >
           {split ? null : typing ? <View style={{ height: insets.top + 60 }} /> : <Gym fadeTo={colors.bg} />}
           <View style={[s.form, split && s.formOnLaptop]}>
-            {greet && !split ? <Greeting /> : null}
+            {/* Away while typing, so the button stays above the keyboard. */}
+            {greet && !split && !typing ? <Greeting /> : null}
             {children}
           </View>
         </ScrollView>
@@ -209,7 +214,7 @@ const s = themedStyles(() => ({
     gap: space.sm,
     minHeight: 44,
     paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
@@ -220,8 +225,8 @@ const s = themedStyles(() => ({
   letters: { color: scene.text, fontWeight: "800" },
   dot: { position: "absolute", backgroundColor: scene.ball },
   /** Tall enough for the longest greeting, so the form below never moves. */
-  greeting: { minHeight: 162, gap: space.xs },
-  hello: { color: colors.text, fontSize: 34, lineHeight: 52, fontWeight: "800" },
+  greeting: { minHeight: 176, gap: space.xs },
+  hello: { color: colors.text, ...plate, fontSize: 54, lineHeight: 60 },
   lead: { color: colors.textMuted, fontSize: 16, lineHeight: 26 },
   hands: {
     flexDirection: "row",

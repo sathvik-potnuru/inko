@@ -420,6 +420,8 @@ export interface Everything {
   plan: object | null;
   planDraft: object | null;
   reminders: object;
+  recap: object;
+  greeter: object;
 }
 
 /** The bits of app state in `data`, as they're saved. null means it isn't there. */
@@ -440,6 +442,8 @@ export function stateOf(data: Everything): Record<string, string | null> {
     account_email: data.accountEmail,
     injuries: JSON.stringify(data.injuries),
     reminders: JSON.stringify(data.reminders),
+    recap: JSON.stringify(data.recap),
+    greeter: JSON.stringify(data.greeter),
     custom_exercises: JSON.stringify(data.customExercises),
   };
 }

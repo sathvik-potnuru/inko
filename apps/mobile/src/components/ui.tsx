@@ -2,10 +2,11 @@
 import { useRef, type ReactNode, type Ref } from "react";
 import { Pressable, ScrollView, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { drawIcon, type IconName } from "./icons";
+import { CountUp } from "./CountUp";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
-import { colors, font, inkOn, MAX_PAGE, radius, space, themedStyles } from "../theme";
+import { colors, font, inkOn, MAX_PAGE, plate, radius, space, themedStyles } from "../theme";
 
 export type { IconName } from "./icons";
 
@@ -106,8 +107,11 @@ export function Button({
   style,
   small,
   disabled,
+  accessibilityLabel,
 }: {
   label: string;
+  /** When the words alone don't say whom or what it is for, as in a list. */
+  accessibilityLabel?: string;
   onPress: () => void;
   icon?: IconName;
   variant?: ButtonVariant;
@@ -119,6 +123,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -175,14 +180,17 @@ export function IconButton({
 export function SectionTitle({ children, right }: { children: string; right?: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text style={font.heading}>{children}</Text>
+      <Text style={font.section}>{children}</Text>
       {right}
     </View>
   );
 }
 
+const Plain = ({ value, style }: { value: string; style?: StyleProp<TextStyle> }) => <Text style={style}>{value}</Text>;
+
 /** @param onPress opens what the number is made of. An arrow shows that it can be tapped. */
-export function Stat({ label, value, accent, style, ref, onPress }: { label: string; value: string; accent?: boolean; style?: StyleProp<ViewStyle>; ref?: Ref<HostInstance>; onPress?: () => void }) {
+export function Stat({ label, value, accent, style, ref, onPress, live }: { label: string; value: string; /** Counts up when it comes into view. For a page's own numbers, not for lists of posts. */ live?: boolean; accent?: boolean; style?: StyleProp<ViewStyle>; ref?: Ref<HostInstance>; onPress?: () => void }) {
+  const Value = live ? CountUp : Plain;
   if (onPress) {
     return (
       <Pressable ref={ref} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.stat, pressed && styles.pressed, style]}>
@@ -190,14 +198,14 @@ export function Stat({ label, value, accent, style, ref, onPress }: { label: str
           <Text style={[styles.statLabel, { flexShrink: 1 }]}>{label}</Text>
           <Icon name="chevron-forward" size={14} color={colors.textMuted} />
         </View>
-        <Text style={[styles.statValue, accent && { color: colors.accent }]}>{value}</Text>
+        <Value style={[styles.statValue, accent && { color: colors.accent }]} value={value} />
       </Pressable>
     );
   }
   return (
     <View ref={ref} style={[styles.stat, style]}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, accent && { color: colors.accent }]}>{value}</Text>
+      <Value style={[styles.statValue, accent && { color: colors.accent }]} value={value} />
     </View>
   );
 }
@@ -257,7 +265,7 @@ export const styles = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   /** The website's pages: the whole window, up to a limit. */
   webPage: { width: "100%", maxWidth: MAX_PAGE, alignSelf: "center" },
-  pageTitle: { fontSize: 28, lineHeight: 38 },
+  pageTitle: { fontSize: 44, lineHeight: 48 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.lg, minHeight: 40 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },
   pressed: { opacity: 0.75 },
@@ -268,18 +276,18 @@ export const styles = themedStyles(() => ({
     gap: space.sm,
     minHeight: 54,
     paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill },
+  buttonSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.md },
   buttonText: { fontSize: 16, fontWeight: "700" },
   iconButton: { padding: 6, borderRadius: radius.sm },
   section: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 28, marginBottom: space.md, minHeight: 28 },
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 4 },
   statHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 },
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: "500" },
-  statValue: { fontSize: 28, letterSpacing: -0.8, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
-  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.card },
+  statValue: { ...plate, fontSize: 40, lineHeight: 42, color: colors.text, fontVariant: ["tabular-nums"] },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: colors.card },
   chipText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
   track: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: colors.border },

@@ -7,8 +7,8 @@
  */
 
 export const FONTS = [
-  { id: "geist", name: "Geist", hint: "Inko's own" },
-  { id: "noto", name: "Noto Sans", hint: "Made for every script" },
+  { id: "noto", name: "Noto Sans", hint: "Inko's own" },
+  { id: "geist", name: "Geist", hint: "Sharp" },
   { id: "system", name: "System", hint: "This device's font" },
   { id: "inter", name: "Inter", hint: "Clean" },
   { id: "nunito", name: "Nunito", hint: "Rounded" },
@@ -38,7 +38,18 @@ export interface Lettering {
   style: FontStyleId;
   size: FontSizeId;
 }
-export const INKO_LETTERING: Lettering = { font: "geist", style: "normal", size: "normal" };
+export const INKO_LETTERING: Lettering = { font: "noto", style: "normal", size: "normal" };
+
+/** Written as a style's fontFamily, it asks for the plate lettering (theme.ts `plate`). */
+export const PLATE = "plate";
+/** Other fonts are about this much wider, so words made for the plate lettering are drawn smaller in them and still fit. */
+export const PLATE_FALLBACK = 0.68;
+
+/**
+ * Whether words can be drawn in the plate lettering. Someone who chose another
+ * font gets that font everywhere, and Indian scripts aren't in this one.
+ */
+export const usesPlate = (words: string, chosen: FontId): boolean => chosen === "noto" && !INDIAN.test(words);
 
 /** The weights we have files for. */
 export type Weight = 400 | 500 | 600 | 700 | 800;

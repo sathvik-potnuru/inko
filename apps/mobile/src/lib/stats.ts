@@ -4,7 +4,7 @@
  * come from CONTEXT.md and INKO_BUILD_PLAN.md section 10.
  */
 import { EXERCISES, type Exercise, type MuscleGroup } from "@inko/shared";
-import { allExercises, exerciseById, exerciseKind } from "./exercises";
+import { MUSCLE_GROUPS, allExercises, exerciseById, exerciseKind } from "./exercises";
 import { formatSeconds, formatWeight } from "./format";
 import type { Unit, Workout, WorkoutSet } from "./types";
 
@@ -231,6 +231,55 @@ export function finished(workouts: Workout[]): Workout[] {
 /** Training days, as dayKey strings. */
 export function trainedDays(workouts: Workout[]): Set<string> {
   return new Set(finished(workouts).map((w) => dayKey(w.startedAt)));
+}
+
+const musclesIn = (workouts: Workout[]) =>
+  MUSCLE_GROUPS.map((muscle) => ({ muscle, sets: workouts.reduce((n, w) => n + muscleSets(w, muscle), 0) }))
+    .filter((m) => m.sets > 0)
+    .sort((a, b) => b.sets - a.sets);
+
+export interface MonthDay {
+  key: string;
+  /** The workouts finished that day. Empty for a day without one. */
+  names: string[];
+  sets: number;
+  /** The muscles trained, most sets first. */
+  muscles: { muscle: MuscleGroup; sets: number }[];
+}
+
+/**
+ * A month as the calendar shows it: weeks from Monday, with null for days of another month.
+ * A week's `trained` counts all its days, also those in the next or last month, like the weekly goal does.
+ */
+export function monthOf(workouts: Workout[], year: number, month: number) {
+  const byDay = new Map<string, Workout[]>();
+  for (const w of finished(workouts)) {
+    const key = dayKey(w.startedAt);
+    byDay.set(key, [...(byDay.get(key) ?? []), w]);
+  }
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  const length = new Date(year, month + 1, 0).getDate();
+  const at = (day: number) => dayKey(new Date(year, month, day, 12));
+  const weeks = Array.from({ length: Math.ceil((lead + length) / 7) }, (_, i) => {
+    const monday = 1 - lead + i * 7;
+    const numbers = Array.from({ length: 7 }, (_, d) => monday + d);
+    return {
+      key: at(monday),
+      trained: numbers.filter((n) => byDay.has(at(n))).length,
+      days: numbers.map((n): MonthDay | null => {
+        if (n < 1 || n > length) return null;
+        const done = byDay.get(at(n)) ?? [];
+        return { key: at(n), names: done.map((w) => w.name), sets: done.reduce((t, w) => t + workoutSetCount(w), 0), muscles: musclesIn(done) };
+      }),
+    };
+  });
+  const days = weeks.flatMap((w) => w.days).filter((d) => d !== null);
+  return {
+    weeks,
+    trained: days.filter((d) => d.names.length).length,
+    muscles: musclesIn(days.flatMap((d) => byDay.get(d.key) ?? [])),
+    volumeKg: days.reduce((t, d) => t + (byDay.get(d.key) ?? []).reduce((v, w) => v + workoutVolume(w), 0), 0),
+  };
 }
 
 /** Days trained in the week that contains `now`. */

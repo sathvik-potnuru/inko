@@ -79,6 +79,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 
 | Problem | Fix |
 |---|---|
+| Hands-free sometimes never noticed a short sentence, and sent it after 12 s or not at all. A tiny gap between two words restarted the count of loud time. With recorded clips, a short one was noticed 61% of the time in a quiet room | Loud time now adds up across gaps under 0.3 s: 100% in a quiet room. In made-up gym noise the shortest clip is still missed most of the time (13% noticed) |
 | Hands-free could log sets, but skipping the rest or opening the next exercise still needed a tap. We noticed it when we compared Inko with another gym app | Our own rules read these commands right after Saaras, without 105B |
 | "Complete the rest" got "How many? Say the whole set again", because our list didn't have "complete" and 105B knows nothing about the timer | We added more words for ending a rest. If a sentence is about the timer but we can't read it, Inko now says which words work |
 | "रेस्ट हटाना है" (remove the rest) was read as undo, which would have removed the last set | When a sentence is only about the timer, nothing 105B picks can change a set |
@@ -138,6 +139,18 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Safari doesn't support one of the headers our web database needs | We use `require-corp` instead of `credentialless`. It works in a Chromium browser. Not yet tested in Safari |
 | Someone already signed in could open the welcome and sign-in pages by their address, and someone who wasn't could open pages such as a workout or an exercise | One list says who may open each page, and the app sends everyone else to Home or Welcome |
 
+- **A counting number pushed its neighbours around.** On a laptop, "12,300 kg" broke onto two lines while it
+  counted up. The finished number now holds its place, invisible, and the counting one is drawn over it.
+- **Animations looked frozen in the test browser.** A browser pane in the background draws only about two
+  pictures a second. We read the bars' heights from the page instead: they grew one by one and ended on
+  the real values. This can't show how smooth they are.
+- **29 app tests failed at once with timeouts.** Two type-checks, three test runs and a browser were running
+  together. Nothing was broken: `npx vitest run --maxWorkers=4` alone passed.
+
+- **A new link looked broken: an empty page.** The connection was slow and the first visit took about 25
+  seconds to download. The live site was just as empty after 10. Opened again, it took 1.3 seconds. Before
+  looking for a bug, compare with the live site and check how long the files took.
+
 ## Results
 
 | Test | Result |
@@ -160,6 +173,9 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 
 ## Not solved yet
 
+- **Voice on a network that blocks `workers.dev`.** On our office network the app loads, but neither
+  voice server can be reached, so every voice request fails. On mobile data, voice worked on the `ui-revamp` link (29 Dec 2026). Our own domain for
+  the voice server would probably fix it.
 - **Many requests at once.** Sarvam limits how fast one key can ask, and everyone using Inko shares
   ours. We saw "Rate limit exceeded" when we ran two sets of test sentences together. Inko tries
   once more, then may say it's busy or that it didn't understand. Nothing wrong is saved. Run the
@@ -208,6 +224,10 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **Asking outside a workout, with real voices.** One English and one Hindi question, spoken by the
   Mac's computer-made voices, were answered correctly in the browser. We haven't tried real voices
   or the installed app.
+- **Talking while Inko talks.** The mic is off while Inko speaks, so "again" said over a reply is lost.
+- **The new look and moving charts on a real phone.** We tested them in a browser, also with the installed
+  app's layout. The installed app notices scrolling in another way (`components/useDrawIn.ts`), and we
+  haven't seen that run or judged how smooth it is.
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

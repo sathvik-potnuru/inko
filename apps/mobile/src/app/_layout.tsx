@@ -2,7 +2,7 @@ import { useFonts } from "expo-font";
 import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from "react-native";
+import { Appearance, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AskHost } from "../components/AskInko";
 import { DemoFrame } from "../components/DemoBar";
@@ -10,8 +10,10 @@ import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
 import { PhoneBridge } from "../components/PhoneBridge";
+import { Greeter } from "../components/Greeter";
 import { Guide } from "../components/Guide";
 import { loadFont, startFonts } from "../components/fonts";
+import { Loader } from "../components/Loader";
 import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
@@ -95,7 +97,7 @@ export default function RootLayout() {
               <Text style={[font.small, { textAlign: "center" }]}>{state.message}</Text>
             </>
           ) : (
-            <ActivityIndicator color={colors.accent} />
+            <Loader />
           )}
         </View>
       </PhoneFrame>
@@ -122,6 +124,7 @@ export default function RootLayout() {
           </Shell>
         </DemoFrame>
         <Guide />
+        <Greeter />
         <Keypad />
         <DemoHost />
         <AskHost />

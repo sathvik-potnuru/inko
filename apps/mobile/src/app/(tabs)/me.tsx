@@ -5,6 +5,7 @@ import { Text, TextInput } from "../../components/Text";
 import { PinBoard, PinCard, type Pin } from "../../components/PinBoard";
 import { LanguageList } from "../../components/LanguageList";
 import { ExercisePin, WeekBar } from "../../components/PinPictures";
+import { RecapWhen } from "../../components/RecapParts";
 import { ReminderCard } from "../../components/ReminderCard";
 import { Button, Chip, Icon, Screen, Toggle } from "../../components/ui";
 import { wordsIn } from "../../lib/greetings";
@@ -23,7 +24,7 @@ import { lookName } from "../../lib/themes";
 import { voiceAvailable } from "../../lib/voiceApi";
 import { useStore, type Store } from "../../store";
 import type { Workout } from "../../lib/types";
-import { colors, font, isDark, radius, space, themedStyles, type ThemeChoice } from "../../theme";
+import { colors, font, isDark, plate, radius, space, themedStyles, type ThemeChoice } from "../../theme";
 
 const REST_CHOICES = [30, 60, 90, 120, 180, 240];
 
@@ -84,6 +85,7 @@ export default function Me() {
   const [choosing, setChoosing] = useState(false);
   const speakReplies = useStore((s) => s.speakReplies);
   const voice = useStore((s) => s.voice);
+  const greeter = useStore((s) => s.greeter);
   const doubleCheck = useStore((s) => s.doubleCheck);
   const waiting = useStore((s) => s.syncQueue.length);
   /** Account and data are about the real person, so the demo doesn't show them. */
@@ -221,6 +223,23 @@ export default function Me() {
       ),
     },
     canRemind && !demo && { id: "reminders", wideOnPhone: true, view: <ReminderCard /> },
+    {
+      id: "greeter",
+      view: (
+        <PinCard icon="paw-outline" title="Inko's cat">
+          <Toggle label="Say hello" hint="Once a day, when you open Inko" on={greeter.on} onChange={(on) => useStore.setState({ greeter: { ...greeter, on } })} />
+        </PinCard>
+      ),
+    },
+    {
+      id: "recap",
+      view: (
+        <PinCard icon="film-outline" title="Your story">
+          <RecapWhen />
+          <Button label="Watch my week" icon="play-circle-outline" small style={{ minHeight: 44 }} onPress={() => router.push("/recap?of=week")} />
+        </PinCard>
+      ),
+    },
     !short && { id: "picture", tone: "picture", picture: { height: 240, draw: (_, h) => <ExercisePin exerciseId={picture.id} caption={picture.caption} height={h} /> } },
     voiceAvailable && {
       id: "voice",
@@ -392,7 +411,7 @@ function Stepper({ value, unit, less, more, inRow }: { inRow: boolean; value: st
   return (
     <View style={[{ gap: space.sm }, inRow && { flexDirection: "row", alignItems: "center" }]}>
       <View style={inRow && { flex: 1 }}>
-        <Text style={[s.big, inRow && { fontSize: 36, lineHeight: 44 }]}>{value}</Text>
+        <Text style={[s.big, inRow && { fontSize: 44, lineHeight: 46 }]}>{value}</Text>
         <Text style={font.small}>{unit}</Text>
       </View>
       <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -420,6 +439,6 @@ const s = themedStyles(() => ({
   themeIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
   step: { flex: 1, maxWidth: 88, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
   stepSmall: { flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: "auto", width: 44 },
-  big: { fontSize: 44, lineHeight: 56, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
+  big: { ...plate, fontSize: 52, lineHeight: 54, fontVariant: ["tabular-nums"], fontWeight: "800", color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 }));

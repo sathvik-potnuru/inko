@@ -47,7 +47,7 @@ interface Preset {
  * Dracula, Catppuccin, Nord and Gruvbox under MIT, Tokyo Night under Apache 2.0.
  */
 export const PRESETS: readonly Preset[] = [
-  { id: "inko", name: "Inko", dark: { bg: "#0A0A0B", text: "#F4F4F5", accent: "#8B93F5" }, light: { bg: "#FFFFFF", text: "#0A0A0B", accent: "#4F46E5" } },
+  { id: "inko", name: "Inko", dark: { bg: "#000000", text: "#F6F6F8", accent: "#F2E2C0" }, light: { bg: "#FFFFFF", text: "#0D0D0F", accent: "#6B5524" } },
   { id: "dracula", name: "Dracula", dark: { bg: "#282A36", text: "#F8F8F2", accent: "#BD93F9" }, light: { bg: "#FFFBEB", text: "#1F1F1F", accent: "#644AC9" }, lightName: "Alucard" },
   { id: "catppuccin", name: "Catppuccin", dark: { bg: "#1E1E2E", text: "#CDD6F4", accent: "#CBA6F7" }, light: { bg: "#EFF1F5", text: "#4C4F69", accent: "#8839EF" } },
   { id: "nord", name: "Nord", dark: { bg: "#2E3440", text: "#ECEFF4", accent: "#88C0D0" }, light: { bg: "#ECEFF4", text: "#2E3440", accent: "#5E81AC" } },
@@ -57,66 +57,64 @@ export const PRESETS: readonly Preset[] = [
 
 const dark = {
   /** Around the phone-width app on a wide screen (web). */
-  frame: "#050506",
-  bg: "#0A0A0B",
-  card: "#151517",
-  cardRaised: "#1F1F22",
-  border: "#2C2C30",
-  text: "#F4F4F5",
-  textMuted: "#A1A1AA",
-  textFaint: "#7C7C86",
-  /** A soft indigo, for the main action, the current set and charts. */
-  accent: "#8B93F5",
-  accentSoft: "rgba(139, 147, 245, 0.14)",
-  onAccent: "#0A0A0B",
+  frame: "#000000",
+  bg: "#000000",
+  card: "#1A1A1E",
+  cardRaised: "#2C2C32",
+  border: "#36363D",
+  text: "#F6F6F8",
+  textMuted: "#A3A3AD",
+  textFaint: "#7E7E88",
+  accent: "#F2E2C0",
+  accentSoft: "rgba(242, 226, 192, 0.12)",
+  onAccent: "#0D0D0F",
   /** Done or better than before. A small signal, never a large area. */
-  success: "#3DDC97",
-  successSoft: "rgba(61, 220, 151, 0.1)",
-  onSuccess: "#0A0A0B",
-  danger: "#FF6B6B",
-  dangerSoft: "rgba(255, 107, 107, 0.13)",
+  success: "#A8F0D0",
+  successSoft: "rgba(168, 240, 208, 0.1)",
+  onSuccess: "#0D0D0F",
+  danger: "#FF7A6B",
+  dangerSoft: "rgba(255, 122, 107, 0.13)",
   onDanger: "#2A0807",
-  warmup: "#F5B544",
-  drop: "#60A5FA",
+  warmup: "#E8B04B",
+  drop: "#6FA8F5",
   /** Past weeks in the volume chart. This week uses the accent. */
-  chartPast: "#4A4A52",
+  chartPast: "#6E675A",
   /** The mic button while it records. */
-  recording: "#EF4444",
+  recording: "#C8322F",
   onRecording: "#FFFFFF",
   scrim: "rgba(0, 0, 0, 0.7)",
   /** The light behind the exercise figure, from its middle outwards. */
-  spot: "#2A2A2F",
-  spotEdge: "#121214",
+  spot: "#3A372E",
+  spotEdge: "#1B1A16",
 };
 export type Colors = typeof dark;
 
 const light: Colors = {
-  frame: "#F4F4F5",
+  frame: "#ECE6D8",
   bg: "#FFFFFF",
-  card: "#F4F4F5",
-  cardRaised: "#E8E8EB",
-  border: "#D9D9DE",
-  text: "#0A0A0B",
-  textMuted: "#52525B",
-  textFaint: "#6B6B75",
-  /** Deeper in light, so white words on it can be read. */
-  accent: "#4F46E5",
-  accentSoft: "rgba(79, 70, 229, 0.1)",
+  card: "#F8F5EE",
+  cardRaised: "#ECE6D8",
+  border: "#D8D0BE",
+  text: "#0D0D0F",
+  textMuted: "#5F5A4E",
+  textFaint: "#7A7364",
+  accent: "#6B5524",
+  accentSoft: "rgba(242, 226, 192, 0.6)",
   onAccent: "#FFFFFF",
-  success: "#15803D",
-  successSoft: "rgba(21, 128, 61, 0.09)",
+  success: "#1E6B4B",
+  successSoft: "rgba(30, 107, 75, 0.09)",
   onSuccess: "#FFFFFF",
   danger: "#B3261E",
   dangerSoft: "rgba(179, 38, 30, 0.09)",
   onDanger: "#FFFFFF",
   warmup: "#8A5A00",
   drop: "#1D5FBF",
-  chartPast: "#C4C4CC",
-  recording: "#DC2626",
+  chartPast: "#CDBF9C",
+  recording: "#C8322F",
   onRecording: "#FFFFFF",
   scrim: "rgba(0, 0, 0, 0.45)",
-  spot: "#2A2A2F",
-  spotEdge: "#121214",
+  spot: "#3A372E",
+  spotEdge: "#1B1A16",
 };
 
 /** Colour for each muscle group in charts and tags. */
@@ -338,12 +336,12 @@ export function parseLooks(saved: string | null | undefined): Looks {
 /** Colours to tap instead of dragging: one row of six. Each one suits its mode. */
 export const SWATCHES: Record<Scheme, Record<PickName, readonly string[]>> = {
   dark: {
-    accent: ["#8B93F5", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7"],
+    accent: ["#F2E2C0", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7"],
     bg: ["#000000", "#1D1D1D", "#1A1B26", "#1E1E2E", "#13231C", "#2A1A1F"],
     text: ["#FFFFFF", "#F6F6F8", "#F2E2C0", "#EBDBB2", "#CDD6F4", "#D5E8DC"],
   },
   light: {
-    accent: ["#4F46E5", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66"],
+    accent: ["#6B5524", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66"],
     bg: ["#FFFFFF", "#FFFBEB", "#FBF1C7", "#EFF1F5", "#EAF4EE", "#FBEFF2"],
     text: ["#000000", "#0D0D0F", "#3C3836", "#2E3440", "#2B2140", "#1C3328"],
   },

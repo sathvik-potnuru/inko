@@ -10,6 +10,8 @@ import { create } from "zustand";
 import { exerciseKind, setCustomExercises, type CustomExercise } from "./lib/exercises";
 import { withDay } from "./lib/dayLog";
 import { hasGoal } from "./lib/goals";
+import { GREETER_DEFAULT, type GreeterSettings } from "./lib/greeter";
+import { RECAP_DEFAULT, type RecapSettings } from "./lib/recap";
 import { NO_REMINDERS, type Reminders } from "./lib/reminders";
 import { injuriesHit, type BodyArea } from "./lib/injuries";
 import { suggestedNumbers } from "./lib/nextSet";
@@ -82,6 +84,10 @@ interface Data {
   doubleCheck: boolean;
   /** When the phone reminds the person to train. Only on this phone, and cleared on log out. */
   reminders: Reminders;
+  /** When to show the story of a day or week. Only on this phone, and cleared on log out. */
+  recap: RecapSettings;
+  /** The cat that says hello. Only on this phone, and cleared on log out. */
+  greeter: GreeterSettings;
 }
 
 /** Everything the store holds, for swapping it all at once (see db/persist.ts). */
@@ -185,6 +191,8 @@ export const INITIAL: Data = {
   voice: "male",
   doubleCheck: true,
   reminders: NO_REMINDERS,
+  recap: RECAP_DEFAULT,
+  greeter: GREETER_DEFAULT,
 };
 
 const sameOp = (a: SyncOp, b: SyncOp) => a.kind === b.kind && (a.kind === "profile" || a.id === (b as { id: string }).id);

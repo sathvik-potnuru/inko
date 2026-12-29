@@ -1,5 +1,5 @@
 /**
- * The exercise while hands-free is on, large enough to read from the bench: the
+ * The large view in hands-free, opened with a button. Large enough to read from the bench: the
  * figure, which set it is, and its numbers. While resting, the time left takes
  * their place. The sets themselves are one tap away.
  */
@@ -11,16 +11,16 @@ import { nextUp } from "../lib/glance";
 import { useNow } from "../lib/platform";
 import { useStore } from "../store";
 import type { WorkoutExercise } from "../lib/types";
-import { colors, font, space, themedStyles } from "../theme";
+import { colors, font, plate, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Button, Icon } from "./ui";
 import { MIN_SCENE, WorkoutScene } from "./WorkoutScene";
 
 /** What everything under the figure needs. */
 const TEXT_HEIGHT = 310;
-const LARGEST = 88;
+const LARGEST = 132;
 /** A bold digit is about this wide for its size. */
-const DIGIT = 0.64;
+const DIGIT = 0.44;
 
 interface Props {
   exercise: WorkoutExercise;
@@ -55,7 +55,7 @@ export function GlanceView({ exercise, room, sets, onShowSets }: Props) {
         {left > 0 ? (
           <View style={s.middle} accessible accessibilityLabel={`Rest, ${left} seconds left`}>
             <Text style={s.set}>Rest</Text>
-            <Text style={[s.big, { color: colors.success, fontSize: LARGEST, lineHeight: LARGEST * 1.15 }]}>{formatClock(left)}</Text>
+            <Text style={[s.big, { color: colors.success, fontSize: LARGEST, lineHeight: LARGEST * 1.02 }]}>{formatClock(left)}</Text>
             <Text style={s.after}>{number ? `Then set ${number} of ${total}${plain ? ` · ${plain}` : ""}` : "All sets done"}</Text>
           </View>
         ) : number ? (
@@ -65,7 +65,7 @@ export function GlanceView({ exercise, room, sets, onShowSets }: Props) {
               <View style={s.numbers}>
                 {values.map((v) => (
                   <View key={v.unit} style={s.number}>
-                    <Text style={[s.big, { fontSize: size, lineHeight: size * 1.15 }]}>{v.value}</Text>
+                    <Text style={[s.big, { fontSize: size, lineHeight: size * 1.02 }]}>{v.value}</Text>
                     <Text style={s.unit}>{v.unit}</Text>
                   </View>
                 ))}
@@ -89,12 +89,12 @@ export function GlanceView({ exercise, room, sets, onShowSets }: Props) {
 const s = themedStyles(() => ({
   view: { flexGrow: 1, alignItems: "stretch", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm },
   words: { flexGrow: 1, justifyContent: "center", gap: space.sm },
-  name: { color: colors.text, fontSize: 30, lineHeight: 38, fontWeight: "800", letterSpacing: -0.6, textAlign: "center" },
+  name: { color: colors.text, ...plate, fontSize: 46, lineHeight: 48, textAlign: "center" },
   middle: { alignItems: "center", gap: 2 },
   set: { color: colors.accent, fontSize: 20, lineHeight: 28, fontWeight: "700" },
   after: { ...font.body, fontSize: 18, lineHeight: 26, textAlign: "center" },
   numbers: { flexDirection: "row", alignSelf: "stretch" },
   number: { flex: 1, alignItems: "center" },
-  big: { color: colors.text, fontWeight: "800", letterSpacing: -2, fontVariant: ["tabular-nums"] },
+  big: { ...plate, color: colors.text, fontVariant: ["tabular-nums"] },
   unit: { color: colors.textMuted, fontSize: 18, lineHeight: 24, fontWeight: "600" },
 }));

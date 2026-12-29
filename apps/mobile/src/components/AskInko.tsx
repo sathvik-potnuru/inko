@@ -17,7 +17,7 @@ import { useClipRecorder } from "../lib/useClipRecorder";
 import { sendQuestion, voiceAvailable, type Words } from "../lib/voiceApi";
 import { canReplyIn, replyLanguage, VOICE_TEXT } from "../lib/voiceText";
 import { useStore } from "../store";
-import { colors, font, radius, space, themedStyles } from "../theme";
+import { colors, font, plate, radius, space, themedStyles } from "../theme";
 import { BarChart, LineChart } from "./charts";
 import { EquipmentIcon } from "./EquipmentIcon";
 import { Text, TextInput } from "./Text";
@@ -226,7 +226,7 @@ function AskPopUp() {
   useEffect(() => {
     if (!listen || started.current) return;
     started.current = true;
-    void recorder.start();
+    void recorder.start("tap");
   }, [listen, recorder]);
 
   useEffect(() => {
@@ -246,14 +246,14 @@ function AskPopUp() {
     latest++;
     quiet(); // Or the mic would record Inko's voice.
     set({ busy: false, asked: "", found: null });
-    void recorder.start();
+    void recorder.start("tap");
   };
   const go = (href: string) => {
     close();
     router.push(href as never);
   };
   const details = found?.details ?? null;
-  const status = listening ? "Listening… tap the button when you're done" : recorder.state === "opening" ? "Starting the microphone…" : busy || recorder.state === "closing" ? "Looking it up…" : null;
+  const status = listening ? "Listening…" : recorder.state === "opening" ? "Starting the microphone…" : busy || recorder.state === "closing" ? "Looking it up…" : null;
 
   return (
     <View style={s.scrim}>
@@ -373,7 +373,7 @@ const s = themedStyles(() => ({
   micLarge: { width: 44, height: 44, borderRadius: 22 },
   examplesTitle: { paddingHorizontal: space.sm, paddingTop: space.sm },
   example: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.sm },
-  box: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.md, paddingRight: 2, minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.cardRaised },
+  box: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.md, paddingRight: 2, minHeight: 48, borderRadius: radius.md, backgroundColor: colors.cardRaised },
   input: { flex: 1, minWidth: 0, height: 48, color: colors.text, fontSize: 15 },
   // Above the pages, the keypad and the guide's tips, and below Inko's own questions (100).
   scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 85, alignItems: "center", justifyContent: "center", padding: space.lg, backgroundColor: colors.scrim },
@@ -382,7 +382,7 @@ const s = themedStyles(() => ({
   body: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
   foot: { paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   status: { minHeight: 140, alignItems: "center", justifyContent: "center", gap: space.md },
-  big: { fontSize: 34, lineHeight: 42, fontWeight: "800", letterSpacing: -0.8, color: colors.text, fontVariant: ["tabular-nums"] },
+  big: { ...plate, fontSize: 42, lineHeight: 44, color: colors.text, fontVariant: ["tabular-nums"] },
   note: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: colors.text },
   tiles: { flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.md },
   tile: { gap: 2 },

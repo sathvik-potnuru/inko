@@ -82,6 +82,12 @@ import { EyeIcon } from "phosphor-react-native/src/icons/Eye";
 import { EyeSlashIcon } from "phosphor-react-native/src/icons/EyeSlash";
 import { HeartIcon } from "phosphor-react-native/src/icons/Heart";
 import { StopIcon } from "phosphor-react-native/src/icons/Stop";
+import { PawPrintIcon } from "phosphor-react-native/src/icons/PawPrint";
+import { FilmStripIcon } from "phosphor-react-native/src/icons/FilmStrip";
+import { ForkKnifeIcon } from "phosphor-react-native/src/icons/ForkKnife";
+import { VideoCameraIcon } from "phosphor-react-native/src/icons/VideoCamera";
+import { ArrowClockwiseIcon } from "phosphor-react-native/src/icons/ArrowClockwise";
+import { PauseIcon } from "phosphor-react-native/src/icons/Pause";
 
 const ICONS = {
   "chevron-forward": [CaretRightIcon, false],
@@ -168,6 +174,13 @@ const ICONS = {
   "alert-circle": [WarningCircleIcon, true],
   "sunny-outline": [SunIcon, false],
   "moon-outline": [MoonIcon, false],
+  "paw-outline": [PawPrintIcon, false],
+  "film-outline": [FilmStripIcon, false],
+  "restaurant-outline": [ForkKnifeIcon, false],
+  "play-circle": [PlayCircleIcon, true],
+  "videocam-outline": [VideoCameraIcon, false],
+  "refresh": [ArrowClockwiseIcon, false],
+  "pause": [PauseIcon, true],
 } satisfies Record<string, [ComponentType<IconProps>, boolean]>;
 
 export type IconName = keyof typeof ICONS;
