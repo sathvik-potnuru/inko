@@ -228,6 +228,11 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **The new look and moving charts on a real phone.** We tested them in a browser, also with the installed
   app's layout. The installed app notices scrolling in another way (`components/useDrawIn.ts`), and we
   haven't seen that run or judged how smooth it is.
+- **The new About page on real phones.** The scroll story was tested in a browser at 390, 1024 and 1366 px,
+  forwards, backwards and with chapters left out. We haven't seen it on a real phone, where the demo runs in
+  a frame inside the page, so check that scrolling stays smooth on a cheaper one. One problem we fixed: going
+  back from Progress to the finished workout kept Progress's tip, because the guide looked at the page before
+  it had changed. A tip now waits until its page is open (`test/demoPlay.test.ts`).
 - **Real people.** We still need to test with real voices in a real gym.
 
 ## Feedback for Sarvam

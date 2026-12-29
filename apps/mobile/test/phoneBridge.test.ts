@@ -1,23 +1,17 @@
 /** The showcase page and its phone understand only a few messages, and nothing else. */
 import { expect, it } from "vitest";
-import { readFromPhone, readToPhone } from "../src/lib/phoneBridge";
+import { PLAY_STEPS, readFromPhone, readToPhone } from "../src/lib/phoneBridge";
 
-it("lets the showcase open the phone's main pages, start Push 1, open the guide and start over", () => {
-  expect(readToPhone({ from: "inko-showcase", action: "open", page: "/progress" })).toEqual({ from: "inko-showcase", action: "open", page: "/progress" });
-  for (const action of ["workout", "guide", "reset"] as const) expect(readToPhone({ from: "inko-showcase", action })).toEqual({ from: "inko-showcase", action });
+it("lets the showcase play a step, or leave the phone to the visitor", () => {
+  for (const step of PLAY_STEPS) expect(readToPhone({ from: "inko-showcase", action: "play", step })).toEqual({ from: "inko-showcase", action: "play", step });
+  expect(readToPhone({ from: "inko-showcase", action: "mine" })).toEqual({ from: "inko-showcase", action: "mine" });
 });
 
-it("turns the guide's tips on or off, and only with a yes or no", () => {
-  expect(readToPhone({ from: "inko-showcase", action: "tips", on: false })).toEqual({ from: "inko-showcase", action: "tips", on: false });
-  expect(readToPhone({ from: "inko-showcase", action: "tips", on: "yes" })).toBeNull();
-  expect(readToPhone({ from: "inko-showcase", action: "tips" })).toBeNull();
-});
-
-it("ignores any other page, action or sender", () => {
-  expect(readToPhone({ from: "inko-showcase", action: "open", page: "/account" })).toBeNull();
-  expect(readToPhone({ from: "inko-showcase", action: "open", page: "javascript:alert(1)" })).toBeNull();
+it("ignores any other step, action or sender", () => {
+  expect(readToPhone({ from: "inko-showcase", action: "play", step: "/account" })).toBeNull();
+  expect(readToPhone({ from: "inko-showcase", action: "play" })).toBeNull();
   expect(readToPhone({ from: "inko-showcase", action: "delete" })).toBeNull();
-  expect(readToPhone({ from: "someone", action: "guide" })).toBeNull();
+  expect(readToPhone({ from: "someone", action: "mine" })).toBeNull();
   expect([null, "guide", 3, []].map(readToPhone)).toEqual([null, null, null, null]);
 });
 

@@ -1,17 +1,14 @@
 /**
- * Lets the showcase page (`/about`) drive the phone beside it: open a page, start
- * Push 1, open the guide, turn its tips on or off, or start over. It tells the
- * page which screen is showing, whether a tip is up, and when someone touches the
- * phone. Does nothing outside that phone.
+ * Lets the showcase page (`/about`) drive the phone beside it: play a step of the
+ * guide, or leave the phone to the visitor. It tells the
+ * page which screen is showing, whether a tip is up, and when someone touches it. Does nothing outside that phone.
  */
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter, type Href } from "expo-router";
 import { useEffect, useRef } from "react";
-import { resetDemo } from "../lib/demo";
-import { hideTips, nextTip, useDemo } from "../lib/demoMode";
+import { hideTips, useDemo } from "../lib/demoMode";
+import { playStep, showPlayedTip } from "../lib/demoPlay";
 import { isEmbedded } from "../lib/embed";
-import { readToPhone, type FromPhone } from "../lib/phoneBridge";
-import { useOpenWorkout } from "../lib/useStartWorkout";
-import { useStore } from "../store";
+import { readToPhone, type FromPhone, type PlayStep } from "../lib/phoneBridge";
 
 /** Touches closer together than this are told once. */
 const TOUCH_EVERY_MS = 1000;
@@ -26,18 +23,25 @@ function Bridge() {
   const router = useRouter();
   const path = usePathname();
   const tips = useDemo((st) => st.showing !== null);
-  const openWorkout = useOpenWorkout();
-  // The listener stays the same while these change.
-  const latest = useRef({ path, openWorkout });
-  latest.current = { path, openWorkout };
-  /** Guide mode, as the page last chose. It starts off; Try it myself keeps tips away, also after starting over. */
-  const guided = useRef(false);
+  /** The step played last, or null once a person has used the phone. */
+  const played = useRef<PlayStep | null>(null);
+  /** The page a played step is opening, whose tip still has to come. */
+  const opening = useRef<string | null>(null);
+  const at = useRef(path);
+  at.current = path;
+  const showTip = () => {
+    if (opening.current !== at.current || !played.current) return;
+    opening.current = null;
+    showPlayedTip(played.current);
+  };
+  useEffect(showTip, [path]);
 
   useEffect(() => tell({ from: "inko-phone", event: "state", path, tips }), [path, tips]);
 
   useEffect(() => {
     let last = 0;
     const onTouch = () => {
+      played.current = opening.current = null;
       if (Date.now() - last < TOUCH_EVERY_MS) return;
       last = Date.now();
       tell({ from: "inko-phone", event: "touch" });
@@ -52,22 +56,20 @@ function Bridge() {
       if (e.source !== window.parent || e.origin !== window.location.origin) return;
       const ask = readToPhone(e.data);
       if (!ask) return;
-      // The list of the guide's steps opens for "guide", and closes for anything else.
-      useDemo.setState({ list: ask.action === "guide" });
-      if (ask.action === "open") router.navigate(ask.page);
-      else if (ask.action === "tips") {
-        guided.current = ask.on;
-        if (!ask.on) hideTips();
-        else if (useDemo.getState().showing === null) nextTip();
-      } else if (ask.action === "reset") {
-        router.dismissTo("/");
-        resetDemo();
-        if (!guided.current) hideTips();
-      } else if (ask.action === "workout") {
-        const { active, routines } = useStore.getState();
-        if (active && latest.current.path === "/workout") return;
-        latest.current.openWorkout({ routineId: routines.find((r) => r.name === "Push 1")?.id });
+      if (ask.action === "play") {
+        if (ask.step === played.current) return;
+        const page = playStep(ask.step, played.current);
+        played.current = ask.step;
+        // Tabs are gone back to, so playing up and down doesn't pile up pages.
+        if (page === "/" || page === "/progress") router.dismissTo(page);
+        else if (page !== "/workout") router.replace(page as Href);
+        else router.navigate(page);
+        opening.current = page.split("?")[0]!;
+        showTip(); // The page may be open already.
+        return;
       }
+      played.current = opening.current = null;
+      hideTips();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

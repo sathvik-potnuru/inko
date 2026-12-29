@@ -4,18 +4,16 @@
  * from the page's own website (`components/PhoneBridge.tsx`).
  */
 
-/** Pages the showcase can open on the phone. */
-export const PHONE_PAGES = ["/", "/train", "/progress", "/community"] as const;
-export type PhonePage = (typeof PHONE_PAGES)[number];
+/** What the phone can play by itself: Home, then a workout with the guide's tips, then the charts. */
+export const PLAY_STEPS = ["home", "start", "set", "fix", "finish", "progress"] as const;
+export type PlayStep = (typeof PLAY_STEPS)[number];
 
 /** From the showcase to the phone. */
 export type ToPhone =
-  | { from: "inko-showcase"; action: "open"; page: PhonePage }
-  | { from: "inko-showcase"; action: "workout" }
-  | { from: "inko-showcase"; action: "guide" }
-  | { from: "inko-showcase"; action: "reset" }
-  /** Guide mode shows the demo's tips; Try it myself puts them away and keeps them away. */
-  | { from: "inko-showcase"; action: "tips"; on: boolean };
+  /** Shows one step of the guide, as if someone had just done it. */
+  | { from: "inko-showcase"; action: "play"; step: PlayStep }
+  /** Someone wants to use the phone themselves: the tips go away and nothing plays. */
+  | { from: "inko-showcase"; action: "mine" };
 
 /**
  * From the phone to the showcase: the page it shows now and whether a tip is up,
@@ -29,12 +27,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 /** What the showcase asked for, or null for anything else. */
 export function readToPhone(data: unknown): ToPhone | null {
   if (!isRecord(data) || data.from !== "inko-showcase") return null;
-  if (data.action === "open") {
-    const page = PHONE_PAGES.find((p) => p === data.page);
-    return page ? { from: "inko-showcase", action: "open", page } : null;
+  if (data.action === "play") {
+    const step = PLAY_STEPS.find((p) => p === data.step);
+    return step ? { from: "inko-showcase", action: "play", step } : null;
   }
-  if (data.action === "workout" || data.action === "guide" || data.action === "reset") return { from: "inko-showcase", action: data.action };
-  if (data.action === "tips" && typeof data.on === "boolean") return { from: "inko-showcase", action: "tips", on: data.on };
+  if (data.action === "mine") return { from: "inko-showcase", action: "mine" };
   return null;
 }
 

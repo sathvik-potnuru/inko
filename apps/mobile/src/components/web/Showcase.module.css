@@ -3,8 +3,7 @@
  * (Showcase.web.tsx), so none are written here. Each font name is one weight,
  * registered by expo-font, so text keeps font-weight 400 and never gets a fake bold.
  *
- * Type: Anek, made for Indian scripts, for what people say and the headings;
- * Noto Sans, the app's own face, for everything else.
+ * Type: Geist, with Anek for the Hindi and Telugu sentences.
  */
 
 .page {
@@ -40,6 +39,11 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 6px;
+}
+
+/* The gym lines are wider than the window. "hidden" here would stop the phone from staying in view. */
+.main {
+  overflow-x: clip;
 }
 
 .srOnly {
@@ -160,32 +164,10 @@
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* The two columns: the story, and the phone that stays in view */
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-}
-
-.story {
-  min-width: 0;
-  max-width: 640px;
-}
-
-@media (min-width: 960px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 460px);
-    column-gap: clamp(40px, 5vw, 96px);
-  }
-}
-
-/* ----------------------------------------------------------------------------------------- */
 /* The opening */
 
 .hero {
+  max-width: 660px;
   min-height: calc(100dvh - 64px);
   display: flex;
   flex-direction: column;
@@ -360,101 +342,10 @@
   max-width: 34em;
 }
 
-/* ----------------------------------------------------------------------------------------- */
-/* Features: plain sections with a hairline between them, no cards */
-
-.features {
-  border-top: 1px solid var(--line);
-}
-
-.feature,
-.how {
-  padding: 72px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.featureTitle {
-  margin: 0 0 14px;
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: clamp(30px, 3.2vw, 44px);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-
 .body {
   margin: 0;
   color: var(--muted);
   max-width: 34em;
-}
-
-.phoneLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 28px;
-  min-height: 44px;
-  padding: 0 18px 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-family: var(--body-strong);
-  font-size: 15px;
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.phoneLink:hover {
-  background: var(--accent-soft);
-}
-
-.phoneIcon {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-}
-
-/* What you say, and what Inko does */
-
-.talk {
-  list-style: none;
-  margin: 32px 0 0;
-  padding: 0;
-}
-
-.talkRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
-}
-
-.talkRow:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-@media (min-width: 640px) {
-  .talkRow {
-    grid-template-columns: 9.5em minmax(0, 1fr);
-    column-gap: 20px;
-  }
-
-  .talkDid {
-    grid-column: 2;
-  }
-}
-
-.talkWhen {
-  font-size: 14px;
-  color: var(--faint);
-  padding-top: 6px;
 }
 
 .talkSaid {
@@ -466,18 +357,9 @@
   color: var(--text);
 }
 
-.talkDid {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  color: var(--text);
-}
-
 /* Checked before it's saved */
 
 .check {
-  margin-top: 32px;
   padding: 24px;
   border-radius: 20px;
   background: var(--card);
@@ -563,30 +445,10 @@
   color: var(--muted);
 }
 
-/* Languages, each in its own script */
-
-.languages {
-  list-style: none;
-  margin: 28px 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 24px;
-  row-gap: 6px;
-  font-family: var(--display-soft);
-  font-size: clamp(24px, 2.4vw, 32px);
-  line-height: 1.5;
-  color: var(--text);
-}
-
-.languages li:first-child {
-  color: var(--accent);
-}
-
 /* Hands-free: the bench view, going round its loop */
 
 .scene {
-  margin-top: 32px;
+  min-width: 0;
 }
 
 .glance {
@@ -815,7 +677,6 @@
 /* Train with your people: a space's week, and its workouts coming in */
 
 .space {
-  margin-top: 32px;
   padding: 22px 24px 18px;
   border-radius: 20px;
   background: var(--card);
@@ -1028,7 +889,9 @@
 .chartLine {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke-width: 4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--p, 1));
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -1044,49 +907,20 @@
 .chartLabel {
   fill: var(--faint);
   font-family: var(--body);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .chartValue {
   fill: var(--text);
   font-family: var(--display-soft);
-  font-size: 18px;
+  font-size: 30px;
   font-variant-numeric: tabular-nums;
 }
 
 .caption {
-  margin-top: 12px;
+  margin-top: 16px;
   font-size: 14px;
   color: var(--faint);
-  max-width: 38em;
-}
-
-/* How a set gets logged: a real sequence, so it's numbered */
-
-.steps {
-  list-style: none;
-  counter-reset: step;
-  margin: 32px 0 0;
-  padding: 0;
-}
-
-.step {
-  counter-increment: step;
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  column-gap: 12px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-}
-
-.step::before {
-  content: counter(step);
-  grid-row: span 2;
-  font-family: var(--display);
-  font-size: 26px;
-  line-height: 1.1;
-  color: var(--quiet);
-  font-variant-numeric: tabular-nums;
 }
 
 .stepTitle {
@@ -1102,63 +936,32 @@
 /* The end of the page */
 
 .end {
-  padding: 88px 0 64px;
+  padding: 40px var(--gutter) 64px;
+  text-align: center;
+  overflow: hidden;
 }
 
 .endLine {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(32px, 4vw, 56px);
+  font-size: clamp(36px, 5.6vw, 80px);
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: var(--text);
   max-width: 14em;
+  margin-inline: auto;
 }
 
 .end .actions {
+  justify-content: center;
   margin-top: 28px;
 }
 
 .credit {
-  margin: 56px 0 0;
+  margin: 56px auto 0;
   font-size: 14px;
   color: var(--faint);
   max-width: 40em;
-}
-
-/* ----------------------------------------------------------------------------------------- */
-/* The phone */
-
-.stage {
-  position: sticky;
-  top: 64px;
-  align-self: start;
-  height: calc(100dvh - 64px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 16px 0;
-}
-
-.stage::before {
-  /* A soft light on the phone, like a lamp over a bench. */
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 10% -10% 25%;
-  background: radial-gradient(closest-side, var(--accent-soft), transparent);
-  pointer-events: none;
-}
-
-/* Guide / Try it myself, above the phone's top right corner. */
-.modeRow {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  flex: none;
 }
 
 .modes {
@@ -1236,17 +1039,6 @@
   font-size: 15px;
 }
 
-.controls {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
 .stageNote {
   margin: 0;
   font-size: 14px;
@@ -1256,52 +1048,482 @@
   text-wrap: balance;
 }
 
-.stageActions {
-  display: flex;
-  gap: 20px;
+/* ----------------------------------------------------------------------------------------- */
+/* One set: the opening and five chapters, with the phone and the lifter staying in view */
+
+.show {
+  position: relative;
 }
 
-.inlineButton:disabled {
-  cursor: default;
-  opacity: 0.5;
+/* As tall as the words beside it, and takes no room itself. The stage slides down along it. */
+.rail {
+  position: absolute;
+  inset: 0;
 }
 
-.inlineButton {
-  font: inherit;
-  font-size: 14px;
-  min-height: 44px;
+.stage {
+  position: sticky;
+  top: 64px;
+  height: calc(100dvh - 64px);
+  overflow: hidden;
+  perspective: 1400px;
+}
+
+.words {
+  position: relative;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  /* The phone behind the empty side can still be used. */
+  pointer-events: none;
+}
+
+.hero > *,
+.chapterText {
+  pointer-events: auto;
+}
+
+.chapter {
+  height: 105dvh;
+}
+
+/* Room for eight reps. */
+.chapter.chapterLong {
+  height: 210dvh;
+}
+
+.chapterText {
+  position: sticky;
+  top: 30dvh;
+  width: min(100%, 27vw, 380px);
+}
+
+.bigTitle {
+  margin: 0 0 16px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(34px, 3.7vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.chapterSay {
+  margin: 0 0 16px;
+  font-family: var(--display-soft);
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.2;
   color: var(--accent);
-  background: none;
-  border: 0;
-  padding: 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+}
+
+.phoneSide {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  right: max(var(--gutter), calc((100vw - 1360px) / 2 + var(--gutter)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.turn {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+/* The lifter stands between the words and the phone, on a floor as wide as the window. */
+.lifterBox {
+  position: absolute;
+  z-index: 1;
+  left: 30%;
+  width: 38%;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.lifterBox {
+  transition: opacity 240ms ease;
+}
+
+.stage[data-opening="yes"] .lifterBox {
+  opacity: 0;
+}
+
+.lifter {
+  position: absolute;
+  inset: auto 0 9% 0;
+  width: 100%;
+  height: 72%;
+  overflow: visible;
+}
+
+.body,
+.bench,
+.lifterFloor {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.body {
+  stroke: var(--accent);
+  stroke-width: 3.4;
+}
+
+.bench {
+  stroke: var(--faint);
+  stroke-width: 2.4;
+}
+
+.lifterFloor {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.plateRing {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+
+.plateHole {
+  fill: var(--text);
+}
+
+/* The rep being done, as large as a gym's timer. */
+.reps {
+  position: absolute;
+  top: 5%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: clamp(90px, 13vw, 190px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.reps small {
+  margin-left: 0.4em;
+  font-family: var(--body);
+  font-size: 18px;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
 /* ----------------------------------------------------------------------------------------- */
-/* Narrow windows */
+/* The line that joins the parts */
 
-/* Without the phone beside it, the opening needn't fill the window. */
+.gymLine {
+  display: block;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.floorLine,
+.detailLine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+.floorLine {
+  stroke-dashoffset: calc(1 - var(--p, 1));
+}
+
+/* The inner lines follow once the outline is past the middle. */
+.detailLine {
+  stroke-dashoffset: calc(1 - clamp(0, (var(--p, 1) - 0.55) / 0.4, 1));
+  opacity: clamp(0, (var(--p, 1) - 0.55) * 20, 1);
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* How a set gets logged: a bar being loaded */
+
+.bar {
+  height: 340dvh;
+}
+
+.barStage {
+  position: sticky;
+  top: 64px;
+  min-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 5dvh, 56px);
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px var(--gutter);
+  overflow: hidden;
+}
+
+.barStage .bigTitle {
+  margin: 0;
+  text-align: center;
+}
+
+.barbell {
+  width: 100%;
+  overflow: visible;
+}
+
+.barSteel,
+.barSleeve,
+.barCollar {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.barSteel {
+  stroke-width: 5;
+}
+
+.barSleeve {
+  stroke-width: 12;
+}
+
+.barCollar {
+  stroke-width: 12;
+}
+
+.plateEdge {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.35;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The steps really are a sequence, so they're numbered. */
+.barSteps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.barStep {
+  counter-increment: step;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 260ms ease;
+}
+
+.barStep[data-on="no"] {
+  opacity: 0.28;
+}
+
+.barStep::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: var(--paint);
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* The other features */
+
+.feature,
+.wide,
+.offline {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: clamp(72px, 14dvh, 150px) var(--gutter);
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  column-gap: clamp(40px, 7vw, 120px);
+  row-gap: 32px;
+}
+
+.offline {
+  padding-top: 24px;
+}
+
+.tongues {
+  padding: clamp(56px, 10dvh, 110px) 0;
+  overflow: hidden;
+}
+
+.tongues > .bigTitle,
+.tongues > .body {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.tongues > .body {
+  /* Keeps the same left edge as the title, whatever the width. */
+  width: 100%;
+}
+
+.tongueRows {
+  margin-top: 40px;
+}
+
+.tongueRow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.6em;
+  white-space: nowrap;
+  font-family: var(--display);
+  /* Only for scripts drawn in the phone's own font. Geist and Anek are heavy already. */
+  font-weight: 800;
+  font-size: clamp(44px, 8vw, 124px);
+  line-height: 1.35;
+  color: var(--text);
+  transform: translateX(calc((0.5 - var(--p, 0.5)) * 46vw));
+  will-change: transform;
+}
+
+.tongueRow:nth-child(2) {
+  color: var(--accent);
+  transform: translateX(calc((var(--p, 0.5) - 0.5) * 46vw));
+}
+
+.lastLift {
+  display: block;
+  width: min(420px, 74vw);
+  height: min(400px, 40dvh);
+  margin: 0 auto 40px;
+  overflow: visible;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Narrow windows: the phone and the lifter above, the words below them */
+
 @media (max-width: 959px) {
   .hero {
-    min-height: auto;
-    padding: 72px 0 80px;
+    max-width: none;
+    padding: 24px 0 40px;
+  }
+
+  .phoneSide {
+    top: 16px;
+    bottom: auto;
+    right: 20px;
+  }
+
+  .stage[data-opening="yes"] .phoneSide {
+    visibility: hidden;
+  }
+
+  .lifterBox {
+    left: 0;
+    width: 42%;
+    top: 0;
+    bottom: auto;
+    height: calc(50dvh + 16px);
+  }
+
+  .lifter {
+    inset: auto 0 0 8px;
+    width: calc(100% - 16px);
+    height: 62%;
+  }
+
+  .reps {
+    top: 6%;
+    font-size: 84px;
+  }
+
+  .reps small {
+    display: block;
+    margin: 4px 0 0;
+    font-size: 15px;
+  }
+
+  .chapterText {
+    top: calc(50dvh + 64px + 36px);
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .chapterText .bigTitle {
+    margin-bottom: 10px;
+    font-size: clamp(28px, 8vw, 40px);
+  }
+
+  .chapterSay {
+    margin-bottom: 8px;
+  }
+
+  .feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Wider than the window, so the pieces are large enough. The floor goes on past it anyway. */
+  .gymLine {
+    width: 200vw;
+    margin-left: -50vw;
+  }
+
+  .bar {
+    height: 300dvh;
+  }
+
+  .barbell {
+    width: 126%;
+    margin-left: -13%;
+  }
+
+  .barSteps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .barStep {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 0;
+  }
+
+  .barStep::before {
+    grid-row: span 2;
+    margin: 0;
   }
 }
 
 @media (max-width: 720px) {
   .navLink {
     display: none;
-  }
-
-  .hero {
-    padding: 48px 0 64px;
-  }
-
-  .feature,
-  .how {
-    padding: 56px 0;
   }
 }
 
@@ -1329,8 +1551,20 @@
   .memberBar,
   .restBar,
   .filled,
-  .loop li {
+  .loop li,
+  .reps,
+  .lifterBox,
+  .barStep {
     transition: none;
+  }
+
+  /* Nothing to scroll through when the bar is already loaded. */
+  .bar {
+    height: auto;
+  }
+
+  .barStage {
+    position: static;
   }
 
   .member::before {

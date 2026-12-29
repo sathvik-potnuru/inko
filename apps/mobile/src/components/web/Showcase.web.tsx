@@ -1,7 +1,11 @@
 /**
  * The website's showcase page (`/about`), for visitors who haven't started yet.
- * What Inko does is on the left. On the right is the real app, running the demo
- * in a phone the visitor can use, which the page can drive (`PhoneBridge.tsx`).
+ * It tells the story of one set. While the opening and five chapters scroll, a
+ * phone with the real demo stays in view and plays each step, beside a lifter the
+ * scroll moves (`ShowcaseStage.tsx`). Below it are the other features, joined by a
+ * line that draws gym equipment (`ShowcaseLines.tsx`).
+ *
+ * Everything that moves with the scroll also moves back (`scrub.tsx`).
  *
  * The page is always dark, like that phone. It's plain HTML and CSS because it
  * only exists in browsers. Every colour still comes from `theme.ts`.
@@ -15,12 +19,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { communityFeed } from "../../lib/community";
 import { GREETINGS } from "../../lib/greetings";
 import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
-import { readFromPhone, readToPhone, type ToPhone } from "../../lib/phoneBridge";
+import type { PlayStep } from "../../lib/phoneBridge";
 import { sampleGym } from "../../lib/sampleGym";
+import { passing, ramp } from "../../lib/scrollStory";
 import { estimatedMax, exerciseHistory } from "../../lib/stats";
 import { useStore } from "../../store";
 import { darkColors, darkMuscles } from "../../theme";
 import styles from "./Showcase.module.css";
+import { GymLine, LastLift, LoadedBar } from "./ShowcaseLines";
+import { Stage, usePhone, usePlay } from "./ShowcaseStage";
+import { ScrubArea, useScrub, useScrubStyle } from "./scrub";
 
 const shown = {
   "--bg": darkColors.bg,
@@ -38,17 +46,7 @@ const shown = {
   "--quiet": darkColors.chartPast,
 } as CSSProperties;
 
-/** The phone is drawn at this size, then made smaller to fit the window. */
-const SCREEN = { width: 375, height: 780 };
-const BEZEL = 12;
-const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
-/** Room for the words and buttons under the phone, and the bar at the top. */
-const BELOW_PHONE = 150;
-/** The Guide / Try it myself switch above the phone. */
-const ABOVE_PHONE = 48;
-const TOP_BAR = 64;
-
-/** From this width the phone sits beside the words. Below it, "Try the demo" opens it full screen. */
+/** From this width the phone can be used, beside the words. Below it, it only plays. */
 const SIDE_BY_SIDE = "(min-width: 960px)";
 
 // ---------------------------------------------------------------------------------------------
@@ -60,9 +58,10 @@ export function Showcase() {
   const wide = useMedia(SIDE_BY_SIDE);
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const phone = usePhone();
+  const [step, setStep] = useState<PlayStep>("home");
   const scroller = useRef<HTMLDivElement>(null);
-
-  useFollow(phone, wide);
+  const show = useRef<HTMLDivElement>(null);
+  usePlay(phone, step);
 
   const startLabel = started ? "Open Inko" : "Start training";
   const start = () => router.push(started ? "/" : "/welcome");
@@ -91,95 +90,121 @@ export function Showcase() {
         </nav>
       </header>
 
-      <div className={styles.split}>
-        <main className={styles.story}>
-          <div data-follow={follow({ from: "inko-showcase", action: "open", page: "/" })}>
-            <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onGuide={() => phone.send({ from: "inko-showcase", action: "guide" })} />
+      <ScrubArea root={scroller} still={still}>
+        <main className={styles.main}>
+          <div ref={show} className={styles.show}>
+            <Stage phone={phone} show={show} wide={wide} opening={step === "home"} onStep={setStep} />
+            <div className={styles.words}>
+              <Hero still={still} startLabel={startLabel} onStart={start} onWatch={() => goTo("features")} />
+              <div id="features">
+                {STORY.map((c) => (
+                  <Chapter key={c.title} {...c} />
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div id="features" className={styles.features}>
-            <Feature
-              title="It follows your workout"
-              lead="Inko knows which exercise is on the screen and whether you're resting, so a few words are enough."
-              action={wide ? { label: "Start Push 1 on the phone", ask: { from: "inko-showcase", action: "workout" } } : null}
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <Talk />
-            </Feature>
+          <GymLine piece="dumbbell" />
+          <LoadedBar title="How a set gets logged" steps={STEPS} />
 
-            <Feature
-              title="Checked before it's saved"
-              lead="Speech models slip on numbers. Inko places each number by the word beside it, and Sarvam Prism scores the whole set against what you said. If it doesn't fit, Inko asks you to say it again instead of guessing."
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <Checked still={still} />
-            </Feature>
+          <Feature
+            title="Checked before it's saved"
+            lead="Speech models slip on numbers. Inko places each number by the word beside it, and Sarvam Prism scores the whole set against what you said. If it doesn't fit, Inko asks you to say it again instead of guessing."
+          >
+            <Checked still={still} />
+          </Feature>
 
-            <Feature title="Answers in your language" lead="Turn on spoken replies and Inko confirms every set out loud, in a male or female voice, in any of these." send={phone.send}>
-              <Languages />
-            </Feature>
+          <GymLine piece="rack" />
+          <Feature
+            title="Hands-free between sets"
+            lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
+          >
+            <HandsFree still={still} />
+          </Feature>
 
-            <Feature
-              title="Hands-free between sets"
-              lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
-              follow={{ from: "inko-showcase", action: "workout" }}
-              send={phone.send}
-            >
-              <HandsFree still={still} />
-            </Feature>
+          <Languages />
 
-            <Feature
-              title="Progress you can read"
-              lead="Records, estimated max, weekly volume, a calendar with your streak, and what to lift next time. All of it comes from the sets you logged."
-              action={wide ? { label: "Open Progress on the phone", ask: { from: "inko-showcase", action: "open", page: "/progress" } } : null}
-              follow={{ from: "inko-showcase", action: "open", page: "/progress" }}
-              send={phone.send}
-            >
-              <BenchChart />
-            </Feature>
+          <section className={styles.wide} aria-labelledby="progress-title">
+            <h2 id="progress-title" className={styles.bigTitle}>
+              Progress you can read
+            </h2>
+            <p className={styles.body}>Records, estimated max, weekly volume, a calendar with your streak, and what to lift next time. All of it comes from the sets you logged.</p>
+            <BenchChart wide={wide} />
+          </section>
 
-            <Feature
-              title="Train with your people"
-              lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
-              action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
-              follow={{ from: "inko-showcase", action: "open", page: "/community" }}
-              send={phone.send}
-            >
-              <SpaceBoard still={still} />
-            </Feature>
+          <GymLine piece="kettlebell" />
+          <Feature
+            title="Train with your people"
+            lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
+          >
+            <SpaceBoard still={still} />
+          </Feature>
 
-            <Feature
-              title="Works without signal"
-              lead="Everything is saved on your phone first, so a basement gym with no network is fine. Inko uploads your workouts when you're back online."
-              send={phone.send}
-            />
-          </div>
-
-          <How />
+          <section className={styles.offline} aria-labelledby="offline-title">
+            <h2 id="offline-title" className={styles.bigTitle}>
+              Works without signal
+            </h2>
+            <p className={styles.body}>Everything is saved on your phone first, so a basement gym with no network is fine. Inko uploads your workouts when you're back online.</p>
+          </section>
 
           <footer className={styles.end}>
+            <LastLift />
             <p className={styles.endLine}>Your next set is the first one Inko logs.</p>
             <div className={styles.actions}>
               <button type="button" className={styles.button} onClick={start}>
                 {startLabel}
               </button>
-              {wide ? null : (
-                <a className={styles.buttonQuiet} href="/demo">
-                  Try the demo
-                </a>
-              )}
+              <a className={styles.buttonQuiet} href="/demo">
+                Try the demo
+              </a>
             </div>
             <p className={styles.credit}>
               Made for the Sarvam Year-End Hackathon. Speech by Saaras, understanding by Sarvam 105B, checking by Sarvam Prism, and the voice by Bulbul.
             </p>
           </footer>
         </main>
-
-        {wide ? <Stage phone={phone} /> : null}
-      </div>
+      </ScrubArea>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The five chapters beside the phone. Each is one step of the demo's guide (CHAPTERS in
+// lib/scrollStory.ts), in the same order.
+
+const guideSays = (id: "set" | "fix", lang: "en" | "hi" | "te"): string => wordsToSay(GUIDE.find((s) => s.id === id)!, lang)!;
+
+const STORY: { title: string; say?: string; body: string; long?: boolean }[] = [
+  { title: "You lift. That's the hard part.", body: "Scroll to do the reps. Scroll back up to lower the bar.", long: true },
+  { title: "Then you say it.", say: guideSays("set", "en"), body: "Inko finds the exercise, fills in the weight and the reps, ticks the set and starts your rest." },
+  { title: "Got two more? Say that.", say: guideSays("fix", "en"), body: "Inko knows which set you mean, and changes only that number." },
+  { title: "Finish, and see what you did.", body: "The whole workout on one page: volume, sets for each muscle, and any new record." },
+  { title: "Watch the weeks add up.", body: "Every set goes into your charts, your calendar and your records." },
+];
+
+function Chapter({ title, say, body, long }: (typeof STORY)[number]) {
+  const box = useRef<HTMLElement>(null);
+  const text = useRef<HTMLDivElement>(null);
+  // The words stay in place, come in as their chapter starts and are gone before the next ones.
+  useScrub(
+    box,
+    ({ top, height }, view) => {
+      const el = text.current;
+      if (!el) return 1;
+      const place = parseFloat(getComputedStyle(el).top) || view * 0.35;
+      const left = top + height - (place + el.offsetHeight);
+      return Math.min(ramp(top, place + 200, place + 40), ramp(left, -120, 40));
+    },
+    (at) => text.current?.style.setProperty("opacity", at.toFixed(3)),
+  );
+  return (
+    <section ref={box} data-chapter="" className={long ? `${styles.chapter} ${styles.chapterLong}` : styles.chapter}>
+      <div ref={text} className={styles.chapterText}>
+        <h2 className={styles.bigTitle}>{title}</h2>
+        {say ? <p className={styles.chapterSay}>“{say}”</p> : null}
+        <p className={styles.body}>{body}</p>
+      </div>
+    </section>
   );
 }
 
@@ -195,9 +220,6 @@ interface Saying {
   reps: string;
   note: string;
 }
-
-/** What the demo's guide asks people to say, in its words for each language. */
-const guideSays = (id: "set" | "fix", lang: "hi" | "te"): string => wordsToSay(GUIDE.find((s) => s.id === id)!, lang)!;
 
 /** Sentences Inko is tested with, in the order a workout would go. The Hindi and Telugu ones come from the guide. */
 const SAYINGS: Saying[] = [
@@ -260,7 +282,7 @@ function useSayings(still: boolean): Moment {
   return moment;
 }
 
-function Hero({ still, wide, startLabel, onStart, onGuide }: { still: boolean; wide: boolean; startLabel: string; onStart: () => void; onGuide: () => void }) {
+function Hero({ still, startLabel, onStart, onWatch }: { still: boolean; startLabel: string; onStart: () => void; onWatch: () => void }) {
   const moment = useSayings(still);
   const saying = SAYINGS[moment.saying]!;
   const words = saying.said.split(" ");
@@ -307,15 +329,9 @@ function Hero({ still, wide, startLabel, onStart, onGuide }: { still: boolean; w
         <button type="button" className={styles.button} onClick={onStart}>
           {startLabel}
         </button>
-        {wide ? (
-          <button type="button" className={styles.buttonQuiet} onClick={onGuide}>
-            Show me what to try
-          </button>
-        ) : (
-          <a className={styles.buttonQuiet} href="/demo">
-            Try the demo
-          </a>
-        )}
+        <button type="button" className={styles.buttonQuiet} onClick={onWatch}>
+          Watch one set
+        </button>
       </div>
     </section>
   );
@@ -333,72 +349,19 @@ function Tick() {
 // ---------------------------------------------------------------------------------------------
 // Features.
 
-interface PhoneAction {
-  label: string;
-  ask: ToPhone;
-}
-
-/**
- * @param follow the screen the phone shows while this part of the page is in the middle of the window
- */
-function Feature({ title, lead, action, follow: screen, send, children }: { title: string; lead: string; action?: PhoneAction | null; follow?: ToPhone; send: (ask: ToPhone) => void; children?: ReactNode }) {
+/** Words on one side, and the thing itself on the other. */
+function Feature({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
-    <section className={styles.feature} aria-labelledby={id} data-follow={screen ? follow(screen) : undefined}>
-      <h2 id={id} className={styles.featureTitle}>
-        {title}
-      </h2>
-      <p className={styles.body}>{lead}</p>
+    <section className={styles.feature} aria-labelledby={id}>
+      <div>
+        <h2 id={id} className={styles.bigTitle}>
+          {title}
+        </h2>
+        <p className={styles.body}>{lead}</p>
+      </div>
       {children}
-      {action ? (
-        <button type="button" className={styles.phoneLink} onClick={() => send(action.ask)}>
-          <PhoneIcon />
-          {action.label}
-        </button>
-      ) : null}
     </section>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg className={styles.phoneIcon} viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="4" y="1.5" width="8" height="13" rx="2" />
-      <path d="M7 12h2" />
-    </svg>
-  );
-}
-
-const TALK: { when: string; said: string; did: string; changed?: boolean }[] = [
-  { when: "Bench on the screen", said: "60 kilo, 8 reps", did: "Set 2, 60 kg × 8" },
-  { when: "During the rest", said: "No, 10 reps", did: "Set 2 is now 60 kg × 10", changed: true },
-  { when: "After the rest", said: "65 kilo, 6 reps", did: "Set 3, 65 kg × 6" },
-  { when: "Any time", said: "Dumbbell curls, 12 kilo, 12 reps", did: "Dumbbell curl added, 12 kg × 12" },
-];
-
-function Talk() {
-  return (
-    <ol className={styles.talk} aria-label="What you say, and what Inko does">
-      {TALK.map((t) => (
-        <li key={t.said} className={styles.talkRow}>
-          <span className={styles.talkWhen}>{t.when}</span>
-          <span className={styles.talkSaid}>“{t.said}”</span>
-          <span className={styles.talkDid}>
-            {t.changed ? <EditMark /> : <Tick />}
-            {t.did}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function EditMark() {
-  return (
-    <svg className={styles.edit} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9.25" />
-      <path d="M6.5 13.5l.6-2.4 5.2-5.2 1.8 1.8-5.2 5.2z" />
-    </svg>
   );
 }
 
@@ -407,8 +370,9 @@ function Checked({ still }: { still: boolean }) {
   const inView = useInView(box);
   const [caught, setCaught] = useState(still);
   useEffect(() => {
-    if (inView) setCaught(true);
-  }, [inView]);
+    // Taken back when it leaves, so it plays again on the way up.
+    if (!still) setCaught(inView);
+  }, [inView, still]);
   return (
     <div ref={box} className={styles.check} data-caught={caught ? "yes" : "no"}>
       <p className={styles.talkSaid}>“15 kilo, 35 reps”</p>
@@ -429,15 +393,29 @@ function Checked({ still }: { still: boolean }) {
   );
 }
 
+/** Three rows that slide past each other as the page scrolls. The middle one goes the other way. */
 function Languages() {
+  const box = useRef<HTMLElement>(null);
+  useScrubStyle(box, ({ top, height }, view) => ramp(view - top, 0, view + height), 0.5);
+  const rows = [GREETINGS.slice(0, 4), GREETINGS.slice(4, 8), GREETINGS.slice(8)];
   return (
-    <ul className={styles.languages} aria-label="Languages for spoken replies">
-      {GREETINGS.map((g) => (
-        <li key={g.lang} lang={g.lang}>
-          {g.name}
-        </li>
-      ))}
-    </ul>
+    <section ref={box} className={styles.tongues} aria-labelledby="languages-title">
+      <h2 id="languages-title" className={styles.bigTitle}>
+        Answers in your language
+      </h2>
+      <p className={styles.body}>Turn on spoken replies and Inko confirms every set out loud, in a male or female voice, in any of these.</p>
+      <div className={styles.tongueRows}>
+        {rows.map((row, i) => (
+          <ul key={i} className={styles.tongueRow}>
+            {row.map((g) => (
+              <li key={g.lang} lang={g.lang}>
+                {g.name}
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -681,7 +659,17 @@ function useInView(ref: RefObject<HTMLElement | null>): boolean {
 }
 
 /** The demo's bench press, from the same made-up workouts the phone shows. */
-function BenchChart() {
+function BenchChart({ wide }: { wide: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  // The line is drawn by the scroll, and each workout's dot comes when the line reaches it.
+  useScrub(box, passing, (at) => {
+    const fig = box.current;
+    if (!fig) return;
+    fig.style.setProperty("--p", at.toFixed(4));
+    const dots = fig.querySelectorAll<SVGElement>("circle");
+    dots.forEach((dot, i) => (dot.style.opacity = at >= i / (dots.length - 1) - 0.001 ? "1" : "0"));
+    fig.querySelector<SVGElement>("[data-last]")!.style.opacity = ramp(at, 0.9, 1).toFixed(3);
+  });
   const points = useMemo(() => {
     const history = exerciseHistory(sampleGym().workouts, "flat_barbell_bench");
     return history
@@ -694,9 +682,10 @@ function BenchChart() {
   }, []);
   if (points.length < 2) return null;
 
-  const W = 560;
-  const H = 180;
-  const pad = { top: 18, bottom: 26, side: 6 };
+  // Drawn smaller in a narrow window, so its words stay readable.
+  const W = wide ? 1100 : 420;
+  const H = wide ? 340 : 250;
+  const pad = { top: 52, bottom: 34, side: 8 };
   const lo = Math.floor(Math.min(...points.map((p) => p.best)) - 2);
   const hi = Math.ceil(Math.max(...points.map((p) => p.best)) + 2);
   const x = (i: number) => pad.side + (i / (points.length - 1)) * (W - 2 * pad.side);
@@ -707,12 +696,12 @@ function BenchChart() {
   const weeks = Math.round((Date.now() - points[0]!.at) / (7 * 24 * 3600 * 1000));
 
   return (
-    <figure className={styles.chart}>
+    <figure ref={box} className={styles.chart}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Estimated max on bench went from ${first.toFixed(0)} kg to ${last.toFixed(0)} kg over ${weeks} weeks.`}>
         <line className={styles.chartBase} x1={0} x2={W} y1={H - pad.bottom} y2={H - pad.bottom} />
-        <path className={styles.chartLine} d={line} />
+        <path className={styles.chartLine} d={line} pathLength={1} />
         {points.map((p, i) => (
-          <circle key={p.at} className={i === points.length - 1 ? styles.chartLast : styles.chartDot} cx={x(i)} cy={y(p.best)} r={i === points.length - 1 ? 5 : 2.5} />
+          <circle key={p.at} className={i === points.length - 1 ? styles.chartLast : styles.chartDot} cx={x(i)} cy={y(p.best)} r={i === points.length - 1 ? 8 : 4.5} />
         ))}
         <text className={styles.chartLabel} x={x(0)} y={H - 6}>
           {weeks} weeks ago
@@ -720,11 +709,11 @@ function BenchChart() {
         <text className={styles.chartLabel} x={W - pad.side} y={H - 6} textAnchor="end">
           Today
         </text>
-        <text className={styles.chartValue} x={x(points.length - 1) - 10} y={y(last) - 12} textAnchor="end">
+        <text data-last="" className={styles.chartValue} x={x(points.length - 1) } y={y(last) - 22} textAnchor="end">
           {last.toFixed(1)} kg, estimated
         </text>
       </svg>
-      <figcaption className={styles.caption}>Estimated max on bench for Arjun, the made-up lifter in the demo. The phone shows the same workouts.</figcaption>
+      <figcaption className={styles.caption}>Estimated max on bench for Arjun, the made-up lifter in the demo.</figcaption>
     </figure>
   );
 }
@@ -736,157 +725,6 @@ const STEPS: { title: string; body: string }[] = [
   { title: "Inko checks it", body: "Every number must have been said, and Sarvam Prism scores the set against your words." },
   { title: "It's saved, and said back", body: "The set lands on your phone, and Bulbul can read it back to you." },
 ];
-
-function How() {
-  return (
-    <section id="how" className={styles.how} aria-labelledby="how-title">
-      <h2 id="how-title" className={styles.featureTitle}>
-        How a set gets logged
-      </h2>
-      <ol className={styles.steps}>
-        {STEPS.map((s) => (
-          <li key={s.title} className={styles.step}>
-            <span className={styles.stepTitle}>{s.title}</span>
-            <span className={styles.stepBody}>{s.body}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// The phone.
-
-interface Phone {
-  frame: RefObject<HTMLIFrameElement | null>;
-  /** Whether the app in the phone has started and can be asked things. */
-  ready: boolean;
-  /** Whether a tip of the guide is showing: Guide mode. */
-  tips: boolean;
-  /** The phone's page, and when it was last touched. Refs, so following reads them without starting again. */
-  path: RefObject<string>;
-  touchedAt: RefObject<number>;
-  send: (ask: ToPhone) => void;
-}
-
-function usePhone(): Phone {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [state, setState] = useState<{ path: string; tips: boolean } | null>(null);
-  const touchedAt = useRef(0);
-  const path = useRef("/");
-
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
-      const said = readFromPhone(e.data);
-      if (said?.event === "touch") touchedAt.current = Date.now();
-      else if (said) {
-        path.current = said.path;
-        setState({ path: said.path, tips: said.tips });
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
-  const send = (ask: ToPhone) => frame.current?.contentWindow?.postMessage(ask, window.location.origin);
-  return { frame, ready: state !== null, tips: state?.tips ?? false, path, touchedAt, send };
-}
-
-/** A screen for the phone, written into the page so the part of the page that wants it carries it. */
-const follow = (screen: ToPhone): string => JSON.stringify(screen);
-
-/** After someone touches the phone, the page leaves it alone for this long. */
-const HANDS_OFF_MS = 15_000;
-
-/**
- * The phone follows the page: as each part reaches the middle of the window, the
- * phone opens its screen. Someone using the phone takes over, and the page waits
- * until they've left it alone for a while.
- */
-function useFollow(phone: Phone, wide: boolean) {
-  const latest = useRef(phone);
-  latest.current = phone;
-  useEffect(() => {
-    if (!wide) return;
-    const watch = new IntersectionObserver(
-      (entries) => {
-        const { ready, path, touchedAt, send } = latest.current;
-        const entry = entries.find((e) => e.isIntersecting);
-        if (!entry || !ready || Date.now() - touchedAt.current < HANDS_OFF_MS) return;
-        const screen = readToPhone(JSON.parse((entry.target as HTMLElement).dataset.follow ?? "null"));
-        if (!screen) return;
-        const there = screen.action === "open" ? path.current === screen.page : screen.action === "workout" ? path.current === "/workout" : false;
-        if (!there) send(screen);
-      },
-      // A thin line across the middle of the window.
-      { rootMargin: "-48% 0px -48% 0px" },
-    );
-    document.querySelectorAll<HTMLElement>("[data-follow]").forEach((el) => watch.observe(el));
-    return () => watch.disconnect();
-  }, [wide]);
-}
-
-function Stage({ phone }: { phone: Phone }) {
-  const scale = usePhoneScale();
-  return (
-    <aside className={styles.stage} aria-label="Try Inko on this phone">
-      <div className={styles.modeRow} style={{ width: FRAME.width * scale }}>
-        <div className={styles.modes} role="group" aria-label="How to use the phone">
-          <button type="button" className={styles.mode} aria-pressed={phone.tips} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "tips", on: true })}>
-            Guide
-          </button>
-          <button type="button" className={styles.mode} aria-pressed={!phone.tips} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "tips", on: false })}>
-            Try it myself
-          </button>
-        </div>
-      </div>
-      <div className={styles.phoneBox} style={{ width: FRAME.width * scale, height: FRAME.height * scale }}>
-        <div className={styles.phone} style={{ width: FRAME.width, height: FRAME.height, padding: BEZEL, transform: `scale(${scale})` }}>
-          <iframe
-            ref={phone.frame}
-            className={styles.screen}
-            src="/demo"
-            title="Inko demo with a made-up gym"
-            allow="microphone; autoplay"
-            width={SCREEN.width}
-            height={SCREEN.height}
-          />
-          {phone.ready ? null : (
-            <div className={styles.loading} role="status">
-              Opening the demo
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className={styles.controls}>
-        <p className={styles.stageNote}>The real app with a made-up gym. It follows the page as you scroll; tap it to take over. Nothing here is saved.</p>
-        <div className={styles.stageActions}>
-          <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "guide" })}>
-            What to try
-          </button>
-          <button type="button" className={styles.inlineButton} disabled={!phone.ready} onClick={() => phone.send({ from: "inko-showcase", action: "reset" })}>
-            Start over
-          </button>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-/** How much smaller the phone must be to fit the window's height. */
-function usePhoneScale(): number {
-  const fit = () => Math.min(1, Math.max(0.6, (window.innerHeight - TOP_BAR - ABOVE_PHONE - BELOW_PHONE - 32) / FRAME.height));
-  const [scale, setScale] = useState(fit);
-  useEffect(() => {
-    const onResize = () => setScale(fit());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return scale;
-}
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);
