@@ -243,6 +243,6 @@ const s = themedStyles(() => ({
   dayDone: { backgroundColor: colors.accent, borderColor: colors.accent },
   dayLetter: { color: colors.textMuted, fontSize: 12, lineHeight: 16, fontWeight: "700" },
   newRoutine: { flexDirection: "row", alignItems: "center", gap: space.md },
-  routine: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: space.lg },
+  routine: { minHeight: 68, paddingVertical: space.sm, flexDirection: "row", alignItems: "center", gap: space.lg },
   routineLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
 }));

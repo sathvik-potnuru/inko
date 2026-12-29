@@ -43,6 +43,7 @@ export function CommunityFeed() {
 
 function RealFeed() {
   const { list, problem } = useSpaces();
+  const own = useStore((st) => st.posts);
   useFocusEffect(
     useCallback(() => {
       void loadSpaces();
@@ -58,7 +59,13 @@ function RealFeed() {
       {waiting && !problem ? <ActivityIndicator color={colors.accent} style={{ marginVertical: space.xl }} /> : null}
       <FriendRequests />
       {waiting ? null : <Spaces list={mine} />}
-      {waiting ? problem ? <Problem text={problem} onRetry={() => void loadSpaces()} /> : null : mine.length > 0 ? <SpacesFeed spaces={mine} /> : <SampleFeed />}
+      {waiting ? (
+        <>
+          {problem ? <Problem text={problem} onRetry={() => void loadSpaces()} /> : null}
+          {/* These are on the device, so they show without internet too. */}
+          {problem ? own.map((p) => <MyPost key={p.id} post={p} />) : null}
+        </>
+      ) : mine.length > 0 ? <SpacesFeed spaces={mine} /> : <SampleFeed />}
     </View>
   );
 }

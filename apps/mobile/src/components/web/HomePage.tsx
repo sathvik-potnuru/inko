@@ -14,6 +14,7 @@ import { colors, font, muscleColors, radius, scene, space, themedStyles } from "
 import { Donut, Ring } from "../charts";
 import { ExerciseTrend } from "../ExerciseTrend";
 import { InkoIntro } from "../InkoIntro";
+import { dayPart } from "../../lib/greeter";
 import { PrList, TrainingCalendar, VolumeBars } from "../ProgressParts";
 import { ChalkLine } from "../Chalk";
 import { RecapDue } from "../RecapParts";
@@ -24,9 +25,7 @@ import { Cell, Grid, Section } from "./Grid";
 
 const DAY_MS = 86_400_000;
 
-function greeting(hour: number): string {
-  return hour >= 4 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
-}
+const greeting = (hour: number) => `Good ${dayPart(hour)}`;
 
 /** The weighted exercise done in the most workouts lately. */
 function mostDone(workouts: Workout[]): string | null {

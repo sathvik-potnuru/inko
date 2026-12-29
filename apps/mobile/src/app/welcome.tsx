@@ -11,6 +11,8 @@ import { HandsFreeChoice, SignInFrame, useSignInText } from "../components/SignI
 import { Text, TextInput } from "../components/Text";
 import { Button, Icon } from "../components/ui";
 import { enterDemo } from "../lib/demo";
+import { useJustNamed } from "../lib/greeter";
+import { unlockSpeaker } from "../lib/speak";
 import { supabase } from "../lib/supabase";
 import { useStore } from "../store";
 import { colors, radius, space, themedStyles } from "../theme";
@@ -31,6 +33,9 @@ export default function Welcome() {
 
   const go = () => {
     if (!ready) return;
+    // The cat says hi on Home. Browsers allow its voice only because of this tap.
+    unlockSpeaker();
+    useJustNamed.setState({ just: true });
     useStore.getState().updateProfile({ name: name.trim(), weeklyGoal: goal });
     // Having a name opens Home (src/lib/routes.ts). Opening it here too would draw it twice.
   };
@@ -142,7 +147,7 @@ const s = themedStyles(() => ({
     borderColor: colors.border,
     alignItems: "center",
   },
-  goalOn: { backgroundColor: colors.accent, borderColor: colors.accent, marginBottom: space.lg },
+  goalOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   goalText: { color: colors.text, fontSize: 17, fontWeight: "700" },
   demo: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, marginBottom: space.lg },
   /** Above the button, so it covers nothing that can be pressed. */
