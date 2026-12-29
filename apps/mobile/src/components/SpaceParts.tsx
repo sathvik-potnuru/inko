@@ -13,6 +13,7 @@ import { useStore } from "../store";
 import { colors, font, muscleColors, radius, space, themedStyles } from "../theme";
 import { EquipmentBadge } from "./ExerciseDemo";
 import { SharedPhotos } from "./PostPhotos";
+import { GlideBar } from "./GlideBar";
 import { Loader } from "./Loader";
 import { Text } from "./Text";
 import { confirm } from "../lib/platform";
@@ -167,9 +168,7 @@ export function Board({ rows }: { rows: BoardRow[] }) {
               {r.days} of {r.goal} days
             </Text>
           </View>
-          <View style={s.track}>
-            <View style={[s.fill, { width: `${Math.min(1, r.days / r.goal) * 100}%`, backgroundColor: met ? colors.success : colors.accent }]} />
-          </View>
+          <GlideBar share={r.days / r.goal} color={met ? colors.success : colors.accent} />
           {r.streak > 0 ? <Text style={font.tiny}>{r.streak}-week streak</Text> : null}
         </View>
       </View>
@@ -214,8 +213,6 @@ const s = themedStyles(() => ({
   boardRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60, paddingVertical: space.sm },
   boardTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.sm },
   place: { width: 22, textAlign: "center", color: colors.text, fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3 },
   post: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md, gap: space.sm },
   who: { flexDirection: "row", alignItems: "center", gap: space.md },
   name: { color: colors.text, fontSize: 15, fontWeight: "700" },

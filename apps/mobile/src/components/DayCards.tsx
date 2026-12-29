@@ -13,6 +13,7 @@ import { useStore } from "../store";
 import { colors, font, plate, space, themedStyles } from "../theme";
 import { voiceAvailable } from "../lib/voiceApi";
 import { Sparkline } from "./charts";
+import { GlideBar } from "./GlideBar";
 import { ScanTiles } from "./ScanTiles";
 import { Text } from "./Text";
 import { Button } from "./ui";
@@ -80,9 +81,7 @@ function FoodCard() {
         <Button small label="+20 g" onPress={() => add("proteinG", 20)} />
       </View>
       {goal ? (
-        <View style={s.track}>
-          <View style={[s.fill, { width: `${Math.min(1, protein / goal) * 100}%`, backgroundColor: protein >= goal ? colors.success : colors.accent }]} />
-        </View>
+        <GlideBar share={protein / goal} color={protein >= goal ? colors.success : colors.accent} />
       ) : null}
       <View style={s.line}>
         <View style={{ flex: 1, gap: 6 }}>
@@ -125,6 +124,4 @@ const s = themedStyles(() => ({
   summary: { ...plate, color: colors.text, fontSize: 38, lineHeight: 42 },
   line: { flexDirection: "row", alignItems: "center", gap: space.md },
   value: { color: colors.text, ...plate, fontSize: 38, lineHeight: 40, fontVariant: ["tabular-nums"] },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3 },
 }));

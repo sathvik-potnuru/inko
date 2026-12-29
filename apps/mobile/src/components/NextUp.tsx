@@ -12,9 +12,9 @@ import { colors, plate, radius, scene, space, themedStyles } from "../theme";
 import { Text } from "./Text";
 import { Icon } from "./ui";
 
-/** Short names are huge. Long ones, such as "Upper body strength", still fit in two lines. */
+/** Large, but close enough to the greeting that the two read together. Short names are the largest. Long ones, such as "Upper body strength", still fit in two lines. */
 const sizeFor = (title: string, wide: boolean) => {
-  const [short, medium, long] = wide ? [140, 104, 72] : [120, 80, 58];
+  const [short, medium, long] = wide ? [96, 80, 60] : [84, 64, 50];
   return title.length <= 8 ? short : title.length <= 16 ? medium : long;
 };
 
@@ -66,7 +66,7 @@ export function NextUp({ hello, onPicture = false }: { /** A greeting above the 
 
 const s = themedStyles(() => ({
   all: { gap: space.lg },
-  hello: { fontSize: 15, lineHeight: 22 },
+  hello: { fontSize: 24, lineHeight: 32, fontWeight: "600", marginBottom: space.xs },
   title: { ...plate },
   reason: { fontSize: 16, lineHeight: 24, marginTop: space.xs },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

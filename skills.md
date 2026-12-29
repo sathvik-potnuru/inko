@@ -35,7 +35,7 @@ so name a colour by its job and never count on it being ivory or black:
 In Inko's own theme, black and ivory lead. Green is a small signal: if a screen looks green, it's wrong.
 Colour never carries meaning alone: add a tick, a sign or a word.
 
-**Paint** (`enamel` and `platePaint` in `theme.ts`) is for gym things only: routine cards and plates.
+**Paint** (`enamel` and `platePaint` in `theme.ts`) is for gym things only: routine cards, plates, and training days in the calendar.
 It's the same in every theme. Never paint a button, a page or a heading.
 
 ## Lettering
@@ -68,8 +68,8 @@ It's the same in every theme. Never paint a button, a page or a heading.
 
 - Movement that answers a tap explains a change, takes under 200 ms, and is skipped when the phone asks for less motion.
 - Tabs and lists just appear.
-- **Charts draw themselves once, when they're scrolled into view**, in about a second. Use `useDrawIn`, and
-  `CountUp` for a page's own big number. Not in lists or feeds, and never for a number someone is typing.
+- **Charts draw themselves once, when they're scrolled into view**, in about a second. Use `useDrawIn`,
+  `GlideBar` for a single bar, and `CountUp` for a page's own big number. Not in lists or feeds, and never for a number someone is typing.
 - They end on the real values, keep their full size from the start so nothing around them moves, and are
   complete at once with less motion.
 - A page that's loading shows `Loader`. A button that's working keeps its small spinner.
