@@ -12,7 +12,8 @@ import type { ReactNode } from "react";
 import { equipmentArt as art } from "../../theme";
 import styles from "./Showcase.module.css";
 
-const SCREEN = { width: 375, height: 812 };
+/** A little narrower than most, so the app's words come out larger once the phone is scaled. */
+const SCREEN = { width: 360, height: 780 };
 const EDGE = 12;
 const RADIUS = 66;
 /** The whole phone, in its own pixels. The page makes it smaller to fit. */

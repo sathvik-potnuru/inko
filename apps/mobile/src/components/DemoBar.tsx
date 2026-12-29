@@ -16,9 +16,11 @@ export function DemoFrame({ children }: { children: ReactNode }) {
   const on = useDemo((st) => st.on);
   const insets = useSafeAreaInsets();
   // The line already keeps clear of the phone's status bar, so the pages below it don't have to.
+  // The showcase page has its own guide switch, Start over and a note under the phone, so its phone has no line.
+  const bar = on && !isEmbedded();
   return (
-    <SafeAreaInsetsContext.Provider value={on ? { ...insets, top: 0 } : insets}>
-      {on ? <DemoBar top={insets.top} /> : null}
+    <SafeAreaInsetsContext.Provider value={bar ? { ...insets, top: 0 } : insets}>
+      {bar ? <DemoBar top={insets.top} /> : null}
       <View style={{ flex: 1 }}>{children}</View>
     </SafeAreaInsetsContext.Provider>
   );
@@ -55,10 +57,9 @@ function DemoBar({ top }: { top: number }) {
   const { leave, leaving } = useLeaveDemo();
   const startOver = useStartOver();
   return (
-    <View style={[s.bar, { paddingTop: top }, isEmbedded() && s.embedded]}>
+    <View style={[s.bar, { paddingTop: top }]}>
       <Text style={s.text} numberOfLines={2}>
-        {/* The page around the showcase's phone says the rest. There the line looks like part of the app. */}
-        {isEmbedded() ? "Sample data" : "Sample data. Nothing is saved."}
+        Sample data. Nothing is saved.
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Guide, ${done} of ${STEPS.length} done`} onPress={() => useDemo.setState({ list: true })} style={({ pressed }) => [s.button, pressed && { opacity: 0.7 }]}>
         <Text style={s.guide}>
@@ -81,7 +82,6 @@ function DemoBar({ top }: { top: number }) {
 
 const s = themedStyles(() => ({
   bar: { flexDirection: "row", alignItems: "center", paddingLeft: space.lg, paddingRight: space.sm, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  embedded: { backgroundColor: colors.bg, borderBottomWidth: 0 },
   text: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 18, fontWeight: "600" },
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: space.sm, alignItems: "center", justifyContent: "center" },
   guide: { color: colors.accent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },

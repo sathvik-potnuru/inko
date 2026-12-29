@@ -14,7 +14,7 @@ import { useScrub } from "./scrub";
 import { SteelBarbell } from "./SteelBarbell";
 
 /** The bar at the top, the switch over the phone and the words under it. */
-const AROUND_PHONE = 64 + 56 + 68;
+const AROUND_PHONE = 64 + 56 + 60;
 /** In a narrow window: the bar at the top and the chapter's words. The same numbers are in `.chapterText`. */
 const WORDS_BELOW = 290;
 /** Flicking past chapters shouldn't open each one's screen. */
@@ -214,7 +214,7 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
             </div>
           </div>
           {wide ? (
-            <p className={styles.stageNote}>The real app with a made-up gym. Nothing here is saved.</p>
+            <p className={styles.stageNote}>Sample data from a made-up gym. Nothing you do here is saved.</p>
           ) : null}
         </aside>
       </div>
@@ -226,7 +226,8 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
 function usePhoneScale(wide: boolean): number {
   const fit = () =>
     wide
-      ? Math.min(1, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / IPHONE.height), (window.innerWidth * 0.29) / IPHONE.width)
+      ? // Up to 1.2, so on a tall window the app is as easy to read as on a real phone.
+        Math.min(1.2, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / IPHONE.height), (window.innerWidth * 0.32) / IPHONE.width)
       : Math.min(0.75, (window.innerHeight * 0.58) / IPHONE.height, (window.innerHeight - WORDS_BELOW) / IPHONE.height, (window.innerWidth * 0.66) / IPHONE.width);
   const [scale, setScale] = useState(fit);
   useEffect(() => {

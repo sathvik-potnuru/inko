@@ -106,7 +106,7 @@ export function tipFor(id: StepId, at: Where): Tip {
   // Only a title and the words, so the set being filled in stays visible on a small phone.
   if (at.mic === "thinking") return { title: "Working it out…", target: "mic" };
   if (at.mic === "listening") return { title: "Say it. The mic turns off by itself:", say, target: "mic" };
-  const title = id === "set" ? "Tap the mic and say:" : id === "fix" ? "Did 10, not 8? Tap and say:" : "Tap the mic and ask:";
+  const title = id === "set" ? "Tap the mic and say:" : id === "fix" ? "Did 7, not 5? Tap and say:" : "Tap the mic and ask:";
   return { title, say, target: "mic", other: "touch" };
 }
 

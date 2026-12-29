@@ -64,6 +64,13 @@ export function RecapDue() {
   );
 }
 
+/** When the story shows, in a few words, for Me: "After each workout · Sundays from 8:00 PM". */
+export function recapWhenText({ afterWorkout, daily, weekly, time }: RecapSettings): string {
+  const when = [afterWorkout && "After each workout", daily && "Every evening", weekly && "Sundays"].filter(Boolean).join(" · ");
+  if (!when) return "Only when you open it";
+  return daily || weekly ? `${when} from ${formatTime(time)}` : when;
+}
+
 export function RecapWhen() {
   const { afterWorkout, daily, weekly, time } = useStore((st) => st.recap);
   return (

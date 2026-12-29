@@ -624,20 +624,22 @@ function RestTimer() {
 
   return (
     <View style={s.rest}>
-      <Pressable accessibilityRole="button" accessibilityLabel="15 seconds less" onPress={() => adjustRest(-15)} style={s.restStep}>
+      {/* The time left fills the timer and drains away, instead of a thin bar under the numbers. */}
+      <View style={[s.restFill, { width: `${progress * 100}%` }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="15 seconds less" hitSlop={4} onPress={() => adjustRest(-15)} style={({ pressed }) => [s.restStep, pressed && { opacity: 0.6 }]}>
         <Text style={s.restStepText}>−15</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Rest, ${left} seconds left. Skip`} onPress={stopRest} style={s.restMain}>
-        <Text style={s.restClock}>{formatClock(left)}</Text>
-        <View style={s.restTrack}>
-          <View style={[s.restFill, { width: `${progress * 100}%` }]} />
-        </View>
+        <Text style={s.restLabel}>Rest</Text>
+        <Text style={s.restClock} numberOfLines={1}>
+          {formatClock(left)}
+        </Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more" onPress={() => adjustRest(15)} style={s.restStep}>
+      <Pressable accessibilityRole="button" accessibilityLabel="15 seconds more" hitSlop={4} onPress={() => adjustRest(15)} style={({ pressed }) => [s.restStep, pressed && { opacity: 0.6 }]}>
         <Text style={s.restStepText}>+15</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={stopRest} style={({ pressed }) => [s.restStep, s.restSkip, pressed && { opacity: 0.7 }]}>
-        <Icon name="play-skip-forward" size={18} color={colors.text} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" hitSlop={4} onPress={stopRest} style={({ pressed }) => [s.restSkip, pressed && { opacity: 0.7 }]}>
+        <Icon name="play-skip-forward" size={16} color={colors.text} />
       </Pressable>
     </View>
   );
@@ -696,12 +698,12 @@ const s = themedStyles(() => ({
   },
   doneText: { color: colors.success, fontSize: 16, fontWeight: "700" },
   bottom: { paddingHorizontal: space.lg, backgroundColor: colors.bg },
-  rest: { height: 60, flexDirection: "row", alignItems: "center", padding: 6, borderRadius: radius.md, backgroundColor: colors.card },
-  restStep: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  restStepText: { color: colors.text, fontSize: 14, fontWeight: "700" },
-  restSkip: { backgroundColor: colors.cardRaised },
-  restMain: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 4 },
-  restClock: { color: colors.success, ...plate, fontSize: 30, lineHeight: 32, fontVariant: ["tabular-nums"] },
-  restTrack: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: "hidden" },
-  restFill: { height: 4, borderRadius: 2, backgroundColor: colors.success },
+  rest: { height: 60, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 6, borderRadius: radius.md, backgroundColor: colors.card, overflow: "hidden" },
+  restFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: colors.successSoft },
+  restStep: { width: 40, height: 44, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  restStepText: { color: colors.textMuted, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  restSkip: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.cardRaised },
+  restMain: { flex: 1, minWidth: 56, height: 48, alignItems: "center", justifyContent: "center" },
+  restLabel: { color: colors.textMuted, fontSize: 10, lineHeight: 12, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  restClock: { color: colors.success, ...plate, fontSize: 28, lineHeight: 30, fontVariant: ["tabular-nums"] },
 }));
