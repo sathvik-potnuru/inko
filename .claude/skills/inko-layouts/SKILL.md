@@ -54,6 +54,22 @@ Take the arrangement from the references, never their colours, pictures, names o
 - Draw pictures with our own SVG parts: `EquipmentIcon.tsx`, `ExerciseDemo.tsx`. No stock
   photos of people, and no images copied from the references.
 
+## 2a. The showcase page (website only)
+
+Visitors who haven't started yet arrive at `/about` (CONTEXT.md decision 68). It has its own frame:
+no menu, no top bar from `Shell`, always the whole window, always dark.
+
+| Width | Layout |
+|---|---|
+| 960 px and wider | Left: the story, up to 640 px. Right: the phone (375 × 780 screen), kept in view, made smaller to fit the window's height, with "What to try" and "Start over" under it |
+| Under 960 px | One column. No phone; "Try the demo" opens `/demo` |
+
+- The page is plain HTML and CSS (`Showcase.web.tsx` and its `.module.css`), because it only exists in
+  browsers. `Showcase.tsx` sends the installed app Home.
+- Colours come from `darkColors` in `theme.ts` as CSS variables. No hex codes in the CSS.
+- Features are plain sections with a hairline between them, never a grid of cards. Each may have one
+  "… on the phone" button, shown only when the phone is there.
+
 ## 3. Welcome, sign in and create account
 
 All three share one frame, so moving between them changes only the form.
@@ -174,7 +190,7 @@ Write a page once with `Grid`, `Cell` and `Section`: in the app they come out on
 - Train: gym floor beside today's goals and the routines. Progress: the charts in a grid, history as a table.
   Me: titled sections (You, Training, Voice, Display, Account), each with its own small pinboard (`PinBoard scrolls most={2}`): two cards per row at every width, stretched so both columns end on one line. The page scrolls and is as wide as the others.
   The section names stay at the top as a menu (`components/SectionMenu.tsx`); the one being read is underlined. Every card belongs to a section in `SECTIONS`. Show one topic at a time: don't go back to one board with everything in view.
-  One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an ivory plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
+  One setting per card. The profile card has **this week as a barbell** (`WeekBar`): an accent plate on each side for every day trained, a white outline for the next day, faint ones after it, and one picture tile shows the
   exercise done most. Don't use `gym.jpg` here: it's for signing in and Home's opening. One card has the soft tint.
 - Cards are allowed here because a wide screen shows many things at once. Still never a card in a card.
 - Hover shows the exact number on a chart and the exercise figure on a picture. The same must

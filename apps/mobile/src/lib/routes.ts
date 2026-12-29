@@ -42,8 +42,9 @@ export const INSIDE_PAGES = [
  * - google: Google sends people back here in the middle of signing in, when the answer is about to change.
  * - reset: the link in the email must also open in a browser that is signed in.
  * - demo: only passes on to Home.
+ * - about: the website's showcase page. Visitors arrive there, and anyone can open it later.
  */
-export const OPEN_PAGES = ["account", "google", "reset", "demo"] as const;
+export const OPEN_PAGES = ["account", "google", "reset", "demo", "about"] as const;
 
 /**
  * True once someone is in: with an account, as a guest, or in the demo. The name is

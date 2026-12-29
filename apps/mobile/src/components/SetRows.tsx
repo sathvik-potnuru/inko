@@ -1,6 +1,6 @@
 /**
- * One exercise's sets, one row each. The current set is larger and shows its
- * goal and last time. Tapping a set's number opens its type, goal and remove.
+ * One exercise's sets, one row each, all the same size. The current set is
+ * highlighted and shows its goal and last time. Tapping a set's number opens its type, goal and remove.
  * The workout screen can tick sets; the routine editor plans them.
  *
  * Tapping a number opens Inko's keypad (components/Keypad.tsx).
@@ -18,8 +18,6 @@ import { buzz } from "../lib/platform";
 import type { PlannedSet, SetGoal, SetType, Unit, WorkoutSet } from "../lib/types";
 import { colors, plate, radius, space, themedStyles } from "../theme";
 import { closeKeypad, openKeypad, useKeypadEditing } from "./Keypad";
-import { platesFor } from "../lib/plates";
-import { SetPlates } from "./Barbell";
 import { Text } from "./Text";
 import { Icon } from "./ui";
 
@@ -60,7 +58,7 @@ function NumberBox({ id, unit, label, value, hint, current, plan, onPress }: { i
       accessibilityLabel={`${label}: ${value === null ? "empty" : formatNumber(value)}`}
       style={[s.box, current && s.boxCurrent, plan && s.boxPlan, editing && s.boxEditing]}
     >
-      <Text style={[s.number, current && s.numberCurrent, value === null && { color: colors.textFaint }]} numberOfLines={1}>
+      <Text style={[s.number, value === null && { color: colors.textFaint }]} numberOfLines={1}>
         {shown === null ? "–" : formatNumber(shown)}
       </Text>
       <Text style={s.unit}>{unit}</Text>
@@ -222,7 +220,6 @@ export function SetRows(props: {
         const hint = hintFor(rows, i, previous);
         const result = goalResult(r as WorkoutSet);
         const optionsOpen = current && showOptions;
-        const loaded = workout && current && !r.done ? platesFor(exerciseId, read(r, "weight", unit) ?? read(hint, "weight", unit), unit) : null;
         return (
           <View key={i} style={[s.set, r.done && s.setDone]}>
             <View ref={workout && i === lastDone ? guideRef("doneSet") : workout && i === nextToDo ? guideRef("set") : undefined} style={s.row}>
@@ -273,12 +270,6 @@ export function SetRows(props: {
               </Text>
             ) : null}
             {workout && r.done && result?.met && current ? <Text style={[s.caption, { color: colors.success }]}>Goal reached</Text> : null}
-
-            {loaded ? (
-              <View style={s.plates}>
-                <SetPlates loaded={loaded} unit={unit} />
-              </View>
-            ) : null}
 
             {workout && current && !r.done ? (
               <View style={s.hints}>
@@ -378,18 +369,16 @@ const s = themedStyles(() => ({
     borderWidth: 1.5,
     borderColor: "transparent",
   },
-  boxCurrent: { height: 68, paddingTop: 9, backgroundColor: colors.card },
+  boxCurrent: { backgroundColor: colors.card },
   /** In the routine editor, every number is there to be changed. */
   boxPlan: { backgroundColor: colors.cardRaised },
   boxEditing: { borderColor: colors.accent },
   number: { ...plate, fontSize: 30, lineHeight: 32, color: colors.text, fontVariant: ["tabular-nums"] },
-  numberCurrent: { fontSize: 48, lineHeight: 50 },
   unit: { fontSize: 13, color: colors.textMuted },
   tick: { width: 48, height: 48, marginRight: 4, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   tickCurrent: { backgroundColor: colors.accent },
   tickDone: { backgroundColor: colors.success },
   caption: { marginLeft: 44, marginBottom: 6, fontSize: 13, fontWeight: "600" },
-  plates: { marginLeft: 44, marginTop: 6, marginBottom: -4 },
   hints: { flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: 4, marginLeft: 44, paddingVertical: space.sm },
   hint: { fontSize: 13, color: colors.textMuted },
   hintStrong: { fontSize: 13, fontWeight: "700", color: colors.accent },

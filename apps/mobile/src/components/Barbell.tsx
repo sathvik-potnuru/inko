@@ -8,7 +8,7 @@ import { useEffect, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { loadingMs, plateOut, whip } from "../lib/barMotion";
-import { WEEK_PAINT, type Loaded } from "../lib/plates";
+import { WEEK_PAINT } from "../lib/plates";
 import { useReducedMotion } from "../lib/platform";
 import { dayKey, weekDays } from "../lib/stats";
 import { useStore } from "../store";
@@ -166,17 +166,3 @@ function Loading(bar: Omit<BarProps, "ms">) {
     </View>
   );
 }
-
-/** The plates for a set, with the words for one side: "20 + 5 each side". */
-export function SetPlates({ loaded, unit }: { loaded: Loaded; unit: string }) {
-  const each = loaded.side.map((p) => p.weight).join(" + ");
-  const words = each ? `${each} ${unit} each side` : "Only the bar";
-  return (
-    <View style={s.set} accessible accessibilityLabel={`${words}, with a ${loaded.bar} ${unit} bar`}>
-      <Bar plates={loaded.side.map((p, i) => ({ key: `${i}`, paint: platePaint[p.paint], size: p.size }))} width={140} height={30} thick={7} />
-      <Text style={[font.small, { flexShrink: 1 }]}>{words}</Text>
-    </View>
-  );
-}
-
-const s = themedStyles(() => ({ set: { flexDirection: "row", alignItems: "center", gap: space.md } }));

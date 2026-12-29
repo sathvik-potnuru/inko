@@ -9,12 +9,14 @@ import { DemoFrame } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
+import { PhoneBridge } from "../components/PhoneBridge";
 import { Greeter } from "../components/Greeter";
 import { Guide } from "../components/Guide";
 import { loadFont, startFonts } from "../components/fonts";
 import { Loader } from "../components/Loader";
 import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
+import { isEmbedded } from "../lib/embed";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startReminders } from "../lib/notifications";
@@ -43,6 +45,8 @@ export default function RootLayout() {
   const look = useStore((st) => st.looks[scheme]);
   const lettering = useStore((st) => st.lettering);
   const inside = useStore((st) => isIn(st.profile));
+  // On the website, visitors first see what Inko does. The app goes straight to Welcome.
+  const visitorsGoTo = useLayout() === "app" ? "welcome" : "about";
   // The font being drawn. A new one takes over once its files are here, so words never jump through a wrong font.
   const [ready, setReady] = useState<FontId | null>(null);
   const shown = { ...lettering, font: ready ?? "noto" };
@@ -110,7 +114,7 @@ export default function RootLayout() {
           <Shell>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
               {/* When someone comes in or logs out, the guards swap by themselves, so no page has to redirect. */}
-              <Stack.Protected guard={inside} redirectTo="welcome">
+              <Stack.Protected guard={inside} redirectTo={visitorsGoTo}>
                 {INSIDE_PAGES.map(page)}
               </Stack.Protected>
               <Stack.Protected guard={!inside} redirectTo="(tabs)">
@@ -125,6 +129,7 @@ export default function RootLayout() {
         <Keypad />
         <DemoHost />
         <AskHost />
+        <PhoneBridge />
         <DialogHost />
       </Fragment>
     </PhoneFrame>
@@ -149,7 +154,8 @@ const s = themedStyles(() => ({
     maxWidth: MAX_WIDTH,
     backgroundColor: colors.bg,
     overflow: "hidden",
-    ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
+    // The showcase's phone has its own edge.
+    ...(Platform.OS === "web" && !isEmbedded() ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
   },
   whole: { maxWidth: "100%", borderLeftWidth: 0, borderRightWidth: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },

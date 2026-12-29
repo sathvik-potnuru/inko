@@ -11,7 +11,8 @@ import { Platform } from "react-native";
 import { boot, reload } from "../db/persist";
 import { useStore } from "../store";
 import type { ThemeChoice } from "../theme";
-import { GUIDE_START, useDemo } from "./demoMode";
+import { GUIDE_START, hideTips, useDemo } from "./demoMode";
+import { isEmbedded } from "./embed";
 import { INKO_LETTERING, parseLettering, type Lettering } from "./lettering";
 import { sampleGym } from "./sampleGym";
 import { isLang, type Lang } from "./signInText";
@@ -50,6 +51,13 @@ function phoneFromTab(): Phone {
 /** Starts the app: the demo in a demo tab or from its link, and otherwise the person's own data. */
 export async function start(): Promise<void> {
   if (Platform.OS === "web") {
+    // The showcase's phone is always the demo, dark like the page around it. It
+    // writes nothing in the tab, which it shares with that page. It opens without
+    // tips: the page's Guide switch brings them up.
+    if (isEmbedded()) {
+      fill({ theme: "dark", looks: INKO_LOOKS, lettering: INKO_LETTERING, language: null });
+      return hideTips();
+    }
     const path = window.location.pathname.replace(/\/+$/, "");
     if (REAL_ONLY.includes(path)) sessionStorage.removeItem(TAB);
     else if (path === DEMO_PATH || sessionStorage.getItem(TAB) !== null) {
@@ -86,6 +94,11 @@ export function resetDemo(): void {
  */
 export async function leaveDemo(): Promise<void> {
   if (Platform.OS === "web") {
+    // In the showcase's phone, leaving the demo means starting your own, in the whole tab.
+    if (isEmbedded()) {
+      window.top?.location.assign("/welcome");
+      return;
+    }
     sessionStorage.removeItem(TAB);
     window.location.assign("/");
     return;

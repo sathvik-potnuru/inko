@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/anek-devanagari": "^0.4.1",
+    "@expo-google-fonts/anek-telugu": "^0.4.1",
+    "@expo-google-fonts/geist": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/lora": "^0.4.2",
     "@expo-google-fonts/noto-sans": "^0.4.2",
@@ -33,6 +36,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
     "pdf-lib": "^1.17.1",
+    "phosphor-react-native": "^3.0.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",

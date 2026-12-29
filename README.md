@@ -32,8 +32,8 @@ In the order you meet them, from opening Inko to sharing a workout.
 - **Your language:** English, Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, Bengali,
   Gujarati, Punjabi or Odia. Buttons and gym words such as "set" stay in English.
 - **Your goal:** give your name and how many days a week you want to train.
-- **Inko's cat** says hi by name the first time, then good morning, afternoon or evening
-  once a day. You can turn it off in Me.
+- **Inko's cat** is off until you turn it on in Me. Then it says hi by name, and good
+  morning, afternoon or evening once a day.
 
 ### 2. Home
 
@@ -59,8 +59,7 @@ In the order you meet them, from opening Inko to sharing a workout.
 ### 4. During a workout
 
 - One exercise on each page, with its sets, goals and last two months.
-- Weight, reps and time go in on Inko's own keypad. A barbell exercise shows which plates
-  to put on each side.
+- Weight, reps and time go in on Inko's own keypad.
 - A rest timer starts after each set.
 - **By voice**, you can:
   - log a set, or say "same again"

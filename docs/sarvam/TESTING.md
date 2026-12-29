@@ -126,6 +126,10 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | A tab that waited while another tab changed account would have sent the last person's changes with the next person's login (found by a test) | It stops and loads again. The database also refuses anything the last person's tab still tries to save |
 | Tests with two "tabs" passed although both shared the same code, because `vi.resetModules()` keeps mocked files | The files are mocked again for each tab, and a test checks that they're separate |
 | 14 database tests failed while the website was being built at the same time | The computer was busy. Alone, all 553 passed |
+| Jumping from a chapter of the About page straight to the top left its phone on the wrong screen | The page counts the chapters passed from their positions, not from which ones came into view |
+| At 1024 px the About page's barbell went under the phone | Its width is worked out from the phone's real size |
+| On a phone, scrolling the About page back up quickly showed two barbells at once, and rep marks over the heading | The scrolling part shared its place with the opening and only faded away. In a narrow window it now has its own part of the page, below the opening |
+| A phone drawn inside the visitor's own phone looked odd | Narrow windows show the set itself instead, large, filling in with the scroll. A barbell moving alone there looked odd too |
 | Me looked good as a whole, but a person testing it couldn't concentrate on one topic with every card in view | Sections with a title, two cards per row, and a menu that stays at the top |
 | Tapping the last section in that menu underlined another one, because the page ends before that section reaches the top. A time limit fixed it only when the computer was fast | The tapped name stays underlined while the page moves towards it, and lets go when it moves away |
 
@@ -230,6 +234,11 @@ The speech clips are computer-generated voices in Hindi, Tamil and English. The
 - **The new look and moving charts on a real phone.** We tested them in a browser, also with the installed
   app's layout. The installed app notices scrolling in another way (`components/useDrawIn.ts`), and we
   haven't seen that run or judged how smooth it is.
+- **The new About page on real phones.** The scroll story was tested in a browser at 390, 1024 and 1366 px,
+  forwards, backwards and with chapters left out. We haven't seen it on a real phone, where the demo runs in
+  a frame inside the page, so check that scrolling stays smooth on a cheaper one. One problem we fixed: going
+  back from Progress to the finished workout kept Progress's tip, because the guide looked at the page before
+  it had changed. A tip now waits until its page is open (`test/demoPlay.test.ts`).
 - **Me's sections in the installed app.** We saw them only on the website, and without the Account section,
   because the demo hides it.
 - **Real people.** We still need to test with real voices in a real gym.

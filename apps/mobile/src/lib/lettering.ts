@@ -8,6 +8,7 @@
 
 export const FONTS = [
   { id: "noto", name: "Noto Sans", hint: "Inko's own" },
+  { id: "geist", name: "Geist", hint: "Sharp" },
   { id: "system", name: "System", hint: "This device's font" },
   { id: "inter", name: "Inter", hint: "Clean" },
   { id: "nunito", name: "Nunito", hint: "Rounded" },
@@ -91,7 +92,7 @@ const pick = <T extends { id: string }>(list: readonly T[], id: unknown, or: T["
 export function parseLettering(saved: string | null | undefined): Lettering {
   try {
     const v = (JSON.parse(saved ?? "null") ?? {}) as Record<string, unknown>;
-    return { font: pick(FONTS, v.font, "noto"), style: pick(FONT_STYLES, v.style, "normal"), size: pick(FONT_SIZES, v.size, "normal") };
+    return { font: pick(FONTS, v.font, INKO_LETTERING.font), style: pick(FONT_STYLES, v.style, "normal"), size: pick(FONT_SIZES, v.size, "normal") };
   } catch {
     return INKO_LETTERING;
   }

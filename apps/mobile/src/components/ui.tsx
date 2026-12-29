@@ -1,17 +1,17 @@
 /** Small building blocks shared by every screen. */
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRef, type ComponentProps, type ReactNode, type Ref, type RefObject } from "react";
+import { useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { Pressable, ScrollView, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { drawIcon, type IconName } from "./icons";
 import { CountUp } from "./CountUp";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "../lib/layout";
 import { colors, font, inkOn, MAX_PAGE, plate, radius, space, themedStyles } from "../theme";
 
-export type IconName = ComponentProps<typeof Ionicons>["name"];
+export type { IconName } from "./icons";
 
 export function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
-  return <Ionicons name={name} size={size} color={color} />;
+  return drawIcon(name, size, color);
 }
 
 /** For pages with their own header: lines them up with the others on the website. Nothing in the app. */

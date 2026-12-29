@@ -33,6 +33,8 @@ so name a colour by its job and never count on it being ivory or black:
 | Muscle colours | | | Only in charts and thin bars |
 
 In Inko's own theme, black and ivory lead. Green is a small signal: if a screen looks green, it's wrong.
+
+**Icons** are Phosphor, through `components/icons.tsx`: one line style, filled only for what is chosen or done. A new icon gets a line there.
 Colour never carries meaning alone: add a tick, a sign or a word.
 
 **Paint** (`enamel` and `platePaint` in `theme.ts`) is for gym things only: routine cards, plates, and training days in the calendar.

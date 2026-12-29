@@ -17,6 +17,11 @@ import { NotoSansTelugu_500Medium } from "@expo-google-fonts/noto-sans-telugu/50
 import { NotoSansTelugu_600SemiBold } from "@expo-google-fonts/noto-sans-telugu/600SemiBold";
 import { NotoSansTelugu_700Bold } from "@expo-google-fonts/noto-sans-telugu/700Bold";
 import { NotoSansTelugu_800ExtraBold } from "@expo-google-fonts/noto-sans-telugu/800ExtraBold";
+import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
+import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
+import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
+import { Geist_700Bold } from "@expo-google-fonts/geist/700Bold";
+import { Geist_800ExtraBold } from "@expo-google-fonts/geist/800ExtraBold";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
@@ -44,6 +49,7 @@ type Files = Record<string, number | string>;
 const FILES: Record<Exclude<FontId, "system"> | "telugu", Files> = {
   noto: { NotoSans_400Regular, NotoSans_500Medium, NotoSans_600SemiBold, NotoSans_700Bold, NotoSans_800ExtraBold },
   telugu: { NotoSansTelugu_400Regular, NotoSansTelugu_500Medium, NotoSansTelugu_600SemiBold, NotoSansTelugu_700Bold, NotoSansTelugu_800ExtraBold },
+  geist: { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_800ExtraBold },
   inter: { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold },
   nunito: { Nunito_400Regular, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold },
   poppins: { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold },
@@ -56,7 +62,7 @@ export const startFonts: Files = { ...FILES.noto, ...FILES.telugu, SofiaSansExtr
 /** The tall, narrow letters for titles and big numbers, like the ones cast into a weight plate. */
 export const PLATE_FACE = { fontFamily: "SofiaSansExtraCondensed_800ExtraBold", fontWeight: undefined } as const;
 
-const NAME: Record<keyof typeof FILES, string> = { noto: "NotoSans", telugu: "NotoSansTelugu", inter: "Inter", nunito: "Nunito", poppins: "Poppins", lora: "Lora" };
+const NAME: Record<keyof typeof FILES, string> = { noto: "NotoSans", geist: "Geist", telugu: "NotoSansTelugu", inter: "Inter", nunito: "Nunito", poppins: "Poppins", lora: "Lora" };
 const ENDING: Record<Weight, string> = { 400: "400Regular", 500: "500Medium", 600: "600SemiBold", 700: "700Bold", 800: "800ExtraBold" };
 
 /** The style that draws a font at a weight. The device's own font understands fontWeight; ours need the right file. */

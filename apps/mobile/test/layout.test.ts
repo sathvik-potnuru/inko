@@ -27,3 +27,9 @@ it("shows the bottom icons only in a phone's browser, and not over a page's own 
   expect(["/workout", "/exercises", "/welcome"].some((p) => hasBottomBar("narrow", p))).toBe(false);
   expect(hasBottomBar("medium", "/") || hasBottomBar("wide", "/") || hasBottomBar("app", "/")).toBe(false);
 });
+
+it("shows the showcase page on its own, across the whole window, at every website width", () => {
+  expect(["narrow", "medium", "wide"].some((l) => hasMenu(l as "wide", "/about"))).toBe(false);
+  expect(["narrow", "medium", "wide"].every((l) => usesWholeWindow(l as "wide", "/about"))).toBe(true);
+  expect(hasBottomBar("narrow", "/about")).toBe(false);
+});
