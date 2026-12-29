@@ -3,7 +3,7 @@
  * a language button and the form. On a phone the picture is on top. On a laptop
  * it fills the left half and the form is on the right.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -29,6 +29,7 @@ export const useSignInText = () => SIGN_IN_TEXT[useStore((s) => s.language) ?? "
 
 /** The gym with "inko" standing on the bar, like the end of Home's opening. */
 function Gym({ fadeTo, fadeTop = false }: { fadeTo: string; /** When the picture doesn't touch the top of the window. */ fadeTop?: boolean }) {
+  const id = `gym${useId().replace(/\W/g, "")}`;
   const [width, setWidth] = useState(0);
   const height = width * SHAPE;
   const letters = Math.min(width * 0.18, 96);
@@ -39,17 +40,17 @@ function Gym({ fadeTo, fadeTop = false }: { fadeTo: string; /** When the picture
       <Image source={require("../../assets/gym.jpg")} resizeMode="cover" style={{ width, height }} />
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="gymFade" x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient id={`${id}Fade`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={fadeTo} stopOpacity={0} />
             <Stop offset="1" stopColor={fadeTo} stopOpacity={1} />
           </LinearGradient>
-          <LinearGradient id="gymFadeTop" x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient id={`${id}FadeTop`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={fadeTo} stopOpacity={1} />
             <Stop offset="1" stopColor={fadeTo} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        {fadeTop ? <Rect x={0} y={-1} width={width} height={height * 0.3} fill="url(#gymFadeTop)" /> : null}
-        <Rect x={0} y={height * 0.72} width={width} height={height * 0.28 + 1} fill="url(#gymFade)" />
+        {fadeTop ? <Rect x={0} y={-1} width={width} height={height * 0.3} fill={`url(#${id}FadeTop)`} /> : null}
+        <Rect x={0} y={height * 0.72} width={width} height={height * 0.28 + 1} fill={`url(#${id}Fade)`} />
       </Svg>
       <View style={[s.name, { top }]}>
         <View style={{ alignItems: "center" }}>

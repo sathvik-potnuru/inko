@@ -7,7 +7,7 @@
  *
  * The picture (assets/gym.jpg) is a frame from the video. It's dark in both themes.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useReducedMotion } from "../lib/platform";
@@ -67,6 +67,9 @@ type Props =
   | { /** The picture stays open with "inko" on the bar, for the website's Home. */ stay: true; onPressName?: undefined; right?: undefined };
 
 export function InkoIntro({ stay = false, onPressName, right }: Props) {
+  // Home can hold two of these at once. A shared id would let the hidden one's
+  // gradient paint this ball, which then draws with no colour.
+  const ballId = `ball${useId().replace(/\W/g, "")}`;
   const calm = useReducedMotion();
   /** Where the opening ends. */
   const end = stay ? LEAVE : 1;
@@ -176,13 +179,13 @@ export function InkoIntro({ stay = false, onPressName, right }: Props) {
             <Animated.View style={[s.ball, moves.ball]}>
               <Svg width={BALL} height={BALL} viewBox="0 0 20 20">
                 <Defs>
-                  <RadialGradient id="ball" cx="35%" cy="30%" r="75%">
+                  <RadialGradient id={ballId} cx="35%" cy="30%" r="75%">
                     <Stop offset="0" stopColor={scene.shine} />
                     <Stop offset="0.5" stopColor={scene.ball} />
                     <Stop offset="1" stopColor={scene.shade} />
                   </RadialGradient>
                 </Defs>
-                <Circle cx={10} cy={10} r={10} fill="url(#ball)" />
+                <Circle cx={10} cy={10} r={10} fill={`url(#${ballId})`} />
               </Svg>
               {/* Ivory is too pale on a white page, so there it turns bronze. */}
               {colors.accent === scene.ball ? null : (
@@ -199,6 +202,7 @@ export function InkoIntro({ stay = false, onPressName, right }: Props) {
 
 /** Fades the picture's sides into the black card it lies on. */
 function Edges({ width }: { width: number }) {
+  const id = `intro${useId().replace(/\W/g, "")}`;
   const height = width * SHAPE;
   const edge = (id: string, x2: number, y2: number, from: number, to: number) => (
     <LinearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
@@ -209,13 +213,13 @@ function Edges({ width }: { width: number }) {
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
       <Defs>
-        {edge("introLeft", 1, 0, 1, 0)}
-        {edge("introTop", 0, 1, 1, 0)}
-        {edge("introFoot", 0, 1, 0, 1)}
+        {edge(`${id}Left`, 1, 0, 1, 0)}
+        {edge(`${id}Top`, 0, 1, 1, 0)}
+        {edge(`${id}Foot`, 0, 1, 0, 1)}
       </Defs>
-      <Rect x={-1} y={0} width={width * 0.12} height={height} fill="url(#introLeft)" />
-      <Rect x={0} y={-1} width={width} height={height * 0.2} fill="url(#introTop)" />
-      <Rect x={0} y={height * 0.8} width={width} height={height * 0.2 + 1} fill="url(#introFoot)" />
+      <Rect x={-1} y={0} width={width * 0.12} height={height} fill={`url(#${id}Left)`} />
+      <Rect x={0} y={-1} width={width} height={height * 0.2} fill={`url(#${id}Top)`} />
+      <Rect x={0} y={height * 0.8} width={width} height={height * 0.2 + 1} fill={`url(#${id}Foot)`} />
     </Svg>
   );
 }
