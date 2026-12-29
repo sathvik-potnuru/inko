@@ -31,8 +31,8 @@ export interface Step {
  * languages someone on the team has checked. Others see English.
  */
 export const STEPS: readonly Step[] = [
-  { id: "set", title: "Log a set by talking", say: { en: "Bench 65 kilo, 8 reps", hi: "बेंच 65 किलो, 8 reps", te: "బెంచ్ 65 కిలోలు, 8 reps" } },
-  { id: "fix", title: "Fix a mistake", say: { en: "No, 10 reps", hi: "नहीं, 10 reps", te: "కాదు, 10 reps" } },
+  { id: "set", title: "Log a set by talking", say: { en: "Bench 65 kilo, 5 reps", hi: "बेंच 65 किलो, 5 reps", te: "బెంచ్ 65 కిలోలు, 5 reps" } },
+  { id: "fix", title: "Fix a mistake", say: { en: "No, 7 reps", hi: "नहीं, 7 reps", te: "కాదు, 7 reps" } },
   { id: "ask", title: "Ask how it's going", say: { en: "How am I doing this week?", hi: "इस हफ्ते मेरी progress कैसी है?", te: "ఈ వారం నా progress ఎలా ఉంది?" } },
   { id: "finish", title: "Finish and see your records" },
   { id: "progress", title: "See 8 weeks of progress" },

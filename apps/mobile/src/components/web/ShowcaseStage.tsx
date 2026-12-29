@@ -5,18 +5,18 @@
  * chapter. A visitor who touches the phone takes over.
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { CHAPTERS, ease, lifterAt, ramp } from "../../lib/scrollStory";
+import { barHeight, CHAPTERS, ease, lifterAt, ramp, REPS } from "../../lib/scrollStory";
 import { readFromPhone, type PlayStep, type ToPhone } from "../../lib/phoneBridge";
 import styles from "./Showcase.module.css";
 import { bodyLines, LifterLines } from "./ShowcaseLines";
+import { APP, IPHONE, IPhone } from "./IPhone";
 import { useScrub } from "./scrub";
+import { SteelBarbell } from "./SteelBarbell";
 
-/** The phone is drawn at this size, then made smaller to fit the window. */
-const SCREEN = { width: 375, height: 780 };
-const BEZEL = 12;
-const FRAME = { width: SCREEN.width + 2 * BEZEL, height: SCREEN.height + 2 * BEZEL };
 /** The bar at the top, the switch over the phone and the words under it. */
 const AROUND_PHONE = 64 + 56 + 68;
+/** In a narrow window: the bar at the top and the chapter's words. The same numbers are in `.chapterText`. */
+const WORDS_BELOW = 290;
 /** Flicking past chapters shouldn't open each one's screen. */
 const SETTLE_MS = 140;
 
@@ -70,6 +70,8 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
   const side = useRef<HTMLElement>(null);
   const turn = useRef<HTMLDivElement>(null);
   const lifter = useRef<SVGSVGElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const reps = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
 
   // The phone starts turned away at the back, comes to the front, and steps back at the end.
@@ -78,7 +80,12 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
     ({ top, height }, view) => ramp(-top, 0, view * 0.7) + ramp(-top, height - view * 1.18, height - view),
     (at) => {
       const away = at <= 1 ? 1 - ease(at) : -ease(at - 1);
-      turn.current?.style.setProperty("transform", `rotateY(${(-24 * away).toFixed(2)}deg) rotateX(${(8 * Math.abs(away)).toFixed(2)}deg) translateZ(${(-110 * Math.abs(away)).toFixed(1)}px)`);
+      const back = Math.abs(away);
+      turn.current?.style.setProperty(
+        "transform",
+        // A narrow window has no room for turning. There it only comes closer.
+        wide ? `rotateY(${(-24 * away).toFixed(2)}deg) rotateX(${(8 * back).toFixed(2)}deg) translateZ(${(-110 * back).toFixed(1)}px)` : `translateY(${(36 * back).toFixed(1)}px) scale(${(1 - 0.06 * back).toFixed(4)})`,
+      );
       // In a narrow window the opening's words need its place first.
       side.current?.style.setProperty("opacity", wide ? "1" : ramp(at, 0.75, 1).toFixed(3));
       lifter.current?.style.setProperty("opacity", ramp(at, 0.35, 1).toFixed(3));
@@ -93,14 +100,12 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
   told.current = onStep;
   useEffect(() => {
     const all = chapters();
+    // Being told that something changed is enough. Counting from where the chapters are now
+    // also gets jumps right, such as going back to the top from the last one.
     const watch = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const i = all.indexOf(e.target as HTMLElement);
-          if (e.isIntersecting) told.current(CHAPTERS[i]!);
-          // Leaving the first chapter downwards is going back to the opening.
-          else if (i === 0 && e.boundingClientRect.top > window.innerHeight / 2) told.current("home");
-        }
+      () => {
+        const reached = all.filter((c) => c.getBoundingClientRect().top <= window.innerHeight * 0.55 + 1).length;
+        told.current(reached === 0 ? "home" : CHAPTERS[reached - 1]!);
       },
       { rootMargin: "-55% 0px -44.9% 0px" },
     );
@@ -118,6 +123,16 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
     },
     (story) => {
       const at = lifterAt(story);
+      // Narrow windows: the barbell behind the phone, and a slim bar that fills with each rep.
+      // On the floor its plates end where the phone does.
+      bar.current?.style.setProperty("transform", `translateY(${(barHeight(at) * (IPHONE.height * scale - bar.current.offsetHeight)).toFixed(1)}px)`);
+      if (reps.current) {
+        reps.current.style.opacity = at.reps === null ? "0" : "1";
+        [...reps.current.children].forEach((tick, i) => {
+          tick.setAttribute("data-on", i < (at.reps ?? 0) ? "yes" : "no");
+          tick.setAttribute("data-extra", i >= REPS.first && story < 2 ? "yes" : "no");
+        });
+      }
       const lines = bodyLines(at);
       const svg = lifter.current;
       if (!svg) return;
@@ -139,17 +154,30 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
   return (
     <div className={styles.rail}>
       <div className={styles.stage} data-opening={opening ? "yes" : "no"}>
-        <div className={styles.lifterBox} aria-hidden="true">
-          <p className={styles.reps}>
-            <span ref={count} />
-            <small>reps</small>
-          </p>
-          <svg ref={lifter} className={styles.lifter} viewBox="34 -26 128 168">
-            <path className={styles.lifterFloor} d="M-900 139H1100" />
-            <path data-bench="" className={styles.bench} d="M52 98H128M64 98V138M116 98V138" />
-            <LifterLines />
-          </svg>
-        </div>
+        {wide ? (
+          <div className={styles.lifterBox} aria-hidden="true">
+            <p className={styles.reps}>
+              <span ref={count} />
+              <small>reps</small>
+            </p>
+            <svg ref={lifter} className={styles.lifter} viewBox="34 -26 128 168">
+              <path className={styles.lifterFloor} d="M-900 139H1100" />
+              <path data-bench="" className={styles.bench} d="M52 98H128M64 98V138M116 98V138" />
+              <LifterLines />
+            </svg>
+          </div>
+        ) : (
+          <div className={styles.gear} aria-hidden="true">
+            <div ref={bar} className={styles.gearBar}>
+              <SteelBarbell set="phone" />
+            </div>
+            <div ref={reps} className={styles.repBar} style={{ top: IPHONE.height * scale + 34, width: IPHONE.width * scale - 40 }}>
+              {Array.from({ length: REPS.fixed }, (_, i) => (
+                <span key={i} />
+              ))}
+            </div>
+          </div>
+        )}
 
         <aside ref={side} className={styles.phoneSide} aria-label={wide ? "Try Inko on this phone" : "Inko on a phone"}>
           {wide ? (
@@ -162,9 +190,9 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
               </button>
             </div>
           ) : null}
-          <div className={styles.phoneBox} style={{ width: FRAME.width * scale, height: FRAME.height * scale }}>
+          <div className={styles.phoneBox} style={{ width: IPHONE.width * scale, height: IPHONE.height * scale }}>
             <div ref={turn} className={styles.turn}>
-              <div className={styles.phone} style={{ width: FRAME.width, height: FRAME.height, padding: BEZEL, transform: `scale(${scale})` }}>
+              <IPhone scale={scale}>
                 <iframe
                   ref={phone.frame}
                   className={styles.screen}
@@ -174,15 +202,15 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
                   // On a phone it's only watched: a finger on it must scroll the page.
                   tabIndex={wide ? undefined : -1}
                   style={wide ? undefined : { pointerEvents: "none" }}
-                  width={SCREEN.width}
-                  height={SCREEN.height}
+                  width={APP.width}
+                  height={APP.height}
                 />
                 {phone.ready ? null : (
                   <div className={styles.loading} role="status">
                     Opening the demo
                   </div>
                 )}
-              </div>
+              </IPhone>
             </div>
           </div>
           {wide ? (
@@ -198,8 +226,8 @@ export function Stage({ phone, show, wide, opening, onStep }: { phone: Phone; sh
 function usePhoneScale(wide: boolean): number {
   const fit = () =>
     wide
-      ? Math.min(1, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / FRAME.height), (window.innerWidth * 0.29) / FRAME.width)
-      : Math.min(0.75, (window.innerHeight * 0.5) / FRAME.height, (window.innerWidth * 0.54) / FRAME.width);
+      ? Math.min(1, Math.max(0.55, (window.innerHeight - AROUND_PHONE) / IPHONE.height), (window.innerWidth * 0.29) / IPHONE.width)
+      : Math.min(0.75, (window.innerHeight * 0.58) / IPHONE.height, (window.innerHeight - WORDS_BELOW) / IPHONE.height, (window.innerWidth * 0.66) / IPHONE.width);
   const [scale, setScale] = useState(fit);
   useEffect(() => {
     const onResize = () => setScale(fit());

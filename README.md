@@ -7,7 +7,7 @@ Built for the Sarvam Year-End Hackathon, Resolution 02: Hit the Gym.
 ## Try it without an account
 
 Open **https://inko-gym.pages.dev/demo**. It's a made-up person's gym with 8 weeks of
-workouts, and a guide with five things to try, such as saying "Bench 65 kilo, 8 reps".
+workouts, and a guide with five things to try, such as saying "Bench 65 kilo, 5 reps".
 Nothing you do there is saved. Exit takes you to the welcome page to start your own.
 
 ## Status

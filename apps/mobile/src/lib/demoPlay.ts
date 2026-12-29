@@ -11,10 +11,11 @@ import { useStore } from "../store";
 import { resetDemo } from "./demo";
 import { hideTips, useDemo } from "./demoMode";
 import type { PlayStep } from "./phoneBridge";
+import { REPS as STORY } from "./scrollStory";
 
 const WEIGHT = 65;
 /** Reps of the first set at each step. Null while it isn't done yet. */
-const REPS: Record<Exclude<PlayStep, "home">, number | null> = { start: null, set: 8, fix: 10, finish: 10, progress: 10 };
+const REPS: Record<Exclude<PlayStep, "home">, number | null> = { start: null, set: STORY.first, fix: STORY.fixed, finish: STORY.fixed, progress: STORY.fixed };
 
 /** A new Push 1 with its first set done, or not yet. */
 function workoutWith(reps: number | null): void {

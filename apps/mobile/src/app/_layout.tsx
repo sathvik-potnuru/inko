@@ -16,6 +16,7 @@ import { loadFont, startFonts } from "../components/fonts";
 import { Loader } from "../components/Loader";
 import { setLettering, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
+import { isEmbedded } from "../lib/embed";
 import { start } from "../lib/demo";
 import { useLayout, usesWholeWindow } from "../lib/layout";
 import { startReminders } from "../lib/notifications";
@@ -153,7 +154,8 @@ const s = themedStyles(() => ({
     maxWidth: MAX_WIDTH,
     backgroundColor: colors.bg,
     overflow: "hidden",
-    ...(Platform.OS === "web" ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
+    // The showcase's phone has its own edge.
+    ...(Platform.OS === "web" && !isEmbedded() ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : null),
   },
   whole: { maxWidth: "100%", borderLeftWidth: 0, borderRightWidth: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 8 },

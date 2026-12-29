@@ -16,6 +16,7 @@ import { Geist_400Regular, Geist_600SemiBold, Geist_800ExtraBold } from "@expo-g
 import { useFonts } from "expo-font";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Image } from "react-native";
 import { communityFeed } from "../../lib/community";
 import { GREETINGS } from "../../lib/greetings";
 import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
@@ -24,10 +25,11 @@ import { sampleGym } from "../../lib/sampleGym";
 import { passing, ramp } from "../../lib/scrollStory";
 import { estimatedMax, exerciseHistory } from "../../lib/stats";
 import { useStore } from "../../store";
-import { darkColors, darkMuscles } from "../../theme";
+import { darkColors, darkMuscles, equipmentArt } from "../../theme";
 import styles from "./Showcase.module.css";
 import { GymLine, LastLift, LoadedBar } from "./ShowcaseLines";
 import { Stage, usePhone, usePlay } from "./ShowcaseStage";
+import { LastBar, SteelLine } from "./SteelBarbell";
 import { ScrubArea, useScrub, useScrubStyle } from "./scrub";
 
 const shown = {
@@ -44,6 +46,12 @@ const shown = {
   "--done": darkColors.success,
   "--red": darkColors.danger,
   "--quiet": darkColors.chartPast,
+  "--steel-high": equipmentArt.steel[0],
+  "--steel-mid": equipmentArt.steel[1],
+  "--steel-low": equipmentArt.steel[2],
+  "--iron-high": equipmentArt.iron[0],
+  "--iron-mid": equipmentArt.iron[1],
+  "--iron-low": equipmentArt.iron[2],
 } as CSSProperties;
 
 /** From this width the phone can be used, beside the words. Below it, it only plays. */
@@ -95,7 +103,7 @@ export function Showcase() {
           <div ref={show} className={styles.show}>
             <Stage phone={phone} show={show} wide={wide} opening={step === "home"} onStep={setStep} />
             <div className={styles.words}>
-              <Hero still={still} startLabel={startLabel} onStart={start} onWatch={() => goTo("features")} />
+              <Hero still={still} wide={wide} startLabel={startLabel} onStart={start} onWatch={() => goTo("features")} />
               <div id="features">
                 {STORY.map((c) => (
                   <Chapter key={c.title} {...c} />
@@ -104,8 +112,8 @@ export function Showcase() {
             </div>
           </div>
 
-          <GymLine piece="dumbbell" />
-          <LoadedBar title="How a set gets logged" steps={STEPS} />
+          {wide ? <GymLine piece="dumbbell" /> : <SteelLine />}
+          <LoadedBar title="How a set gets logged" steps={STEPS} wide={wide} />
 
           <Feature
             title="Checked before it's saved"
@@ -114,7 +122,7 @@ export function Showcase() {
             <Checked still={still} />
           </Feature>
 
-          <GymLine piece="rack" />
+          {wide ? <GymLine piece="rack" /> : <SteelLine />}
           <Feature
             title="Hands-free between sets"
             lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
@@ -132,7 +140,7 @@ export function Showcase() {
             <BenchChart wide={wide} />
           </section>
 
-          <GymLine piece="kettlebell" />
+          {wide ? <GymLine piece="kettlebell" /> : <SteelLine />}
           <Feature
             title="Train with your people"
             lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
@@ -148,7 +156,7 @@ export function Showcase() {
           </section>
 
           <footer className={styles.end}>
-            <LastLift />
+            {wide ? <LastLift /> : <LastBar />}
             <p className={styles.endLine}>Your next set is the first one Inko logs.</p>
             <div className={styles.actions}>
               <button type="button" className={styles.button} onClick={start}>
@@ -175,7 +183,7 @@ export function Showcase() {
 const guideSays = (id: "set" | "fix", lang: "en" | "hi" | "te"): string => wordsToSay(GUIDE.find((s) => s.id === id)!, lang)!;
 
 const STORY: { title: string; say?: string; body: string; long?: boolean }[] = [
-  { title: "You lift. That's the hard part.", body: "Scroll to do the reps. Scroll back up to lower the bar.", long: true },
+  { title: "You lift. That's the hard part.", body: "Scroll to do the reps, and back up to undo them.", long: true },
   { title: "Then you say it.", say: guideSays("set", "en"), body: "Inko finds the exercise, fills in the weight and the reps, ticks the set and starts your rest." },
   { title: "Got two more? Say that.", say: guideSays("fix", "en"), body: "Inko knows which set you mean, and changes only that number." },
   { title: "Finish, and see what you did.", body: "The whole workout on one page: volume, sets for each muscle, and any new record." },
@@ -192,8 +200,10 @@ function Chapter({ title, say, body, long }: (typeof STORY)[number]) {
       const el = text.current;
       if (!el) return 1;
       const place = parseFloat(getComputedStyle(el).top) || view * 0.35;
+      // Under the phone there is no room to drift up: the words must be gone before they reach it.
+      const under = place > view / 2;
       const left = top + height - (place + el.offsetHeight);
-      return Math.min(ramp(top, place + 200, place + 40), ramp(left, -120, 40));
+      return Math.min(ramp(top, place + Math.min(200, view * 0.14), place + 20), under ? ramp(left, -24, 60) : ramp(left, -120, 40));
     },
     (at) => text.current?.style.setProperty("opacity", at.toFixed(3)),
   );
@@ -223,10 +233,10 @@ interface Saying {
 
 /** Sentences Inko is tested with, in the order a workout would go. The Hindi and Telugu ones come from the guide. */
 const SAYINGS: Saying[] = [
-  { said: "Bench saath kilo, aath reps", lang: "hi-Latn", script: "latin", kg: "60", reps: "8", note: "Set 1" },
-  { said: guideSays("set", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "8", note: "Set 2" },
-  { said: guideSays("set", "te"), lang: "te", script: "telugu", kg: "65", reps: "8", note: "Set 3" },
-  { said: guideSays("fix", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "10", note: "Set 3 changed" },
+  { said: "Bench saath kilo, paanch reps", lang: "hi-Latn", script: "latin", kg: "60", reps: "5", note: "Set 1" },
+  { said: guideSays("set", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "5", note: "Set 2" },
+  { said: guideSays("set", "te"), lang: "te", script: "telugu", kg: "65", reps: "5", note: "Set 3" },
+  { said: guideSays("fix", "hi"), lang: "hi", script: "devanagari", kg: "65", reps: "7", note: "Set 3 changed" },
 ];
 const WORD_MS = 170;
 const ROW_AFTER_MS = 260;
@@ -282,12 +292,16 @@ function useSayings(still: boolean): Moment {
   return moment;
 }
 
-function Hero({ still, startLabel, onStart, onWatch }: { still: boolean; startLabel: string; onStart: () => void; onWatch: () => void }) {
+/** The gym from the promo video. Its edges fade out in the page's CSS. */
+const HERO_PICTURE = { width: "100%", height: "100%" } as const;
+
+function Hero({ still, wide, startLabel, onStart, onWatch }: { still: boolean; wide: boolean; startLabel: string; onStart: () => void; onWatch: () => void }) {
   const moment = useSayings(still);
   const saying = SAYINGS[moment.saying]!;
   const words = saying.said.split(" ");
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
+      {wide ? null : <div className={styles.heroPicture}><Image source={require("../../../assets/gym.jpg")} resizeMode="cover" aria-hidden style={HERO_PICTURE} /></div>}
       <div className={styles.voice} aria-hidden="true">
         <div className={styles.saidBox}>
           <p className={`${styles.said} ${styles[saying.script]} ${moment.leaving ? styles.leaving : ""}`} lang={saying.lang}>
@@ -317,7 +331,7 @@ function Hero({ still, startLabel, onStart, onWatch }: { still: boolean; startLa
           </span>
         </div>
       </div>
-      <p className={styles.srOnly}>For example, say “Bench saath kilo, aath reps” and Inko logs Flat barbell bench, 60 kg for 8 reps.</p>
+      <p className={styles.srOnly}>For example, say “Bench saath kilo, paanch reps” and Inko logs Flat barbell bench, 60 kg for 5 reps.</p>
 
       <h1 id="hero-title" className={styles.title}>
         Log every set by saying it.
@@ -349,6 +363,12 @@ function Tick() {
 // ---------------------------------------------------------------------------------------------
 // Features.
 
+/** A mistake speech models really make: both numbers are right, but swapped. */
+const MISREAD = [
+  { read: 35, unit: "kg", said: 15 },
+  { read: 15, unit: "reps", said: 35 },
+] as const;
+
 /** Words on one side, and the thing itself on the other. */
 function Feature({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
@@ -375,20 +395,24 @@ function Checked({ still }: { still: boolean }) {
   }, [inView, still]);
   return (
     <div ref={box} className={styles.check} data-caught={caught ? "yes" : "no"}>
-      <p className={styles.talkSaid}>“15 kilo, 35 reps”</p>
-      <p className={styles.checkWrong}>
-        <span className={styles.cross} aria-hidden="true">
-          ×
-        </span>
-        <span>
-          Read as{" "}
-          <s className={styles.strike}>
-            <span>35 kg × 15 reps</span>
-          </s>
-          <span className={styles.caught}>Prism: doesn't match what you said</span>
-        </span>
-      </p>
-      <p className={styles.checkNote}>Both numbers were said, so a simple check would pass it. This one doesn't match your words, so Inko asks again and saves nothing.</p>
+      <p className={styles.checkLabel}>You say</p>
+      <p className={styles.checkSaid}>“15 kilo, 35 reps”</p>
+      <p className={styles.checkLabel}>It's read as</p>
+      <div className={styles.misread}>
+        {MISREAD.map(({ read, unit, said }) => (
+          <p key={unit} className={styles.wrongNumber}>
+            <span className={styles.wrongValue}>
+              {read}
+              <small>{unit}</small>
+            </span>
+            <span className={styles.youSaid}>You said {said}</span>
+          </p>
+        ))}
+      </div>
+      <div className={styles.verdict}>
+        <p className={styles.askAgain}>“I didn't get that. Say it another way.”</p>
+        <p className={styles.checkNote}>Both numbers were said, so a simple check would pass them. Prism sees they're the wrong way round, so Inko asks and saves nothing.</p>
+      </div>
     </div>
   );
 }
@@ -431,8 +455,8 @@ const LOOP: { stage: Stage; label: string }[] = [
 ];
 /** Two sets of the same exercise, so the loop can go round. */
 const ROUNDS = [
-  { number: 2, said: "60 kilo, 8 reps", kg: "60", reps: "8" },
-  { number: 3, said: "65 kilo, 6 reps", kg: "65", reps: "6" },
+  { number: 2, said: "60 kilo, 5 reps", kg: "60", reps: "5" },
+  { number: 3, said: "65 kilo, 4 reps", kg: "65", reps: "4" },
 ];
 const REST_SECONDS = 30;
 /** The rest runs ten times faster here, so the loop doesn't take half a minute. */
@@ -553,7 +577,7 @@ function HandsFree({ still }: { still: boolean }) {
         </p>
       </div>
       <p className={styles.srOnly}>
-        Example: Inko listens. You say “60 kilo, 8 reps”. Inko answers “Set 2, 60 kg × 8”, starts the rest and keeps listening.
+        Example: Inko listens. You say “60 kilo, 5 reps”. Inko answers “Set 2, 60 kg × 5”, starts the rest and keeps listening.
       </p>
       <ol className={styles.loop} aria-label="How hands-free goes">
         {LOOP.map((step) => (

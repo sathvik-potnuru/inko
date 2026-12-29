@@ -55,9 +55,10 @@ function DemoBar({ top }: { top: number }) {
   const { leave, leaving } = useLeaveDemo();
   const startOver = useStartOver();
   return (
-    <View style={[s.bar, { paddingTop: top }]}>
+    <View style={[s.bar, { paddingTop: top }, isEmbedded() && s.embedded]}>
       <Text style={s.text} numberOfLines={2}>
-        Sample data. Nothing is saved.
+        {/* The page around the showcase's phone says the rest. There the line looks like part of the app. */}
+        {isEmbedded() ? "Sample data" : "Sample data. Nothing is saved."}
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Guide, ${done} of ${STEPS.length} done`} onPress={() => useDemo.setState({ list: true })} style={({ pressed }) => [s.button, pressed && { opacity: 0.7 }]}>
         <Text style={s.guide}>
@@ -80,6 +81,7 @@ function DemoBar({ top }: { top: number }) {
 
 const s = themedStyles(() => ({
   bar: { flexDirection: "row", alignItems: "center", paddingLeft: space.lg, paddingRight: space.sm, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  embedded: { backgroundColor: colors.bg, borderBottomWidth: 0 },
   text: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 18, fontWeight: "600" },
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: space.sm, alignItems: "center", justifyContent: "center" },
   guide: { color: colors.accent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },

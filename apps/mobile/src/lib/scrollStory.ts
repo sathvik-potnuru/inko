@@ -32,8 +32,8 @@ export const passing = ({ top, height }: Place, view: number): number => ramp(vi
 /** The chapters beside the phone, in order. Each is also a step the phone plays. */
 export const CHAPTERS = ["start", "set", "fix", "finish", "progress"] as const satisfies readonly PlayStep[];
 
-/** The set in the story: 8 reps are lifted, then two more turn it into 10. */
-export const REPS = { first: 8, fixed: 10 } as const;
+/** The set in the story: 5 reps are lifted, then two more turn it into 7. */
+export const REPS = { first: 5, fixed: 7 } as const;
 
 export interface Lifter {
   hip: Point;
@@ -93,6 +93,10 @@ export function lifterAt(story: number): Lifter {
   const body = up < 1 ? between(pose(deadlift, 1), pose(press, 0), up) : pose(press, ease(ramp(s - 4, 0.35, 0.85)));
   return { ...body, bench: 0, reps: null };
 }
+
+const [OVERHEAD, ON_FLOOR] = [press.to.hand![1], deadlift.from.hand![1]];
+/** How far down the lifter's bar is: 0 overhead, 1 on the floor. For drawing only the bar. */
+export const barHeight = ({ hand }: Pick<Lifter, "hand">): number => (hand[1] - OVERHEAD) / (ON_FLOOR - OVERHEAD);
 
 /** The overhead press at the end of the page. */
 export const lastLift = (t: number): Joints => pose(press, ease(t));

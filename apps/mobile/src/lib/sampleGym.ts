@@ -128,13 +128,23 @@ function writtenDays(now: Date): DayLog[] {
   return days;
 }
 
+/**
+ * Push 1 opens with a heavier set of 5. That's the set the guide asks people to say, so its goal
+ * should fit. Only for the next workout: the ones already done keep their 8s.
+ */
+function withTopSet(routine: Routine): Routine {
+  const [first, ...rest] = routine.exercises;
+  if (routine.name !== "Push 1" || !first) return routine;
+  return { ...routine, exercises: [{ ...first, sets: first.sets.map((set, i) => (i === 0 ? { ...set, reps: 5 } : set)) }, ...rest] };
+}
+
 /** Everything the store holds for the demo. */
 export function sampleGym(now = new Date()): StoreData {
   const routines = sampleRoutines();
   return {
     ...INITIAL,
     profile: { name: "Arjun", weeklyGoal: TRAINING_DAYS.length, unit: "kg", defaultRestSeconds: 90 },
-    routines,
+    routines: routines.map(withTopSet),
     workouts: trainedWorkouts(routines, now),
     days: writtenDays(now),
     proteinGoal: 110,
