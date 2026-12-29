@@ -213,7 +213,7 @@
   font-size: clamp(44px, 6.2vw, 92px);
   line-height: 1.02;
   letter-spacing: -0.025em;
-  color: var(--accent);
+  color: var(--text);
   text-indent: -0.42em;
   padding-left: 0.42em;
   transition: opacity 180ms ease;
@@ -463,7 +463,7 @@
   font-weight: 400;
   font-size: 26px;
   line-height: 1.2;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .talkDid {
@@ -759,7 +759,7 @@
 .heard {
   font-family: var(--display-soft);
   font-size: 22px;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .reply {
@@ -1111,7 +1111,7 @@
   font-size: clamp(32px, 4vw, 56px);
   line-height: 1.05;
   letter-spacing: -0.02em;
-  color: var(--accent);
+  color: var(--text);
   max-width: 14em;
 }
 

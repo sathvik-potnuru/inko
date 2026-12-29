@@ -16,7 +16,7 @@ Calm, dark, big numbers. If something isn't needed for the next set, it's one ta
 All colours come from `src/theme.ts`. No hex codes in screens.
 
 The table is Inko's own theme, the default. People can choose others (`src/lib/themes.ts`),
-so name a colour by its job and never count on it being lime or black:
+so name a colour by its job and never count on it being indigo or black:
 
 - Words on the accent use `onAccent`, and words on green use `onSuccess`. On any other colour, use `inkOn(colour)`.
 - A new colour in `Colors` needs a value for both of Inko's themes and a rule in `buildTheme`.
@@ -27,12 +27,12 @@ so name a colour by its job and never count on it being lime or black:
 | Role | Dark | Light | Use |
 |---|---|---|---|
 | Background | graphite `#0A0A0B` | white | Every screen |
-| Main | acid lime `#D4FF3A` | olive `#3F6212` | The one main action, the current set, chart lines, the open tab's dot |
+| Main | indigo `#8B93F5` | indigo `#4F46E5` | The one main action, the current set, chart lines, the open tab's dot |
 | Done / better | green `#3DDC97` | green `#15803D` | Ticked sets, goals reached, going up, the rest bar. Nothing else |
 | Careful | amber | brown | Injuries, below the goal |
 | Muscle colours | | | Only in charts and thin bars |
 
-In Inko's own theme (Volt), graphite and lime lead. Green is a small signal: if a screen looks green, it's wrong.
+In Inko's own theme, graphite leads and indigo marks the one main thing. Green is a small signal: if a screen looks green, it's wrong.
 
 **Icons** are Phosphor, through `components/icons.tsx`: one line style, filled only for what is chosen or done. A new icon gets a line there.
 Colour never carries meaning alone: add a tick, a sign or a word.

@@ -86,7 +86,7 @@ export const font = themedStyles(() => ({
 }));
 
 /** Colours for the gym picture on Home and the sign-in pages, which is dark in both themes. */
-export const scene = { bg: "#0A0A0B", text: "#F4F4F5", ball: "#D4FF3A", shine: "#FFFFFF", shade: "#7E9A1C", muted: "#B9B6AE", glass: "rgba(0, 0, 0, 0.55)", line: "rgba(255, 255, 255, 0.22)" };
+export const scene = { bg: "#0A0A0B", text: "#F4F4F5", ball: "#8B93F5", shine: "#FFFFFF", shade: "#5A61B8", muted: "#B9B6AE", glass: "rgba(0, 0, 0, 0.55)", line: "rgba(255, 255, 255, 0.22)" };
 
 /** Materials for the equipment drawings, light to dark. The same in both themes. */
 export const equipmentArt = {

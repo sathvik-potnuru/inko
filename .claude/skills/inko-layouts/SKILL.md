@@ -44,7 +44,7 @@ Take the arrangement from the references, never their colours, pictures, names o
   |---|---|---|
   | Page background | black | white |
   | Cards and tiles | `colors.card` | `colors.card` (light grey) |
-  | Main button, current page, chart lines and bars, rings, floor edge | lime `#D4FF3A` | olive `#3F6212` |
+  | Main button, current page, chart lines and bars, rings, floor edge | indigo `#8B93F5` | indigo `#4F46E5` |
   | Ticked set, goal reached, going up | mint | green |
 
   Muscle colours appear only in charts and on equipment. All of them come from `src/theme.ts`;
@@ -130,7 +130,7 @@ centred. Under 768 px it becomes the app version.
 **Built**: `components/GymFloor.tsx`.
 
 - A tile in isometric view: 30° angles, one light from the top left, soft shadow, accent edge
-  (lime in dark, olive in light). Dark rubber floor in both themes.
+  (indigo in both). Dark rubber floor in both themes.
 - On it, five or six pieces of our own equipment: rack with a barbell, dumbbells, cable machine,
   leg press, pull-up bar, mat. One small figure in the style of `ExerciseDemo`.
 - It does something: choosing a routine lights up the equipment it uses and dims the rest.

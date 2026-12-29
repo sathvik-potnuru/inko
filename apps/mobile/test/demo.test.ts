@@ -319,11 +319,12 @@ describe("the demo on the website", () => {
       return top.location.assign;
     };
 
-    it("is always the demo, dark, and writes nothing in the tab it shares", async () => {
+    it("is always the demo, dark, without tips, and writes nothing in the tab it shares", async () => {
       const opened = fake.opened;
       inFrame("/demo");
       await start();
       expect(isDemo()).toBe(true);
+      expect(useDemo.getState().showing).toBeNull();
       expect(useStore.getState()).toMatchObject({ theme: "dark", profile: { name: "Arjun" } });
       expect(tab.size).toBe(0);
       expect(fake.opened).toBe(opened);

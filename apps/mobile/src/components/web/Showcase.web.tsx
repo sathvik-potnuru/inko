@@ -791,7 +791,7 @@ function usePhone(): Phone {
   }, []);
 
   const send = (ask: ToPhone) => frame.current?.contentWindow?.postMessage(ask, window.location.origin);
-  return { frame, ready: state !== null, tips: state?.tips ?? true, path, touchedAt, send };
+  return { frame, ready: state !== null, tips: state?.tips ?? false, path, touchedAt, send };
 }
 
 /** A screen for the phone, written into the page so the part of the page that wants it carries it. */

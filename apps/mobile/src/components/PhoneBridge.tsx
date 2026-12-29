@@ -30,8 +30,8 @@ function Bridge() {
   // The listener stays the same while these change.
   const latest = useRef({ path, openWorkout });
   latest.current = { path, openWorkout };
-  /** Guide mode, as the page last chose. Try it myself keeps tips away, also after starting over. */
-  const guided = useRef(true);
+  /** Guide mode, as the page last chose. It starts off; Try it myself keeps tips away, also after starting over. */
+  const guided = useRef(false);
 
   useEffect(() => tell({ from: "inko-phone", event: "state", path, tips }), [path, tips]);
 

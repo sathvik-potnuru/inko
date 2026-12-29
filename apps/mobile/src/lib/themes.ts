@@ -47,7 +47,7 @@ interface Preset {
  * Dracula, Catppuccin, Nord and Gruvbox under MIT, Tokyo Night under Apache 2.0.
  */
 export const PRESETS: readonly Preset[] = [
-  { id: "inko", name: "Inko", dark: { bg: "#0A0A0B", text: "#F4F4F5", accent: "#D4FF3A" }, light: { bg: "#FFFFFF", text: "#0A0A0B", accent: "#3F6212" } },
+  { id: "inko", name: "Inko", dark: { bg: "#0A0A0B", text: "#F4F4F5", accent: "#8B93F5" }, light: { bg: "#FFFFFF", text: "#0A0A0B", accent: "#4F46E5" } },
   { id: "dracula", name: "Dracula", dark: { bg: "#282A36", text: "#F8F8F2", accent: "#BD93F9" }, light: { bg: "#FFFBEB", text: "#1F1F1F", accent: "#644AC9" }, lightName: "Alucard" },
   { id: "catppuccin", name: "Catppuccin", dark: { bg: "#1E1E2E", text: "#CDD6F4", accent: "#CBA6F7" }, light: { bg: "#EFF1F5", text: "#4C4F69", accent: "#8839EF" } },
   { id: "nord", name: "Nord", dark: { bg: "#2E3440", text: "#ECEFF4", accent: "#88C0D0" }, light: { bg: "#ECEFF4", text: "#2E3440", accent: "#5E81AC" } },
@@ -65,9 +65,9 @@ const dark = {
   text: "#F4F4F5",
   textMuted: "#A1A1AA",
   textFaint: "#7C7C86",
-  /** Volt: acid lime, for the main action, the current set and charts. */
-  accent: "#D4FF3A",
-  accentSoft: "rgba(212, 255, 58, 0.12)",
+  /** A soft indigo, for the main action, the current set and charts. */
+  accent: "#8B93F5",
+  accentSoft: "rgba(139, 147, 245, 0.14)",
   onAccent: "#0A0A0B",
   /** Done or better than before. A small signal, never a large area. */
   success: "#3DDC97",
@@ -99,9 +99,9 @@ const light: Colors = {
   text: "#0A0A0B",
   textMuted: "#52525B",
   textFaint: "#6B6B75",
-  /** Lime is unreadable on white, so light uses a deep olive lime. */
-  accent: "#3F6212",
-  accentSoft: "rgba(63, 98, 18, 0.1)",
+  /** Deeper in light, so white words on it can be read. */
+  accent: "#4F46E5",
+  accentSoft: "rgba(79, 70, 229, 0.1)",
   onAccent: "#FFFFFF",
   success: "#15803D",
   successSoft: "rgba(21, 128, 61, 0.09)",
@@ -338,12 +338,12 @@ export function parseLooks(saved: string | null | undefined): Looks {
 /** Colours to tap instead of dragging: one row of six. Each one suits its mode. */
 export const SWATCHES: Record<Scheme, Record<PickName, readonly string[]>> = {
   dark: {
-    accent: ["#D4FF3A", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7"],
+    accent: ["#8B93F5", "#FABD2F", "#FF9F6B", "#FF8FA3", "#CBA6F7", "#7AA2F7"],
     bg: ["#000000", "#1D1D1D", "#1A1B26", "#1E1E2E", "#13231C", "#2A1A1F"],
     text: ["#FFFFFF", "#F6F6F8", "#F2E2C0", "#EBDBB2", "#CDD6F4", "#D5E8DC"],
   },
   light: {
-    accent: ["#3F6212", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66"],
+    accent: ["#4F46E5", "#A8480C", "#B02A5E", "#8839EF", "#1D5FBF", "#0B6E66"],
     bg: ["#FFFFFF", "#FFFBEB", "#FBF1C7", "#EFF1F5", "#EAF4EE", "#FBEFF2"],
     text: ["#000000", "#0D0D0F", "#3C3836", "#2E3440", "#2B2140", "#1C3328"],
   },
