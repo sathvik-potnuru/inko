@@ -109,6 +109,9 @@ function live<T extends object>(keys: string[], values: () => T): T {
   return out as T;
 }
 
+/** The dark colours, whatever the theme: the website's showcase page is always dark. */
+export const darkColors: Readonly<Colors> = dark;
+
 export const colors: Readonly<Colors> = live(Object.keys(dark), () => (current === "light" ? light : dark));
 export const muscleColors: Readonly<Record<string, string>> = live(Object.keys(darkMuscles), () =>
   current === "light" ? lightMuscles : darkMuscles,

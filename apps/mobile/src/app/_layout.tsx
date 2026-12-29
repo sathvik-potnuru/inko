@@ -8,6 +8,7 @@ import { DemoFrame, DemoGuide } from "../components/DemoBar";
 import { DialogHost } from "../components/Dialog";
 import { DemoHost } from "../components/ExerciseDemo";
 import { Keypad } from "../components/Keypad";
+import { PhoneBridge } from "../components/PhoneBridge";
 import { fontFiles, Text } from "../components/Text";
 import { Shell } from "../components/web/Shell";
 import { start } from "../lib/demo";
@@ -84,6 +85,7 @@ export default function RootLayout() {
         <Keypad />
         <DemoHost />
         <DemoGuide />
+        <PhoneBridge />
         <DialogHost />
       </Fragment>
     </PhoneFrame>

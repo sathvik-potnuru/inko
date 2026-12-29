@@ -3,6 +3,7 @@ import { StyleSheet, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveWorkoutBar } from "../../components/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../components/ui";
+import { SHOWCASE_PATH } from "../../lib/embed";
 import { useLayout } from "../../lib/layout";
 import { useStore } from "../../store";
 import { colors } from "../../theme";
@@ -27,7 +28,8 @@ export default function TabsLayout() {
   const named = useStore((st) => st.profile.name.length > 0);
   const path = usePathname();
   const app = useLayout() === "app";
-  if (!named) return <Redirect href="/welcome" />;
+  // On the website, visitors first see what Inko does. The app goes straight to Welcome.
+  if (!named) return <Redirect href={app ? "/welcome" : SHOWCASE_PATH} />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Tabs

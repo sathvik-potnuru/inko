@@ -9,6 +9,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { leaveDemo, resetDemo } from "../lib/demo";
 import { markSteps, useDemo } from "../lib/demoMode";
+import { isEmbedded } from "../lib/embed";
 import { nextStep, STEPS, stepsFromChange, stepsFromPage, wordsToSay, type Step } from "../lib/guide";
 import { notify } from "../lib/platform";
 import { useOpenWorkout } from "../lib/useStartWorkout";
@@ -47,6 +48,15 @@ function useLeave() {
   return { leave, leaving };
 }
 
+/** Back to Home with a new sample gym and the guide unticked. */
+function useStartOver() {
+  const router = useRouter();
+  return () => {
+    router.dismissTo("/");
+    resetDemo();
+  };
+}
+
 /** What to say or tap for a step. Without a voice server there is nothing to say. */
 function useWords(step: Step | null): string | null {
   const lang = useStore((st) => st.language);
@@ -57,6 +67,7 @@ function DemoBar({ top }: { top: number }) {
   const path = usePathname();
   const done = useDemo((st) => st.done);
   const { leave, leaving } = useLeave();
+  const startOver = useStartOver();
 
   useEffect(() => markSteps(stepsFromPage(path, useStore.getState().active !== null, useDemo.getState().done)), [path]);
   useEffect(() => useStore.subscribe((s, prev) => markSteps(stepsFromChange(s, prev))), []);
@@ -83,9 +94,16 @@ function DemoBar({ top }: { top: number }) {
           Guide {done.length}/{STEPS.length}
         </Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Exit the demo" disabled={leaving} onPress={leave} style={({ pressed }) => [s.barButton, pressed && { opacity: 0.7 }]}>
-        <Text style={s.barExit}>Exit</Text>
-      </Pressable>
+      {/* The showcase's phone has nowhere to exit to, so it starts over instead. */}
+      {isEmbedded() ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Start the demo over" onPress={startOver} style={({ pressed }) => [s.barButton, pressed && { opacity: 0.7 }]}>
+          <Text style={s.barExit}>Start over</Text>
+        </Pressable>
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Exit the demo" disabled={leaving} onPress={leave} style={({ pressed }) => [s.barButton, pressed && { opacity: 0.7 }]}>
+          <Text style={s.barExit}>Exit</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -123,10 +141,7 @@ function Guide() {
     openWorkout({ routineId: useStore.getState().routines.find((r) => r.name === "Push 1")?.id });
   };
 
-  const startOver = () => {
-    router.dismissTo("/");
-    resetDemo();
-  };
+  const startOver = useStartOver();
 
   return (
     <View style={[s.scrim, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>

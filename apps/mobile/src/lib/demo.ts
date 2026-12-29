@@ -12,6 +12,7 @@ import { boot, reload } from "../db/persist";
 import { useStore } from "../store";
 import type { ThemeChoice } from "../theme";
 import { useDemo } from "./demoMode";
+import { isEmbedded } from "./embed";
 import { sampleGym } from "./sampleGym";
 import { isLang, type Lang } from "./signInText";
 import { withSyncPaused } from "./sync";
@@ -28,8 +29,8 @@ interface Phone {
 }
 
 /** Fills the store with a new sample gym, and unticks the guide. */
-function fill(phone: Phone): void {
-  useDemo.setState({ on: true, done: [], guide: true });
+function fill(phone: Phone, guide = true): void {
+  useDemo.setState({ on: true, done: [], guide });
   useStore.setState({ ...sampleGym(), ...phone });
 }
 
@@ -46,6 +47,9 @@ function phoneFromTab(): Phone {
 /** Starts the app: the demo in a demo tab or from its link, and otherwise the person's own data. */
 export async function start(): Promise<void> {
   if (Platform.OS === "web") {
+    // The showcase's phone is always the demo, dark like the page around it, with
+    // the guide closed. It writes nothing in the tab, which it shares with that page.
+    if (isEmbedded()) return fill({ theme: "dark", language: null }, false);
     const path = window.location.pathname.replace(/\/+$/, "");
     if (REAL_ONLY.includes(path)) sessionStorage.removeItem(TAB);
     else if (path === DEMO_PATH || sessionStorage.getItem(TAB) !== null) {
@@ -69,10 +73,10 @@ export async function enterDemo(): Promise<void> {
   await withSyncPaused(async () => fill({ theme, language }));
 }
 
-/** Starts the demo over. */
+/** Starts the demo over. The showcase's phone keeps its guide closed. */
 export function resetDemo(): void {
   const { theme, language } = useStore.getState();
-  fill({ theme, language });
+  fill({ theme, language }, !isEmbedded());
 }
 
 /**
@@ -82,6 +86,11 @@ export function resetDemo(): void {
  */
 export async function leaveDemo(): Promise<void> {
   if (Platform.OS === "web") {
+    // In the showcase's phone, leaving the demo means starting your own, in the whole tab.
+    if (isEmbedded()) {
+      window.top?.location.assign("/welcome");
+      return;
+    }
     sessionStorage.removeItem(TAB);
     window.location.assign("/");
     return;

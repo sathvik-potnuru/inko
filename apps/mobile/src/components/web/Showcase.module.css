@@ -1,0 +1,849 @@
+/*
+ * The showcase page (/about). Colours arrive as variables from theme.ts
+ * (Showcase.web.tsx), so none are written here. Each font name is one weight,
+ * registered by expo-font, so text keeps font-weight 400 and never gets a fake bold.
+ *
+ * Type: Anek, made for Indian scripts, for what people say and the headings;
+ * Noto Sans, the app's own face, for everything else.
+ */
+
+.page {
+  --display: "AnekLatin_800ExtraBold", "AnekDevanagari_800ExtraBold", "AnekTelugu_800ExtraBold", "NotoSans_800ExtraBold", system-ui, sans-serif;
+  --display-soft: "AnekLatin_600SemiBold", "NotoSans_600SemiBold", system-ui, sans-serif;
+  --body: "NotoSans_400Regular", "NotoSans_500Medium", system-ui, sans-serif;
+  --body-strong: "NotoSans_600SemiBold", system-ui, sans-serif;
+  --gutter: clamp(20px, 4vw, 56px);
+
+  flex: 1 1 auto;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* The bar at the top */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 var(--gutter);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.mark {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ivory);
+  text-decoration: none;
+  padding: 6px 0 2px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.navLink {
+  font: inherit;
+  font-size: 15px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 10px 12px;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.navLink:hover {
+  color: var(--text);
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Buttons: full corners, like the app's */
+
+.button,
+.buttonSmall,
+.buttonQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-family: var(--body-strong);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.button,
+.buttonSmall {
+  color: var(--on-ivory);
+  background: var(--ivory);
+  border: 0;
+}
+
+.buttonSmall {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+  margin-left: 8px;
+}
+
+.buttonQuiet {
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.buttonQuiet:hover {
+  background: var(--card);
+}
+
+.button:active,
+.buttonSmall:active,
+.buttonQuiet:active {
+  transform: scale(0.98);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* The two columns: the story, and the phone that stays in view */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.story {
+  min-width: 0;
+  max-width: 640px;
+}
+
+@media (min-width: 960px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 460px);
+    column-gap: clamp(40px, 5vw, 96px);
+  }
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* The opening */
+
+.hero {
+  min-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 56px 0 72px;
+}
+
+.voice {
+  margin-bottom: 40px;
+}
+
+/* Room for the longest sentence, two lines of Devanagari, so the page doesn't move
+   between sentences. A shorter one sits at the bottom, just above its set. */
+.saidBox {
+  min-height: calc(2.36 * clamp(40px, 5.6vw, 84px));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.said {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(44px, 6.2vw, 92px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: var(--ivory);
+  text-indent: -0.42em;
+  padding-left: 0.42em;
+  transition: opacity 180ms ease;
+}
+
+.devanagari,
+.telugu {
+  /* These scripts need room above and below for their marks. */
+  line-height: 1.18;
+  letter-spacing: 0;
+  font-size: clamp(40px, 5.6vw, 84px);
+}
+
+.leaving {
+  opacity: 0;
+}
+
+.quote {
+  color: var(--bronze);
+}
+
+.word,
+.wordOn {
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+
+.word {
+  opacity: 0;
+  filter: blur(4px);
+}
+
+.wordOn {
+  opacity: 1;
+  filter: none;
+}
+
+.setRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 20px;
+  row-gap: 4px;
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--card);
+  max-width: 560px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.setRowOn {
+  opacity: 1;
+  transform: none;
+}
+
+.setName {
+  font-family: var(--body-strong);
+  font-size: 16px;
+  color: var(--text);
+  flex: 1 1 100%;
+}
+
+@media (min-width: 560px) {
+  .setName {
+    flex: 1 1 auto;
+  }
+}
+
+.setNumber {
+  font-family: var(--display);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.setNumber small {
+  font-family: var(--body);
+  font-size: 14px;
+  color: var(--muted);
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+
+.setNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tick {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.tick circle {
+  fill: var(--mint);
+}
+
+.tick path {
+  fill: none;
+  stroke: var(--on-ivory);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edit {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.edit circle {
+  fill: none;
+  stroke: var(--ivory);
+  stroke-width: 1.5;
+}
+
+.edit path {
+  fill: var(--ivory);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.lead {
+  margin: 16px 0 0;
+  font-size: clamp(17px, 1.4vw, 19px);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 34em;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Features: plain sections with a hairline between them, no cards */
+
+.features {
+  border-top: 1px solid var(--line);
+}
+
+.feature,
+.how {
+  padding: 72px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.featureTitle {
+  margin: 0 0 14px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(30px, 3.2vw, 44px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.body {
+  margin: 0;
+  color: var(--muted);
+  max-width: 34em;
+}
+
+.phoneLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ivory);
+  font: inherit;
+  font-family: var(--body-strong);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.phoneLink:hover {
+  background: var(--ivory-soft);
+}
+
+.phoneIcon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* What you say, and what Inko does */
+
+.talk {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.talkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.talkRow:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 640px) {
+  .talkRow {
+    grid-template-columns: 9.5em minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .talkDid {
+    grid-column: 2;
+  }
+}
+
+.talkWhen {
+  font-size: 14px;
+  color: var(--faint);
+  padding-top: 6px;
+}
+
+.talkSaid {
+  margin: 0;
+  font-family: var(--display-soft);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--ivory);
+}
+
+.talkDid {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+/* Checked before it's saved */
+
+.check {
+  margin-top: 32px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.checkWrong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: var(--text);
+}
+
+.checkWrong s {
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+  color: var(--muted);
+}
+
+.cross {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--red);
+  color: var(--red);
+  font-size: 15px;
+  line-height: 1;
+  flex: none;
+}
+
+.checkNote {
+  margin: 14px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* Languages, each in its own script */
+
+.languages {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  row-gap: 6px;
+  font-family: var(--display-soft);
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.languages li:first-child {
+  color: var(--ivory);
+}
+
+/* The hands-free loop */
+
+.loop {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.loop li {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.loop li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ivory);
+  flex: none;
+}
+
+.loop li + li::before {
+  /* A short line from the step before. */
+  width: 28px;
+  height: 1px;
+  border-radius: 0;
+  background: var(--bronze);
+}
+
+.loop li:last-child::after {
+  content: "↺";
+  color: var(--ivory);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* The bench chart */
+
+.chart {
+  margin: 32px 0 0;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chartBase {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chartLine {
+  fill: none;
+  stroke: var(--ivory);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chartDot {
+  fill: var(--bronze);
+}
+
+.chartLast {
+  fill: var(--ivory);
+}
+
+.chartLabel {
+  fill: var(--faint);
+  font-family: var(--body);
+  font-size: 13px;
+}
+
+.chartValue {
+  fill: var(--text);
+  font-family: var(--display-soft);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--faint);
+  max-width: 38em;
+}
+
+/* How a set gets logged: a real sequence, so it's numbered */
+
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.step {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.step::before {
+  content: counter(step);
+  grid-row: span 2;
+  font-family: var(--display);
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--bronze);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepTitle {
+  font-family: var(--body-strong);
+  color: var(--text);
+}
+
+.stepBody {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* The end of the page */
+
+.end {
+  padding: 88px 0 64px;
+}
+
+.endLine {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ivory);
+  max-width: 14em;
+}
+
+.end .actions {
+  margin-top: 28px;
+}
+
+.credit {
+  margin: 56px 0 0;
+  font-size: 14px;
+  color: var(--faint);
+  max-width: 40em;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* The phone */
+
+.stage {
+  position: sticky;
+  top: 64px;
+  align-self: start;
+  height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 16px 0;
+}
+
+.stage::before {
+  /* A soft light on the phone, like a lamp over a bench. */
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 10% -10% 25%;
+  background: radial-gradient(closest-side, var(--ivory-soft), transparent);
+  pointer-events: none;
+}
+
+.phoneBox {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.phone {
+  position: relative;
+  transform-origin: top left;
+  border-radius: 56px;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 40px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+.screen {
+  display: block;
+  border: 0;
+  border-radius: 44px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.loading {
+  position: absolute;
+  inset: 12px;
+  border-radius: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--faint);
+  font-size: 15px;
+}
+
+.controls {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.stageNote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--faint);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stageActions {
+  display: flex;
+  gap: 20px;
+}
+
+.inlineButton:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.inlineButton {
+  font: inherit;
+  font-size: 14px;
+  min-height: 44px;
+  color: var(--ivory);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ----------------------------------------------------------------------------------------- */
+/* Narrow windows */
+
+/* Without the phone beside it, the opening needn't fill the window. */
+@media (max-width: 959px) {
+  .hero {
+    min-height: auto;
+    padding: 72px 0 80px;
+  }
+}
+
+@media (max-width: 720px) {
+  .navLink {
+    display: none;
+  }
+
+  .hero {
+    padding: 48px 0 64px;
+  }
+
+  .feature,
+  .how {
+    padding: 56px 0;
+  }
+}
+
+/* Less motion: everything is simply there. */
+@media (prefers-reduced-motion: reduce) {
+  .said,
+  .word,
+  .wordOn,
+  .setRow,
+  .button,
+  .buttonSmall,
+  .buttonQuiet {
+    transition: none;
+  }
+
+  .word {
+    filter: none;
+  }
+}

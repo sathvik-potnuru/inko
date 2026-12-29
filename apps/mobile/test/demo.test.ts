@@ -267,6 +267,44 @@ describe("the demo on the website", () => {
     expect(isDemo()).toBe(false);
   });
 
+  describe("in the showcase's phone", () => {
+    /** The page around the phone: its own window, which the phone can send to Welcome. */
+    const inFrame = (pathname: string) => {
+      const assign = at(pathname);
+      const top = { location: { assign: vi.fn() } };
+      vi.stubGlobal("window", { location: { pathname, assign }, self: {}, top });
+      return top.location.assign;
+    };
+
+    it("is always the demo, dark and with the guide closed, and writes nothing in the tab it shares", async () => {
+      const opened = fake.opened;
+      inFrame("/demo");
+      await start();
+      expect(isDemo()).toBe(true);
+      expect(useDemo.getState().guide).toBe(false);
+      expect(useStore.getState()).toMatchObject({ theme: "dark", profile: { name: "Arjun" } });
+      expect(tab.size).toBe(0);
+      expect(fake.opened).toBe(opened);
+    });
+
+    it("stays the demo on a page that would end it in a tab", async () => {
+      inFrame("/welcome");
+      await start();
+      expect(isDemo()).toBe(true);
+    });
+
+    it("starts over with the guide closed, and sends the whole tab to Welcome to start your own", async () => {
+      const top = inFrame("/demo");
+      await start();
+      markSteps(["progress"]);
+      resetDemo();
+      expect(useDemo.getState()).toMatchObject({ on: true, done: [], guide: false });
+      await leaveDemo();
+      expect(top).toHaveBeenCalledWith("/welcome");
+      expect(isDemo()).toBe(true); // The page around it takes over.
+    });
+  });
+
   it("survives a broken note in the tab", async () => {
     tab.set("inko-demo-tab", "{oops");
     at("/");
