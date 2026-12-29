@@ -13,13 +13,14 @@ import { NotoSans_400Regular, NotoSans_600SemiBold } from "@expo-google-fonts/no
 import { useFonts } from "expo-font";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { communityFeed } from "../../lib/community";
 import { GREETINGS } from "../../lib/greetings";
 import { STEPS as GUIDE, wordsToSay } from "../../lib/guide";
 import { readFromPhone, type ToPhone } from "../../lib/phoneBridge";
 import { sampleGym } from "../../lib/sampleGym";
 import { estimatedMax, exerciseHistory } from "../../lib/stats";
 import { useStore } from "../../store";
-import { darkColors } from "../../theme";
+import { darkColors, darkMuscles } from "../../theme";
 import styles from "./Showcase.module.css";
 
 const shown = {
@@ -118,7 +119,7 @@ export function Showcase() {
               lead="Put the phone on the bench. The exercise, the set and the rest left stay large enough to read from there. Say “stop listening” when you're done."
               send={phone.send}
             >
-              <Loop />
+              <HandsFree still={still} />
             </Feature>
 
             <Feature
@@ -135,7 +136,9 @@ export function Showcase() {
               lead="Make a space for your gym group or your family. You see each other's workouts and who kept to their weekly goal. Nobody outside the space does."
               action={wide ? { label: "Open Community on the phone", ask: { from: "inko-showcase", action: "open", page: "/community" } } : null}
               send={phone.send}
-            />
+            >
+              <SpaceBoard still={still} />
+            </Feature>
 
             <Feature
               title="Works without signal"
@@ -415,16 +418,243 @@ function Languages() {
   );
 }
 
-const LOOP = ["Inko listens", "You stop talking", "It answers", "It listens again"];
+// ---------------------------------------------------------------------------------------------
+// Hands-free: the bench view going round its loop.
 
-function Loop() {
+type Stage = "listen" | "speak" | "answer" | "rest";
+const LOOP: { stage: Stage; label: string }[] = [
+  { stage: "listen", label: "Inko listens" },
+  { stage: "speak", label: "You say the set" },
+  { stage: "answer", label: "It answers" },
+  { stage: "rest", label: "It listens again" },
+];
+/** Two sets of the same exercise, so the loop can go round. */
+const ROUNDS = [
+  { number: 2, said: "60 kilo, 8 reps", kg: "60", reps: "8" },
+  { number: 3, said: "65 kilo, 6 reps", kg: "65", reps: "6" },
+];
+const REST_SECONDS = 30;
+/** The rest runs ten times faster here, so the loop doesn't take half a minute. */
+const REST_TICK_MS = 100;
+const BARS = 28;
+
+interface Scene {
+  round: number;
+  stage: Stage;
+  words: number;
+  restLeft: number;
+}
+
+function useHandsFree(still: boolean, playing: boolean): Scene {
+  const [scene, setScene] = useState<Scene>({ round: 0, stage: still ? "answer" : "listen", words: 99, restLeft: REST_SECONDS });
+  useEffect(() => {
+    if (still) return setScene({ round: 0, stage: "answer", words: 99, restLeft: REST_SECONDS });
+    if (!playing) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let round = 0;
+    const listen = () => {
+      setScene({ round, stage: "listen", words: 0, restLeft: REST_SECONDS });
+      timer = setTimeout(() => speak(1), 1400);
+    };
+    const speak = (words: number) => {
+      setScene({ round, stage: "speak", words, restLeft: REST_SECONDS });
+      const total = ROUNDS[round]!.said.split(" ").length;
+      timer = setTimeout(() => (words < total ? speak(words + 1) : answer()), words < total ? 260 : 700);
+    };
+    const answer = () => {
+      setScene({ round, stage: "answer", words: 99, restLeft: REST_SECONDS });
+      timer = setTimeout(() => rest(REST_SECONDS), 1800);
+    };
+    const rest = (left: number) => {
+      setScene({ round, stage: "rest", words: 99, restLeft: left });
+      if (left > 0) timer = setTimeout(() => rest(left - 1), REST_TICK_MS);
+      else {
+        round = (round + 1) % ROUNDS.length;
+        timer = setTimeout(listen, 400);
+      }
+    };
+    listen();
+    return () => clearTimeout(timer);
+  }, [still, playing]);
+  return scene;
+}
+
+const STATUS: Record<Stage, string> = { listen: "Listening", speak: "Hearing you", answer: "Answering", rest: "Resting, still listening" };
+
+function HandsFree({ still }: { still: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inView = useInView(box);
+  const scene = useHandsFree(still, inView);
+  const round = ROUNDS[scene.round]!;
+  const words = round.said.split(" ");
+  const resting = scene.stage === "rest";
+  const clock = `0:${String(scene.restLeft).padStart(2, "0")}`;
   return (
-    <ol className={styles.loop} aria-label="How hands-free goes">
-      {LOOP.map((step) => (
-        <li key={step}>{step}</li>
-      ))}
-    </ol>
+    <div ref={box} className={styles.scene}>
+      <div className={styles.glance} data-stage={scene.stage} data-playing={inView && !still ? "yes" : "no"} aria-hidden="true">
+        <div className={styles.glanceTop}>
+          <span className={styles.glanceMode}>
+            <span className={styles.liveDot} />
+            Hands-free
+          </span>
+          <span className={styles.glanceStatus}>{STATUS[scene.stage]}</span>
+        </div>
+        <p className={styles.glanceExercise}>Flat barbell bench</p>
+        {resting ? (
+          <>
+            <p className={styles.glanceBig}>{clock}</p>
+            <div className={styles.restTrack}>
+              <div className={styles.restBar} style={{ transform: `scaleX(${scene.restLeft / REST_SECONDS})` }} />
+            </div>
+            <p className={styles.glanceNumbers}>{round.number < 3 ? `Then set ${round.number + 1} of 3` : "Then the next exercise"}</p>
+          </>
+        ) : (
+          <>
+            <p className={styles.glanceBig}>
+              Set {round.number} of 3
+            </p>
+            <p className={styles.glanceNumbers}>
+              <span className={scene.stage === "answer" ? styles.filled : styles.empty}>{round.kg}</span>
+              <small>kg</small>
+              <span className={styles.times}>×</span>
+              <span className={scene.stage === "answer" ? styles.filled : styles.empty}>{round.reps}</span>
+              <small>reps</small>
+            </p>
+          </>
+        )}
+        <div className={styles.wave}>
+          {Array.from({ length: BARS }, (_, i) => (
+            <span key={i} style={{ animationDelay: `${-((i * 137) % 900)}ms` }} />
+          ))}
+        </div>
+        <p className={styles.glanceLine}>
+          {scene.stage === "speak" ? (
+            <span className={styles.heard}>
+              “
+              {words.map((w, i) => (
+                <span key={i} className={i < scene.words ? styles.wordOn : styles.word}>
+                  {w}
+                  {i < words.length - 1 ? " " : ""}
+                </span>
+              ))}
+              ”
+            </span>
+          ) : scene.stage === "answer" ? (
+            <span className={styles.reply}>
+              <Tick />
+              Set {round.number}, {round.kg} kg × {round.reps}
+            </span>
+          ) : resting ? (
+            <span className={styles.quiet}>Say “skip rest” to go on</span>
+          ) : (
+            <span className={styles.quiet}>Say the set when you're done</span>
+          )}
+        </p>
+      </div>
+      <p className={styles.srOnly}>
+        Example: Inko listens. You say “60 kilo, 8 reps”. Inko answers “Set 2, 60 kg × 8”, starts the rest and keeps listening.
+      </p>
+      <ol className={styles.loop} aria-label="How hands-free goes">
+        {LOOP.map((step) => (
+          <li key={step.stage} className={step.stage === scene.stage ? styles.loopOn : undefined} aria-current={step.stage === scene.stage ? "step" : undefined}>
+            {step.label}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Train with your people: a space's week, and its workouts coming in.
+
+/** Made-up members, from the demo's Community, sorted like the app's board: share of the goal, then days. */
+const BOARD = [
+  { name: "Priya Nair", tint: "arms", days: 4, goal: 4 },
+  { name: "Aarav Mehta", tint: "back", days: 3, goal: 4 },
+  { name: "Rohan Gupta", tint: "core", days: 2, goal: 3 },
+  { name: "Meera Iyer", tint: "shoulders", days: 1, goal: 3 },
+];
+const FEED_EVERY_MS = 2800;
+
+function agoText(iso: string): string {
+  const hours = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 3_600_000));
+  return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
+}
+
+function SpaceBoard({ still }: { still: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inView = useInView(box);
+  const [seen, setSeen] = useState(still);
+  const feed = useMemo(() => communityFeed().slice(0, 4), []);
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    if (inView) setSeen(true);
+  }, [inView]);
+  useEffect(() => {
+    if (still || !inView) return;
+    const timer = setInterval(() => setShown((n) => (n + 1) % feed.length), FEED_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [still, inView, feed.length]);
+
+  const post = feed[shown]!;
+  return (
+    <div ref={box} className={styles.space}>
+      <div className={styles.spaceHead}>
+        <span className={styles.spaceName}>6 AM Crew</span>
+        <span className={styles.spaceWhen}>This week</span>
+      </div>
+      <ol className={styles.board} aria-label="Who kept to their weekly goal">
+        {BOARD.map((m, i) => {
+          const share = m.days / m.goal;
+          return (
+            <li
+              key={m.name}
+              className={m.name === post.person.name && seen ? `${styles.member} ${styles.memberOn}` : styles.member}
+              style={{ "--delay": `${i * 140}ms` } as CSSProperties}
+            >
+              <span className={styles.avatar} style={{ background: darkMuscles[m.tint] }} aria-hidden="true">
+                {m.name[0]}
+              </span>
+              <span className={styles.memberName}>{m.name}</span>
+              <span className={styles.memberTrack} aria-hidden="true">
+                <span className={styles.memberBar} style={{ transform: `scaleX(${seen ? share : 0})` }} />
+              </span>
+              <span className={styles.memberDays}>
+                {share >= 1 ? <Tick /> : null}
+                {m.days} of {m.goal} days
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className={styles.feed} aria-live="off">
+        <p key={post.id} className={still ? styles.feedLine : styles.feedLineIn}>
+          <span className={styles.feedDot} style={{ background: darkMuscles[post.person.tint] }} aria-hidden="true" />
+          <span>
+            <strong>{post.person.name}</strong> finished {post.title}
+            {post.prs > 0 ? `, ${post.prs} ${post.prs === 1 ? "record" : "records"}` : ""}
+          </span>
+          <span className={styles.feedAgo}>{agoText(post.at)}</span>
+        </p>
+      </div>
+      <p className={styles.caption}>Made-up people, like the ones in the demo's Community.</p>
+    </div>
+  );
+}
+
+/** True while the element is on screen, so nothing plays where nobody can see it. */
+function useInView(ref: RefObject<HTMLElement | null>): boolean {
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const watch = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false), { threshold: 0.35 });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [ref]);
+  return inView;
 }
 
 /** The demo's bench press, from the same made-up workouts the phone shows. */
