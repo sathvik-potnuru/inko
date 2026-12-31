@@ -73,6 +73,7 @@ In our next test run other sentences went wrong, so we removed it and used code.
 | Odia is `or` in the app and in Bulbul's voice names, but Sarvam's API wants `od-IN` | The server changes the code before it asks Bulbul |
 | Sarvam's docs don't say which voices are male or female | We measured how high each voice speaks. Punjabi has no female voice, so the Hindi one reads it |
 | Inko could record its own voice | Tapping the mic stops the voice first |
+| The mic opened by itself for an answer, but never turned off after it. A mic that has just opened gives a moment of pure silence. Inko learned that as "the room", so the room's own sound then counted as speech until the 29-second limit | Pure silence is ignored, and the room is learned again while someone talks (`speechGate.ts`). In 1,120 computer-made runs (7 clips, 5 noise levels) the old code got stuck in 430 and the new one in none, and it cut nobody off. Also right in Chrome with a recorded voice as the mic. Not yet tried in a real gym |
 | Safari on iPhone blocks sound that starts by itself | The mic tap unlocks one audio player, which plays every reply. Not yet tested on an iPhone |
 
 ### Commands about rest and pages
